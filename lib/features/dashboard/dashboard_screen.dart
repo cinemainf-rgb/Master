@@ -1,22 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import '../../core/constants/app_colors.dart';
-import '../../core/services/db_service.dart'; // 🌟 ضفنا الداتابيز
+import '../../core/services/db_service.dart';
 import '../wallets/wallets_screen.dart';
 import '../inventory/inventory_screen.dart';
 import '../pos/pos_screen.dart';
 import '../debts/debts_screen.dart';
 import '../network/network_screen.dart';
-import '../expenses/expenses_screen.dart'; // 🌟 ضفنا شاشة المصروفات
+import '../machines/machines_screen.dart';
+import '../reports/reports_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
   @override
-  State<DashboardScreen> createState() => _DashboardScreenState();
+  State<_DashboardScreenState> createState() => _DashboardScreenState();
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  // متغيرات حقيقية
   double cash = 0.0;
   double wallets = 0.0;
   double expenses = 0.0;
@@ -33,8 +34,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       cash = DbService.getCash();
       wallets = DbService.getWallets().fold(0.0, (sum, w) => sum + w.balance);
       expenses = DbService.getTotalExpenses();
-      // صافي الربح حالياً = (الكاش + المحافظ) - المصروفات
-      // (لأننا مش حاسبين تكلفة البضاعة في الكاشير لسه)
       netProfit = (cash + wallets) - expenses; 
     });
   }
@@ -78,7 +77,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildTopTabs() {
-    final tabs = ['الرئيسية', 'الخزينة', 'العملاء', 'المخزون', 'المصروفات']; // 🌟 غيرنا الشبكة للمصروفات
+    final tabs = ['الرئيسية', 'الخزينة', 'العملاء', 'المخزون', 'المكن'];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
@@ -95,8 +94,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               } else if (t == 'العملاء') {
                 await Navigator.push(context, MaterialPageRoute(builder: (_) => const DebtsScreen()));
                 _loadData();
-              } else if (t == 'المصروفات') {
-                await Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen()));
+              } else if (t == 'المكن') {
+                await Navigator.push(context, MaterialPageRoute(builder: (_) => const MachinesScreen()));
                 _loadData();
               }
             },
@@ -108,13 +107,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: isSelected ? AppColors.primary : Colors.black12),
               ),
-              child: Text(
-                t,
-                style: TextStyle(
-                  color: isSelected ? Colors.white : AppColors.primary,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                ),
-              ),
+              child: Text(t, style: TextStyle(color: isSelected ? Colors.white : AppColors.primary, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
             ),
           );
         }).toList(),
@@ -125,7 +118,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildSummaryCards(NumberFormat formatter) {
     return Row(
       children: [
-        // الصافي
         Expanded(
           child: Container(
             padding: const EdgeInsets.all(16),
@@ -141,7 +133,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
         const SizedBox(width: 8),
-        // مصروفات
         Expanded(
           child: Container(
             padding: const EdgeInsets.all(16),
@@ -157,7 +148,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
         const SizedBox(width: 8),
-        // إيرادات (كاش + محافظ)
         Expanded(
           child: Container(
             padding: const EdgeInsets.all(16),
@@ -215,9 +205,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             children: [
               const Icon(Icons.warning_amber_rounded, color: AppColors.error),
               const SizedBox(width: 12),
-              const Expanded(
-                child: Text('ديون مستحقة (2)\nالعميل أحمد عليه 200 ج + متأخرات أخرى', style: TextStyle(color: AppColors.primary, fontSize: 13)),
-              ),
+              const Expanded(child: Text('ديون مستحقة (2)\nالعميل أحمد عليه 200 ج + متأخرات أخرى', style: TextStyle(color: AppColors.primary, fontSize: 13))),
               IconButton(icon: const Icon(Icons.arrow_forward_ios, size: 16, color: AppColors.textLight), onPressed: () async {
                 await Navigator.push(context, MaterialPageRoute(builder: (_) => const DebtsScreen()));
                 _loadData();
@@ -232,9 +220,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             children: [
               const Icon(Icons.wifi, color: AppColors.gold),
               const SizedBox(width: 12),
-              const Expanded(
-                child: Text('كروت شبكة ستنتهي قريباً\nكارت 4829105 - باقة 2GB', style: TextStyle(color: AppColors.primary, fontSize: 13)),
-              ),
+              const Expanded(child: Text('كروت شبكة ستنتهي قريباً\nكارت 4829105 - باقة 2GB', style: TextStyle(color: AppColors.primary, fontSize: 13))),
               IconButton(icon: const Icon(Icons.arrow_forward_ios, size: 16, color: AppColors.textLight), onPressed: () async {
                 await Navigator.push(context, MaterialPageRoute(builder: (_) => const NetworkScreen()));
                 _loadData();
@@ -256,19 +242,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _buildNavItem(Icons.receipt_long, 'التقارير', () {}),
+          // 🌟 زرار التقارير
+          _buildNavItem(Icons.receipt_long, 'التقارير', () async {
+            await Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen()));
+            _loadData();
+          }),
+          // 🌟 زرار الشبكة
           _buildNavItem(Icons.router, 'الشبكة', () async {
              await Navigator.push(context, MaterialPageRoute(builder: (_) => const NetworkScreen()));
              _loadData();
           }),
+          // 🌟 زرار المبيعات
           _buildNavItem(Icons.shopping_cart, 'المبيعات', () async {
             await Navigator.push(context, MaterialPageRoute(builder: (_) => const PosScreen()));
             _loadData();
           }),
+          // 🌟 زرار العملاء
           _buildNavItem(Icons.people_alt, 'العملاء', () async {
             await Navigator.push(context, MaterialPageRoute(builder: (_) => const DebtsScreen()));
             _loadData();
           }),
+          // 🌟 زرار الخزينة
           _buildNavItem(Icons.account_balance_wallet, 'الخزينة', () async {
             await Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen()));
             _loadData();
