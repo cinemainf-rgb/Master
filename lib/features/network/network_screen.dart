@@ -22,10 +22,9 @@ class _NetworkScreenState extends State<NetworkScreen> {
   final PrinterService _printerService = PrinterService();
   bool _autoTried = false;
 
-  // بيانات الاتصال بالراوتر (مؤقتاً، ممكن نحطها في الإعدادات بعدين)
   final String host = '10.10.10.1';
   final String user = 'admin';
-  final String pass = ''; // حط الباسورد بتاعك هنا
+  final String pass = ''; 
 
   @override
   void initState() {
@@ -71,7 +70,6 @@ class _NetworkScreenState extends State<NetworkScreen> {
           await MikrotikService().run(host, user, pass, '/ip/hotspot/user/set', ['=numbers=$id', '=limit-uptime=${daysForProfile(_profile)}d', '=limit-bytes-total=${bytesFor(_profile)}']);
         }
         
-        // حفظ الكارت محلياً
         final card = NetCard(
           id: DateTime.now().millisecondsSinceEpoch.toString() + name,
           username: name,
@@ -82,7 +80,6 @@ class _NetworkScreenState extends State<NetworkScreen> {
         await DbService.saveNetCard(card);
       }
       
-      // إضافة الفلوس للخزنة
       await DbService.sellNetCard((_count * double.parse(_profile)));
       
       setState(() { _created = names; _msg = 'تم إنشاء $_count كارت بنجاح'; });
@@ -98,7 +95,8 @@ class _NetworkScreenState extends State<NetworkScreen> {
       return;
     }
     for (final num in _created) {
-      await _printerService.printCard(num, _profile);
+      // 🌟 هنا بنبعت الـ quota جاهزة من الدالة quotaFor
+      await _printerService.printCard(num, _profile, quotaFor(_profile));
     }
     setState(() => _msg = 'تمت الطباعة');
   }
@@ -112,7 +110,6 @@ class _NetworkScreenState extends State<NetworkScreen> {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            // كارت إنشاء الكروت
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.black12)),
@@ -159,8 +156,6 @@ class _NetworkScreenState extends State<NetworkScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            
-            // أزرار الطباعة
             SizedBox(
               width: double.infinity, height: 52,
               child: OutlinedButton(
@@ -179,11 +174,8 @@ class _NetworkScreenState extends State<NetworkScreen> {
                 label: Text(_printerService.printerName == 'غير متصلة' ? 'توصيل الطابعة' : 'الطابعة: ${_printerService.printerName}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
             ),
-            
             const SizedBox(height: 12),
             if (_msg.isNotEmpty) Text(_msg, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
-            
-            // عرض الكروت الجاهزة
             if (_created.isNotEmpty) ...[
               const SizedBox(height: 16),
               Container(
