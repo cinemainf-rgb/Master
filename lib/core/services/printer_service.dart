@@ -53,7 +53,8 @@ class PrinterService {
     return false;
   }
 
-  Future<void> printCard(String number, String profile) async {
+  // 🌟 هنا ضفنا المتغير quota عشان ياخد المساحة من برة
+  Future<void> printCard(String number, String profile, String quota) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     
     try {
@@ -74,7 +75,8 @@ class PrinterService {
       drawText('01016620065 - 01141418040', 70, 22, false);
       drawText('------------------------------', 105, 22, false);
       drawText(number, 130, 58, true);
-      drawText('Price: $profile | Quota: ${quotaFor(profile)}GB', 195, 22, false);
+      // استخدمنا المتغير quota هنا
+      drawText('Price: $profile | Quota: ${quota}GB', 195, 22, false);
       
       final pic = recorder.endRecording();
       final img = await pic.toImage(384, 220);
@@ -115,5 +117,3 @@ class PrinterService {
     try { _bt?.close(); } catch (_) {}
   }
 }
-
-String quotaFor(String p) => p == '20' ? '2' : p == '50' ? '8' : p == '100' ? '20' : p == '200' ? '45' : '2';
