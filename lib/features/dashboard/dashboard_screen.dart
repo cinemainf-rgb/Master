@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
 import '../wallets/wallets_screen.dart';
 import '../inventory/inventory_screen.dart';
+import '../pos/pos_screen.dart'; // 🌟 ضفنا شاشة الكاشير
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -55,7 +56,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildTopTabs() {
-    final tabs = ['الرئيسية', 'الخزينة', 'العملاء', 'المبيعات', 'الشبكة'];
+    final tabs = ['الرئيسية', 'الخزينة', 'العملاء', 'المخزون', 'الشبكة'];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
@@ -65,6 +66,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             onTap: () {
               if (t == 'الخزينة') {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen())).then((_) => setState(() {}));
+              } else if (t == 'المخزون') {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen())).then((_) => setState(() {}));
               }
             },
             child: Container(
@@ -216,10 +219,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         children: [
           _buildNavItem(Icons.receipt_long, 'التقارير', () {}),
           _buildNavItem(Icons.router, 'الشبكة', () {}),
-          _buildNavItem(Icons.shopping_cart, 'المخزون', () {
-            Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen())).then((_) => setState(() {}));
+          // 🌟 زرار المبيعات بيفتح الكاشير
+          _buildNavItem(Icons.shopping_cart, 'المبيعات', () {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const PosScreen())).then((_) => setState(() {}));
           }),
           _buildNavItem(Icons.people_alt, 'العملاء', () {}),
+          // 🌟 زرار الخزينة بيفتح المحافظ
           _buildNavItem(Icons.account_balance_wallet, 'الخزينة', () {
             Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen())).then((_) => setState(() {}));
           }),
