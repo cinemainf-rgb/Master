@@ -4,6 +4,7 @@ import '../home/home_screen.dart';
 import '../cards/cards_screen.dart';
 import '../sales/sales_screen.dart';
 import '../account/account_screen.dart';
+import '../auth/login_screen.dart'; // تأكد إن المسار ده صح
 
 class MainNavScreen extends StatefulWidget {
   final String host, user, pass;
@@ -24,7 +25,13 @@ class _MainNavScreenState extends State<MainNavScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.logout, color: AppColors.error),
-            onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
+            onPressed: () {
+              // شلنا كلمة const من هنا
+              Navigator.pushReplacement(
+                context, 
+                MaterialPageRoute(builder: (_) => LoginScreen())
+              );
+            },
           )
         ],
       ),
