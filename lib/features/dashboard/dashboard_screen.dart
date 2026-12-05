@@ -4,7 +4,8 @@ import '../../core/constants/app_colors.dart';
 import '../wallets/wallets_screen.dart';
 import '../inventory/inventory_screen.dart';
 import '../pos/pos_screen.dart';
-import '../debts/debts_screen.dart'; // 🌟 ضفنا شاشة العملاء
+import '../debts/debts_screen.dart';
+import '../network/network_screen.dart'; // 🌟 ضفنا شاشة الشبكة
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -72,6 +73,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen())).then((_) => setState(() {}));
               } else if (t == 'العملاء') {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => const DebtsScreen())).then((_) => setState(() {}));
+              } else if (t == 'الشبكة') {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const NetworkScreen())).then((_) => setState(() {}));
               }
             },
             child: Container(
@@ -205,7 +208,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const Expanded(
                 child: Text('كروت شبكة ستنتهي قريباً\nكارت 4829105 - باقة 2GB', style: TextStyle(color: AppColors.primary, fontSize: 13)),
               ),
-              IconButton(icon: const Icon(Icons.arrow_forward_ios, size: 16, color: AppColors.textLight), onPressed: () {}),
+              IconButton(icon: const Icon(Icons.arrow_forward_ios, size: 16, color: AppColors.textLight), onPressed: () {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const NetworkScreen())).then((_) => setState(() {}));
+              }),
             ],
           ),
         ),
@@ -224,11 +229,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           _buildNavItem(Icons.receipt_long, 'التقارير', () {}),
-          _buildNavItem(Icons.router, 'الشبكة', () {}),
+          // 🌟 زرار الشبكة بيفتح شاشة المايكروتيك
+          _buildNavItem(Icons.router, 'الشبكة', () {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const NetworkScreen())).then((_) => setState(() {}));
+          }),
           _buildNavItem(Icons.shopping_cart, 'المبيعات', () {
             Navigator.push(context, MaterialPageRoute(builder: (_) => const PosScreen())).then((_) => setState(() {}));
           }),
-          // 🌟 ربط زرار العملاء بالشاشة
           _buildNavItem(Icons.people_alt, 'العملاء', () {
             Navigator.push(context, MaterialPageRoute(builder: (_) => const DebtsScreen())).then((_) => setState(() {}));
           }),
