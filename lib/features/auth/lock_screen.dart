@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
-// import '../dashboard/dashboard_screen.dart'; // هنفعله في الخطوة الجاية
+import '../dashboard/dashboard_screen.dart'; // تم إضافة مسار الداشبورد هنا
 
 class LockScreen extends StatefulWidget {
   const LockScreen({super.key});
@@ -41,7 +41,7 @@ class _LockScreenState extends State<LockScreen> {
     }
     
     if (_pin.length == 4) {
-      // الباسورد الافتراضي 1234 (هنعمله شاشة تغيير بعدين)
+      // الباسورد الافتراضي 1234
       if (_pin == "1234") {
         HapticFeedback.heavyImpact();
         _goHome();
@@ -58,9 +58,11 @@ class _LockScreenState extends State<LockScreen> {
   void _goHome() async {
     await DbService.setAppLocked(false);
     if (mounted) {
-      // Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const DashboardScreen()));
-      // مؤقتاً لحد ما نعمل الداشبورد:
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم فتح القفل بنجاح! جاهزين للداشبورد.')));
+      // هنا بننقله للداشبورد فوراً
+      Navigator.pushReplacement(
+        context, 
+        MaterialPageRoute(builder: (_) => const DashboardScreen())
+      );
     }
   }
 
