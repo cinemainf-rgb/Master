@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
-import '../wallets/wallets_screen.dart'; // 🌟 ضفنا المسار ده عشان نربط الخزينة
+import '../wallets/wallets_screen.dart';
+import '../inventory/inventory_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -10,7 +11,7 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  // أرقام تجريبية لحد ما نربط باقي الشاشات
+  // أرقام تجريبية (هنربطها بالداتابيز الحقيقية بعدين)
   double netProfit = 2350;
   double todayExpenses = 850;
   double todayIncome = 3200;
@@ -27,15 +28,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. الشريط العلوي (التصنيفات)
               _buildTopTabs(),
               const SizedBox(height: 20),
-              
-              // 2. كروت الملخص
               _buildSummaryCards(formatter),
               const SizedBox(height: 24),
-              
-              // 3. حركة سريعة
               const Row(
                 children: [
                   Icon(Icons.bolt, color: AppColors.gold, size: 20),
@@ -45,14 +41,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(height: 12),
               _buildQuickMovements(),
-              
               const SizedBox(height: 24),
-              
-              // 4. التنبيهات
               const Text('تنبيهات تحتاج انتباهك', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primary)),
               const SizedBox(height: 12),
               _buildAlerts(),
-              const SizedBox(height: 80), // مسافة للأسفل عشان الشريط السفلي
+              const SizedBox(height: 80),
             ],
           ),
         ),
@@ -70,9 +63,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           bool isSelected = t == 'الرئيسية';
           return GestureDetector(
             onTap: () {
-              // لو داس على الخزينة من فوق، يفتح الشاشة
               if (t == 'الخزينة') {
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen())).then((_) => setState((){}));
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen())).then((_) => setState(() {}));
               }
             },
             child: Container(
@@ -100,7 +92,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildSummaryCards(NumberFormat formatter) {
     return Row(
       children: [
-        // الصافي
         Expanded(
           child: Container(
             padding: const EdgeInsets.all(16),
@@ -116,7 +107,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
         const SizedBox(width: 8),
-        // مصروف اليوم
         Expanded(
           child: Container(
             padding: const EdgeInsets.all(16),
@@ -132,7 +122,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
         const SizedBox(width: 8),
-        // دخل اليوم
         Expanded(
           child: Container(
             padding: const EdgeInsets.all(16),
@@ -182,7 +171,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildAlerts() {
     return Column(
       children: [
-        // تنبيه الديون
         Container(
           margin: const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsets.all(16),
@@ -198,7 +186,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ],
           ),
         ),
-        // تنبيه الواي فاي
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(color: const Color(0xFFFFF9E6), borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.gold.withOpacity(0.5))),
@@ -229,20 +216,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         children: [
           _buildNavItem(Icons.receipt_long, 'التقارير', () {}),
           _buildNavItem(Icons.router, 'الشبكة', () {}),
-          _buildNavItem(Icons.shopping_cart, 'المبيعات', () {}),
-          _buildNavItem(Icons.people_alt, 'العملاء', () {}),
-          
-          // 🌟 هنا ربطنا زرار الخزينة بالشاشة
-          _buildNavItem(Icons.account_balance_wallet, 'الخزينة', () {
-            Navigator.push(
-              context, 
-              MaterialPageRoute(builder: (_) => const WalletsScreen())
-            ).then((_) {
-              // لما يرجع من شاشة المحافظ، بيحدث الشاشة الرئيسية عشان الأرقام تتحدث
-              setState(() {});
-            });
+          _buildNavItem(Icons.shopping_cart, 'المخزون', () {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen())).then((_) => setState(() {}));
           }),
-          
+          _buildNavItem(Icons.people_alt, 'العملاء', () {}),
+          _buildNavItem(Icons.account_balance_wallet, 'الخزينة', () {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen())).then((_) => setState(() {}));
+          }),
           _buildNavItem(Icons.home, 'الرئيسية', () {}, isActive: true),
         ],
       ),
