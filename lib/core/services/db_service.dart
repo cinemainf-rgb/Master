@@ -3,14 +3,16 @@ import 'package:intl/intl.dart';
 import '../../data/models/wallet.dart';
 import '../../data/models/product.dart';
 import '../../data/models/cart_item.dart';
-import '../../data/models/debt.dart'; // 🌟 ضفنا الموديل
+import '../../data/models/debt.dart';
+import '../../data/models/net_card.dart'; // 🌟 ضفنا الكروت
 
 class DbService {
   static const String settingsBox = 'settings';
   static const String walletsBox = 'wallets';
   static const String operationsBox = 'operations';
   static const String productsBox = 'products';
-  static const String debtsBox = 'debts'; // 🌟 صندوق الديون
+  static const String debtsBox = 'debts';
+  static const String netCardsBox = 'net_cards'; // 🌟 صندوق الكروت
 
   static Future<void> init() async {
     await Hive.initFlutter();
@@ -19,6 +21,7 @@ class DbService {
     await Hive.openBox(operationsBox);
     await Hive.openBox(productsBox);
     await Hive.openBox(debtsBox);
+    await Hive.openBox(netCardsBox);
   }
 
   static String getCurrentMonthKey() => DateFormat('MM-yyyy').format(DateTime.now());
@@ -49,7 +52,6 @@ class DbService {
   static Future<void> saveDebt(Debt debt) async => await Hive.box(debtsBox).put(debt.id, debt.toMap());
   static Future<void> deleteDebt(String id) async => await Hive.box(debtsBox).delete(id);
 
-  // 🌟 دالة سداد دين (بتزود الخزنة أو المحفظة)
   static Future<void> payDebt(String debtId, double amount, String payMethod) async {
     final box = Hive.box(debtsBox);
     final debtMap = box.get(debtId);
@@ -57,8 +59,6 @@ class DbService {
       Debt debt = Debt.fromMap(debtMap);
       debt.paidAmount += amount;
       await saveDebt(debt);
-
-      // إضافة الفلوس للخزنة أو المحفظة
       if (payMethod == 'CASH') {
         await setCash(getCash() + amount);
       } else {
@@ -73,10 +73,25 @@ class DbService {
     }
   }
 
+  // ===== كروت الشبكة =====
+  static List<NetCard> getNetCards() => Hive.box(netCardsBox).values.map((e) => NetCard.fromMap(e)).toList();
+  static Future<void> saveNetCard(NetCard card) async => await Hive.box(netCardsBox).put(card.id, card.toMap());
+
+  // 🌟 دالة بيع كارت (بتزود الخزنة)
+  static Future<void> sellNetCard(double price) async {
+    await setCash(getCash() + price);
+    await addOperation({
+      'type': 'NET_CARD',
+      'amount': price,
+      'payMethod': 'CASH',
+      'date': DateTime.now().toIso8601String(),
+    });
+  }
+
   // ===== تسجيل حركة =====
   static Future<void> addOperation(Map<String, dynamic> op) async => await Hive.box(operationsBox).add(op);
 
-  // 🌟 دالة إتمام البيع
+  // 🌟 دالة إتمام البيع للمنتجات
   static Future<void> processSale(List<CartItem> cart, String payMethod) async {
     double total = 0;
     for (var item in cart) {
@@ -92,7 +107,7 @@ class DbService {
 
     if (payMethod == 'CASH') {
       await setCash(getCash() + total);
-    } else if (payMethod != 'DEBT') { // لو مش دين
+    } else if (payMethod != 'DEBT') {
       final wBox = Hive.box(walletsBox);
       final wMap = wBox.get(payMethod);
       if (wMap != null) {
