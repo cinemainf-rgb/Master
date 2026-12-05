@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
+import '../wallets/wallets_screen.dart'; // 🌟 ضفنا المسار ده عشان نربط الخزينة
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -9,7 +10,7 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  // هنستخدم أرقام تجريبية عشان نشوف الشكل بس، وبعدين نربطها بالداتابيز الحقيقية
+  // أرقام تجريبية لحد ما نربط باقي الشاشات
   double netProfit = 2350;
   double todayExpenses = 850;
   double todayIncome = 3200;
@@ -30,7 +31,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               _buildTopTabs(),
               const SizedBox(height: 20),
               
-              // 2. كروت الملخص (الصافي والدخل والمصاريف)
+              // 2. كروت الملخص
               _buildSummaryCards(formatter),
               const SizedBox(height: 24),
               
@@ -48,7 +49,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(height: 24),
               
               // 4. التنبيهات
-              const Text('تنبيهات محتاجة انتباهك', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primary)),
+              const Text('تنبيهات تحتاج انتباهك', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primary)),
               const SizedBox(height: 12),
               _buildAlerts(),
               const SizedBox(height: 80), // مسافة للأسفل عشان الشريط السفلي
@@ -61,25 +62,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildTopTabs() {
-    final tabs = ['اليوم', 'خزنتي', 'الزباين', 'بيع', 'واي فاي'];
+    final tabs = ['الرئيسية', 'الخزينة', 'العملاء', 'المبيعات', 'الشبكة'];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         children: tabs.map((t) {
-          bool isSelected = t == 'اليوم';
-          return Container(
-            margin: const EdgeInsets.only(left: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            decoration: BoxDecoration(
-              color: isSelected ? AppColors.primary : Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: isSelected ? AppColors.primary : Colors.black12),
-            ),
-            child: Text(
-              t,
-              style: TextStyle(
-                color: isSelected ? Colors.white : AppColors.primary,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          bool isSelected = t == 'الرئيسية';
+          return GestureDetector(
+            onTap: () {
+              // لو داس على الخزينة من فوق، يفتح الشاشة
+              if (t == 'الخزينة') {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen())).then((_) => setState((){}));
+              }
+            },
+            child: Container(
+              margin: const EdgeInsets.only(left: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: isSelected ? AppColors.primary : Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: isSelected ? AppColors.primary : Colors.black12),
+              ),
+              child: Text(
+                t,
+                style: TextStyle(
+                  color: isSelected ? Colors.white : AppColors.primary,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                ),
               ),
             ),
           );
@@ -115,7 +124,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('مصروف اليوم', style: TextStyle(color: AppColors.textLight, fontSize: 11)),
+                const Text('المصروفات', style: TextStyle(color: AppColors.textLight, fontSize: 11)),
                 const SizedBox(height: 8),
                 Text(formatter.format(todayExpenses), style: const TextStyle(color: AppColors.error, fontSize: 16, fontWeight: FontWeight.bold)),
               ],
@@ -131,7 +140,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('دخل اليوم', style: TextStyle(color: AppColors.textLight, fontSize: 11)),
+                const Text('الإيرادات', style: TextStyle(color: AppColors.textLight, fontSize: 11)),
                 const SizedBox(height: 8),
                 Text(formatter.format(todayIncome), style: const TextStyle(color: AppColors.success, fontSize: 16, fontWeight: FontWeight.bold)),
               ],
@@ -148,10 +157,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.black12)),
       child: Column(
         children: [
-          _buildMovementRow('بيع شاحن + سماعة', '+ 400 ج', true),
-          _buildMovementRow('كارت واي فاي 2GB', '+ 50 ج', true),
+          _buildMovementRow('مبيعات منتجات (كاشير)', '+ 400 ج', true),
+          _buildMovementRow('شحن كارت شبكة 2GB', '+ 50 ج', true),
           _buildMovementRow('فاتورة فوري - أحمد', '+ 320 ج', true),
-          _buildMovementRow('مصاريف تشغيل', '- 130 ج', false),
+          _buildMovementRow('مصاريف تشغيل المحل', '- 130 ج', false),
         ],
       ),
     );
@@ -183,7 +192,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const Icon(Icons.warning_amber_rounded, color: AppColors.error),
               const SizedBox(width: 12),
               const Expanded(
-                child: Text('2 ديون متأخرة\nأحمد عليه 200 ج + دين تاني', style: TextStyle(color: AppColors.primary, fontSize: 13)),
+                child: Text('ديون مستحقة (2)\nالعميل أحمد عليه 200 ج + متأخرات أخرى', style: TextStyle(color: AppColors.primary, fontSize: 13)),
               ),
               IconButton(icon: const Icon(Icons.arrow_forward_ios, size: 16, color: AppColors.textLight), onPressed: () {}),
             ],
@@ -198,7 +207,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const Icon(Icons.wifi, color: AppColors.gold),
               const SizedBox(width: 12),
               const Expanded(
-                child: Text('كارت واي فاي هينتهي بعد ساعتين\nكارت 4829105 - باقة 2GB', style: TextStyle(color: AppColors.primary, fontSize: 13)),
+                child: Text('كروت شبكة ستنتهي قريباً\nكارت 4829105 - باقة 2GB', style: TextStyle(color: AppColors.primary, fontSize: 13)),
               ),
               IconButton(icon: const Icon(Icons.arrow_forward_ios, size: 16, color: AppColors.textLight), onPressed: () {}),
             ],
@@ -218,12 +227,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _buildNavItem(Icons.receipt_long, 'تفصيل', () {}),
-          _buildNavItem(Icons.wifi, 'واي فاي', () {}),
-          _buildNavItem(Icons.shopping_cart, 'بيع', () {}),
-          _buildNavItem(Icons.people, 'الزباين', () {}),
-          _buildNavItem(Icons.account_balance_wallet, 'خزنتي', () {}),
-          _buildNavItem(Icons.home, 'اليوم', () {}, isActive: true),
+          _buildNavItem(Icons.receipt_long, 'التقارير', () {}),
+          _buildNavItem(Icons.router, 'الشبكة', () {}),
+          _buildNavItem(Icons.shopping_cart, 'المبيعات', () {}),
+          _buildNavItem(Icons.people_alt, 'العملاء', () {}),
+          
+          // 🌟 هنا ربطنا زرار الخزينة بالشاشة
+          _buildNavItem(Icons.account_balance_wallet, 'الخزينة', () {
+            Navigator.push(
+              context, 
+              MaterialPageRoute(builder: (_) => const WalletsScreen())
+            ).then((_) {
+              // لما يرجع من شاشة المحافظ، بيحدث الشاشة الرئيسية عشان الأرقام تتحدث
+              setState(() {});
+            });
+          }),
+          
+          _buildNavItem(Icons.home, 'الرئيسية', () {}, isActive: true),
         ],
       ),
     );
@@ -244,7 +264,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: Icon(icon, color: isActive ? AppColors.primary : Colors.white70, size: 24),
           ),
           const SizedBox(height: 4),
-          Text(label, style: TextStyle(color: isActive ? AppColors.gold : Colors.white70, fontSize: 10)),
+          Text(label, style: TextStyle(color: isActive ? AppColors.gold : Colors.white70, fontSize: 10, fontWeight: isActive ? FontWeight.bold : FontWeight.normal)),
         ],
       ),
     );
