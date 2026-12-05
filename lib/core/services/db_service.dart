@@ -3,12 +3,14 @@ import 'package:intl/intl.dart';
 import '../../data/models/wallet.dart';
 import '../../data/models/product.dart';
 import '../../data/models/cart_item.dart';
+import '../../data/models/debt.dart'; // 🌟 ضفنا الموديل
 
 class DbService {
   static const String settingsBox = 'settings';
   static const String walletsBox = 'wallets';
   static const String operationsBox = 'operations';
   static const String productsBox = 'products';
+  static const String debtsBox = 'debts'; // 🌟 صندوق الديون
 
   static Future<void> init() async {
     await Hive.initFlutter();
@@ -16,11 +18,10 @@ class DbService {
     await Hive.openBox(walletsBox);
     await Hive.openBox(operationsBox);
     await Hive.openBox(productsBox);
+    await Hive.openBox(debtsBox);
   }
 
-  static String getCurrentMonthKey() {
-    return DateFormat('MM-yyyy').format(DateTime.now());
-  }
+  static String getCurrentMonthKey() => DateFormat('MM-yyyy').format(DateTime.now());
 
   // ===== إعدادات القفل =====
   static bool isAppLocked() => Hive.box(settingsBox).get('is_locked', defaultValue: true);
@@ -43,14 +44,41 @@ class DbService {
   static Future<void> saveProduct(Product product) async => await Hive.box(productsBox).put(product.id, product.toMap());
   static Future<void> deleteProduct(String id) async => await Hive.box(productsBox).delete(id);
 
+  // ===== الديون (العملاء) =====
+  static List<Debt> getDebts() => Hive.box(debtsBox).values.map((e) => Debt.fromMap(e)).toList();
+  static Future<void> saveDebt(Debt debt) async => await Hive.box(debtsBox).put(debt.id, debt.toMap());
+  static Future<void> deleteDebt(String id) async => await Hive.box(debtsBox).delete(id);
+
+  // 🌟 دالة سداد دين (بتزود الخزنة أو المحفظة)
+  static Future<void> payDebt(String debtId, double amount, String payMethod) async {
+    final box = Hive.box(debtsBox);
+    final debtMap = box.get(debtId);
+    if (debtMap != null) {
+      Debt debt = Debt.fromMap(debtMap);
+      debt.paidAmount += amount;
+      await saveDebt(debt);
+
+      // إضافة الفلوس للخزنة أو المحفظة
+      if (payMethod == 'CASH') {
+        await setCash(getCash() + amount);
+      } else {
+        final wBox = Hive.box(walletsBox);
+        final wMap = wBox.get(payMethod);
+        if (wMap != null) {
+          Wallet w = Wallet.fromMap(wMap);
+          w.balance += amount;
+          await saveWallet(w);
+        }
+      }
+    }
+  }
+
   // ===== تسجيل حركة =====
   static Future<void> addOperation(Map<String, dynamic> op) async => await Hive.box(operationsBox).add(op);
 
-  // 🌟 دالة إتمام البيع (بتخصم من المخزون وتزود الخزنة/المحفظة)
+  // 🌟 دالة إتمام البيع
   static Future<void> processSale(List<CartItem> cart, String payMethod) async {
     double total = 0;
-    
-    // 1. خصم الكميات من المخزون
     for (var item in cart) {
       final pBox = Hive.box(productsBox);
       final pMap = pBox.get(item.productId);
@@ -62,10 +90,9 @@ class DbService {
       total += (item.price * item.qty);
     }
 
-    // 2. إضافة الفلوس (كاش أو محفظة)
     if (payMethod == 'CASH') {
       await setCash(getCash() + total);
-    } else {
+    } else if (payMethod != 'DEBT') { // لو مش دين
       final wBox = Hive.box(walletsBox);
       final wMap = wBox.get(payMethod);
       if (wMap != null) {
@@ -75,7 +102,6 @@ class DbService {
       }
     }
 
-    // 3. تسجيل العملية
     await addOperation({
       'type': 'SALE',
       'amount': total,
