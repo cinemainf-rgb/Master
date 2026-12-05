@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:hive_flutter/hive_flutter.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../wallets/wallets_screen.dart';
@@ -9,12 +8,13 @@ import '../pos/pos_screen.dart';
 import '../debts/debts_screen.dart';
 import '../network/network_screen.dart';
 import '../machines/machines_screen.dart';
-import '../reports/reports_screen.dart';
+import '../settings/settings_screen.dart'; // 🌟 ربط الإعدادات والمزامنة
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
   @override
-  State<_DashboardScreenState> createState() => _DashboardScreenState();
+  // 🌟 تم إصلاح الخطأ هنا (شلنا الشرطة السفلية)
+  State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
@@ -44,6 +44,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      // 🌟 ضفنا AppBar عشان نحط فيه زرار المزامنة
+      appBar: AppBar(
+        title: const Text('FAZLAKA', style: TextStyle(letterSpacing: 2)),
+        actions: [
+          // زرار المزامنة والنسخ الاحتياطي
+          IconButton(
+            icon: const Icon(Icons.cloud_sync, color: AppColors.primary),
+            tooltip: 'المزامنة والنسخ الاحتياطي',
+            onPressed: () async {
+              await Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
+              _loadData(); // تحديث الأرقام لو رجع من الإعدادات
+            },
+          ),
+        ],
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -242,27 +257,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          // 🌟 زرار التقارير
-          _buildNavItem(Icons.receipt_long, 'التقارير', () async {
-            await Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen()));
-            _loadData();
-          }),
-          // 🌟 زرار الشبكة
+          _buildNavItem(Icons.receipt_long, 'التقارير', () {}),
           _buildNavItem(Icons.router, 'الشبكة', () async {
              await Navigator.push(context, MaterialPageRoute(builder: (_) => const NetworkScreen()));
              _loadData();
           }),
-          // 🌟 زرار المبيعات
           _buildNavItem(Icons.shopping_cart, 'المبيعات', () async {
             await Navigator.push(context, MaterialPageRoute(builder: (_) => const PosScreen()));
             _loadData();
           }),
-          // 🌟 زرار العملاء
           _buildNavItem(Icons.people_alt, 'العملاء', () async {
             await Navigator.push(context, MaterialPageRoute(builder: (_) => const DebtsScreen()));
             _loadData();
           }),
-          // 🌟 زرار الخزينة
           _buildNavItem(Icons.account_balance_wallet, 'الخزينة', () async {
             await Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen()));
             _loadData();
