@@ -12,7 +12,7 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _host = TextEditingController(text: '10.10.10.1');
-  final _user = TextEditingController();
+  final _user = TextEditingController(text: 'admin');
   final _pass = TextEditingController();
   bool _remember = true;
   bool _busy = false;
@@ -26,7 +26,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _load() async {
     final sp = await SharedPreferences.getInstance();
-    _user.text = sp.getString('router_user') ?? '';
+    _user.text = sp.getString('router_user') ?? 'admin';
     _pass.text = sp.getString('router_pass') ?? '';
     _host.text = sp.getString('router_host') ?? '10.10.10.1';
     setState(() {});
@@ -35,7 +35,9 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _doLogin() async {
     setState(() { _busy = true; _msg = ''; });
     try {
+      // محاولة الاتصال
       await MikrotikService().run(_host.text.trim(), _user.text.trim(), _pass.text, '/ip/hotspot/user/print');
+      
       final sp = await SharedPreferences.getInstance();
       if (_remember) {
         await sp.setString('router_user', _user.text.trim());
@@ -50,8 +52,9 @@ class _LoginScreenState extends State<LoginScreen> {
           host: _host.text.trim(), user: _user.text.trim(), pass: _pass.text,
         )));
       }
-    } catch (_) {
-      setState(() => _msg = 'يوزر أو باسورد غلط');
+    } catch (e) {
+      // هنا بنطبع الخطأ الحقيقي
+      setState(() => _msg = 'الخطأ: ${e.toString()}');
     }
     setState(() => _busy = false);
   }
@@ -90,7 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               if (_msg.isNotEmpty) Padding(
                 padding: const EdgeInsets.only(top: 16),
-                child: Text(_msg, style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.bold)),
+                child: Text(_msg, style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.bold, fontSize: 12), textAlign: TextAlign.center,),
               ),
             ],
           ),
