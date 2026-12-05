@@ -1,0 +1,217 @@
+import 'package:flutter/material.dart';
+import 'dart:math';
+import '../../core/constants/app_colors.dart';
+import '../../core/services/mikrotik_service.dart';
+import '../../core/services/printer_service.dart';
+import '../../core/services/db_service.dart';
+import '../../data/models/net_card.dart';
+
+class NetworkScreen extends StatefulWidget {
+  const NetworkScreen({super.key});
+  @override
+  State<NetworkScreen> createState() => _NetworkScreenState();
+}
+
+class _NetworkScreenState extends State<NetworkScreen> {
+  String _profile = '20';
+  int _count = 1;
+  List<String> _created = [];
+  String _msg = '';
+  bool _busy = false;
+  
+  final PrinterService _printerService = PrinterService();
+  bool _autoTried = false;
+
+  // بيانات الاتصال بالراوتر (مؤقتاً، ممكن نحطها في الإعدادات بعدين)
+  final String host = '10.10.10.1';
+  final String user = 'admin';
+  final String pass = ''; // حط الباسورد بتاعك هنا
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 500), () {
+      if (!_autoTried) {
+        _autoTried = true;
+        _printerService.autoConnect().then((_) => setState((){}));
+      }
+    });
+  }
+
+  Future<void> _pickPrinter() async {
+    bool ok = await _printerService.pickAndConnect();
+    if (ok) {
+      setState((){});
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم الاتصال بالطابعة')));
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر الاتصال')));
+    }
+  }
+
+  Future<void> _create() async {
+    setState(() { _busy = true; _msg = ''; _created = []; });
+    try {
+      final rnd = Random();
+      final names = <String>[];
+      for (int i = 0; i < _count; i++) {
+        names.add('${1000000 + rnd.nextInt(9000000)}');
+      }
+      final todayStr = DateTime.now().toIso8601String().substring(0, 10);
+      
+      for (final name in names) {
+        final res = await MikrotikService().run(host, user, pass, '/ip/hotspot/user/add', ['=name=$name', '=password=', '=profile=$_profile', '=server=all', '=comment=created:$todayStr']);
+        if (res.any((m) => m['__type__'] == '!trap')) throw Exception('create failed');
+        
+        final check = await MikrotikService().run(host, user, pass, '/ip/hotspot/user/print');
+        final found = check.where((m) => m['name'] == name).toList();
+        if (found.isEmpty) throw Exception('not found');
+        
+        final id = found.first['.id'] ?? '';
+        if (id.isNotEmpty) {
+          await MikrotikService().run(host, user, pass, '/ip/hotspot/user/set', ['=numbers=$id', '=limit-uptime=${daysForProfile(_profile)}d', '=limit-bytes-total=${bytesFor(_profile)}']);
+        }
+        
+        // حفظ الكارت محلياً
+        final card = NetCard(
+          id: DateTime.now().millisecondsSinceEpoch.toString() + name,
+          username: name,
+          password: '',
+          profile: _profile,
+          date: todayStr,
+        );
+        await DbService.saveNetCard(card);
+      }
+      
+      // إضافة الفلوس للخزنة
+      await DbService.sellNetCard((_count * double.parse(_profile)));
+      
+      setState(() { _created = names; _msg = 'تم إنشاء $_count كارت بنجاح'; });
+    } catch (_) {
+      setState(() => _msg = 'تعذر إنشاء الكارت، تأكد من اتصال الراوتر');
+    }
+    setState(() => _busy = false);
+  }
+
+  Future<void> _print() async {
+    if (_created.isEmpty) {
+      setState(() => _msg = 'أنشئ كارت أولاً');
+      return;
+    }
+    for (final num in _created) {
+      await _printerService.printCard(num, _profile);
+    }
+    setState(() => _msg = 'تمت الطباعة');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(title: const Text('شبكة المايكروتيك')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            // كارت إنشاء الكروت
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.black12)),
+              child: Column(
+                children: [
+                  const Text('اختر فئة الكارت', style: TextStyle(color: AppColors.primary, fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: ['20', '50', '100', '200'].map((p) => GestureDetector(
+                      onTap: () => setState(() => _profile = p),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: _profile == p ? AppColors.primary : AppColors.background,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(p, style: TextStyle(color: _profile == p ? Colors.white : AppColors.primary, fontWeight: FontWeight.bold, fontSize: 18)),
+                      ),
+                    )).toList(),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('${quotaFor(_profile)} جيجا - ${daysForProfile(_profile)} يوم', style: const TextStyle(color: AppColors.textLight, fontSize: 14)),
+                  const SizedBox(height: 24),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('عدد الكروت:', style: TextStyle(color: AppColors.primary, fontSize: 16)),
+                      Row(
+                        children: [
+                          IconButton(icon: const Icon(Icons.remove_circle, color: AppColors.error), onPressed: () { if (_count > 1) setState(() => _count--); }),
+                          Text('$_count', style: const TextStyle(color: AppColors.primary, fontSize: 22, fontWeight: FontWeight.bold)),
+                          IconButton(icon: const Icon(Icons.add_circle, color: AppColors.success), onPressed: () => setState(() => _count++)),
+                        ],
+                      )
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity, height: 52,
+                    child: ElevatedButton(onPressed: _busy ? null : _create, child: Text(_busy ? '...' : 'إنشاء')),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            
+            // أزرار الطباعة
+            SizedBox(
+              width: double.infinity, height: 52,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.primary), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                onPressed: _print,
+                child: const Text('طباعة', style: TextStyle(color: AppColors.primary, fontSize: 18, fontWeight: FontWeight.bold)),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity, height: 52,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.background, foregroundColor: AppColors.primary, side: const BorderSide(color: AppColors.primary)),
+                onPressed: _pickPrinter,
+                icon: const Icon(Icons.bluetooth),
+                label: Text(_printerService.printerName == 'غير متصلة' ? 'توصيل الطابعة' : 'الطابعة: ${_printerService.printerName}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+            ),
+            
+            const SizedBox(height: 12),
+            if (_msg.isNotEmpty) Text(_msg, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+            
+            // عرض الكروت الجاهزة
+            if (_created.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.black12)),
+                child: Column(
+                  children: [
+                    const Align(alignment: Alignment.centerRight, child: Text('الكروت الجاهزة', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary))),
+                    const SizedBox(height: 8),
+                    ..._created.map((c) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Column(
+                        children: [
+                          const Text('FAZLAKA', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: 3, color: AppColors.primary)),
+                          const Text('01016620065 - 01141418040', style: TextStyle(color: AppColors.textLight)),
+                          const Text('------------------------------', style: TextStyle(color: AppColors.textLight)),
+                          Text(c, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                          Text('Price: $_profile | Quota: ${quotaFor(_profile)}GB', style: const TextStyle(color: AppColors.textLight)),
+                        ],
+                      ),
+                    )),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
