@@ -4,7 +4,8 @@ import '../../data/models/wallet.dart';
 import '../../data/models/product.dart';
 import '../../data/models/cart_item.dart';
 import '../../data/models/debt.dart';
-import '../../data/models/net_card.dart'; // 🌟 ضفنا الكروت
+import '../../data/models/net_card.dart';
+import '../../data/models/expense.dart'; // 🌟 ضفنا المصروفات
 
 class DbService {
   static const String settingsBox = 'settings';
@@ -12,7 +13,8 @@ class DbService {
   static const String operationsBox = 'operations';
   static const String productsBox = 'products';
   static const String debtsBox = 'debts';
-  static const String netCardsBox = 'net_cards'; // 🌟 صندوق الكروت
+  static const String netCardsBox = 'net_cards';
+  static const String expensesBox = 'expenses'; // 🌟 صندوق المصروفات
 
   static Future<void> init() async {
     await Hive.initFlutter();
@@ -22,6 +24,7 @@ class DbService {
     await Hive.openBox(productsBox);
     await Hive.openBox(debtsBox);
     await Hive.openBox(netCardsBox);
+    await Hive.openBox(expensesBox); // 🌟 فتح الصندوق
   }
 
   static String getCurrentMonthKey() => DateFormat('MM-yyyy').format(DateTime.now());
@@ -76,16 +79,23 @@ class DbService {
   // ===== كروت الشبكة =====
   static List<NetCard> getNetCards() => Hive.box(netCardsBox).values.map((e) => NetCard.fromMap(e)).toList();
   static Future<void> saveNetCard(NetCard card) async => await Hive.box(netCardsBox).put(card.id, card.toMap());
-
-  // 🌟 دالة بيع كارت (بتزود الخزنة)
   static Future<void> sellNetCard(double price) async {
     await setCash(getCash() + price);
-    await addOperation({
-      'type': 'NET_CARD',
-      'amount': price,
-      'payMethod': 'CASH',
-      'date': DateTime.now().toIso8601String(),
-    });
+    await addOperation({'type': 'NET_CARD', 'amount': price, 'payMethod': 'CASH', 'date': DateTime.now().toIso8601String()});
+  }
+
+  // 🌟 ===== المصروفات =====
+  static List<Expense> getExpenses() => Hive.box(expensesBox).values.map((e) => Expense.fromMap(e)).toList();
+  
+  static Future<void> addExpense(Expense expense) async {
+    await Hive.box(expensesBox).put(expense.id, expense.toMap());
+    // خصم المبلغ من الخزنة
+    await setCash(getCash() - expense.amount);
+  }
+
+  // جلب إجمالي المصروفات
+  static double getTotalExpenses() {
+    return getExpenses().fold(0.0, (sum, e) => sum + e.amount);
   }
 
   // ===== تسجيل حركة =====
@@ -117,11 +127,6 @@ class DbService {
       }
     }
 
-    await addOperation({
-      'type': 'SALE',
-      'amount': total,
-      'payMethod': payMethod,
-      'date': DateTime.now().toIso8601String(),
-    });
+    await addOperation({'type': 'SALE', 'amount': total, 'payMethod': payMethod, 'date': DateTime.now().toIso8601String()});
   }
 }
