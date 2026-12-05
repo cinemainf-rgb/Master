@@ -18,8 +18,16 @@ class DbService {
     return DateFormat('MM-yyyy').format(DateTime.now());
   }
 
+  // ===== إعدادات القفل (اللي كانت ناقصة) =====
+  static bool isAppLocked() {
+    return Hive.box(settingsBox).get('is_locked', defaultValue: true);
+  }
+
+  static Future<void> setAppLocked(bool locked) async {
+    await Hive.box(settingsBox).put('is_locked', locked);
+  }
+
   // ===== الخزنة (الكاش) =====
-  // هنخلي الخزنة كأنها محفظة بس مش بتتحفظ في الليستة، بنخزن رصيدها في الإعدادات
   static double getCash() => (Hive.box(settingsBox).get('cash', defaultValue: 0.0) as num).toDouble();
   static Future<void> setCash(double amount) async => await Hive.box(settingsBox).put('cash', amount);
 
