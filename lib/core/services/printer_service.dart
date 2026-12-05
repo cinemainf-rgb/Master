@@ -1,0 +1,119 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:flutter/material.dart';
+import 'package:flutter_bluetooth_serial_plus/flutter_bluetooth_serial_plus.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+class PrinterService {
+  BluetoothConnection? _bt;
+  String printerStatus = 'غير متصلة';
+
+  Future<bool> autoConnectPrinter() async {
+    try {
+      await Permission.bluetoothConnect.request();
+      await Permission.bluetoothScan.request();
+      await Permission.locationWhenInUse.request();
+      
+      final enabled = await FlutterBluetoothSerial.instance.isEnabled ?? false;
+      if (!enabled) return false;
+
+      final bonded = await FlutterBluetoothSerial.instance.getBondedDevices();
+      BluetoothDevice? target;
+      for (final d in bonded) {
+        final n = (d.name ?? '').toLowerCase();
+        if (n.contains('razytech') || n.contains('5890') || n.contains('printer')) { target = d; break; }
+      }
+      if (target == null) return false;
+
+      try { _bt?.close(); } catch (_) {}
+      _bt = await BluetoothConnection.toAddress(target.address);
+      
+      if (_bt?.isConnected ?? false) {
+        printerStatus = target.name ?? 'Printer';
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  Future<bool> connectToDevice(String address, String name) async {
+    try {
+      try { _bt?.close(); } catch (_) {}
+      _bt = await BluetoothConnection.toAddress(address);
+      if (_bt?.isConnected ?? false) {
+        printerStatus = name;
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  Future<List<BluetoothDevice>> getBondedDevices() async {
+    await Permission.bluetoothConnect.request();
+    return await FlutterBluetoothSerial.instance.getBondedDevices();
+  }
+
+  Future<bool> printCard(String number, String price, String quota) async {
+    if (_bt == null || !(_bt?.isConnected ?? false)) return false;
+    try {
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder, ui.Rect.fromLTWH(0, 0, 384, 220));
+      canvas.drawRect(ui.Rect.fromLTWH(0, 0, 384, 220), ui.Paint()..color = const Color(0xFFFFFFFF));
+      
+      void drawText(String text, double y, double size, bool bold) {
+        final builder = ui.ParagraphBuilder(ui.ParagraphStyle(textAlign: ui.TextAlign.center, fontSize: size, fontWeight: bold ? ui.FontWeight.bold : ui.FontWeight.normal, textDirection: ui.TextDirection.ltr));
+        builder.pushStyle(ui.TextStyle(color: const Color(0xFF000000), fontSize: size, fontWeight: bold ? ui.FontWeight.bold : ui.FontWeight.normal));
+        builder.addText(text);
+        builder.pop();
+        final p = builder.build()..layout(ui.ParagraphConstraints(width: 384));
+        canvas.drawParagraph(p, ui.Offset(0, y));
+      }
+      
+      drawText('FAZLAKA', 10, 42, true);
+      drawText('01016620065 - 01141418040', 70, 22, false);
+      drawText('------------------------------', 105, 22, false);
+      drawText(number, 130, 58, true);
+      drawText('Price: $price | Quota: ${quota}GB', 195, 22, false);
+      
+      final pic = recorder.endRecording();
+      final img = await pic.toImage(384, 220);
+      final byteData = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+      final rgba = byteData!.buffer.asUint8List();
+      final mono = <int>[];
+      
+      for (int y = 0; y < 220; y++) {
+        for (int x = 0; x < 384; x += 8) {
+          int b = 0;
+          for (int bit = 0; bit < 8; bit++) {
+            final idx = (y * 384 + x + bit) * 4;
+            final r = rgba[idx];
+            final g = rgba[idx + 1];
+            final bl = rgba[idx + 2];
+            final gray = (r + g + bl) ~/ 3;
+            if (gray < 150) b |= (0x80 >> bit);
+          }
+          mono.add(b);
+        }
+      }
+      
+      final bytes = <int>[];
+      bytes.addAll([0x1B, 0x40]);
+      bytes.addAll([0x1B, 0x61, 0x01]);
+      bytes.addAll([0x1D, 0x76, 0x30, 0x00, 48, 0, 220, 0]);
+      bytes.addAll(mono);
+      bytes.addAll([0x0A, 0x0A, 0x0A]);
+      bytes.addAll([0x1D, 0x56, 0x00]);
+      
+      _bt!.output.add(Uint8List.fromList(bytes));
+      await _bt!.output.allSent;
+      await Future.delayed(const Duration(milliseconds: 800));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void dispose() {
+    try { _bt?.close(); } catch (_) {}
+  }
+}
