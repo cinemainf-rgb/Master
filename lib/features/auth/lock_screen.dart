@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
-import '../dashboard/dashboard_screen.dart'; // تم إضافة مسار الداشبورد هنا
+import '../dashboard/dashboard_screen.dart';
 
 class LockScreen extends StatefulWidget {
   const LockScreen({super.key});
@@ -41,7 +41,6 @@ class _LockScreenState extends State<LockScreen> {
     }
     
     if (_pin.length == 4) {
-      // الباسورد الافتراضي 1234
       if (_pin == "1234") {
         HapticFeedback.heavyImpact();
         _goHome();
@@ -58,11 +57,7 @@ class _LockScreenState extends State<LockScreen> {
   void _goHome() async {
     await DbService.setAppLocked(false);
     if (mounted) {
-      // هنا بننقله للداشبورد فوراً
-      Navigator.pushReplacement(
-        context, 
-        MaterialPageRoute(builder: (_) => const DashboardScreen())
-      );
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const DashboardScreen()));
     }
   }
 
@@ -82,7 +77,6 @@ class _LockScreenState extends State<LockScreen> {
             Text(_isError ? 'الرقم السري غير صحيح' : 'أدخل الرقم السري', style: TextStyle(color: _isError ? AppColors.error : AppColors.textLight, fontSize: 16)),
             const SizedBox(height: 40),
             
-            // دوائر الباسورد
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(4, (index) {
@@ -99,7 +93,6 @@ class _LockScreenState extends State<LockScreen> {
             ),
             const Spacer(),
             
-            // الكيبورد
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 40),
               child: Column(
