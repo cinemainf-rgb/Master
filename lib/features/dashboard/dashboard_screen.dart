@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../inventory/inventory_screen.dart';
+import '../sales/sales_screen.dart'; // 🌟 ضفنا الكاشير
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -60,10 +61,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              const Align(
-                alignment: Alignment.centerRight, 
-                child: Text('الأقسام', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary))
-              ),
+              const Align(alignment: Alignment.centerRight, child: Text('الأقسام', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary))),
               const SizedBox(height: 12),
               Expanded(
                 child: GridView.count(
@@ -72,7 +70,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   mainAxisSpacing: 12,
                   childAspectRatio: 1.5,
                   children: [
-                    _buildMenu('المبيعات', Icons.shopping_cart, () {}),
+                    // 🌟 ربط الكاشير
+                    _buildMenu('المبيعات', Icons.shopping_cart, () async {
+                      await Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesScreen()));
+                      _loadData();
+                    }),
                     _buildMenu('المخزون', Icons.inventory_2, () async {
                       await Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen()));
                       _loadData();
