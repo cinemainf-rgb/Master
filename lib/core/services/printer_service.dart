@@ -5,12 +5,14 @@ import 'package:flutter_bluetooth_serial_plus/flutter_bluetooth_serial_plus.dart
 import 'package:permission_handler/permission_handler.dart';
 
 class PrinterService {
-  BluetoothConnection? _bt;
-  String _printer = 'غير متصلة';
+  // 🌟 جعلنا المتغيرات Static عشان تكون نسخة واحدة في كل التطبيق
+  static BluetoothConnection? _bt;
+  static String _printerName = 'غير متصلة';
 
-  String get printerName => _printer;
+  static String get printerName => _printerName;
+  static bool get isConnected => _bt != null && _bt!.isConnected;
 
-  Future<void> autoConnect() async {
+  static Future<void> autoConnect() async {
     try {
       await Permission.bluetoothConnect.request();
       await Permission.bluetoothScan.request();
@@ -32,12 +34,12 @@ class PrinterService {
       _bt = await BluetoothConnection.toAddress(target.address);
       
       if (_bt?.isConnected ?? false) {
-        _printer = target.name ?? 'Printer';
+        _printerName = target.name ?? 'Printer';
       }
     } catch (_) {}
   }
 
-  Future<bool> pickAndConnect() async {
+  static Future<bool> pickAndConnect() async {
     try {
       final bonded = await FlutterBluetoothSerial.instance.getBondedDevices();
       if (bonded.isEmpty) return false;
@@ -46,17 +48,16 @@ class PrinterService {
       try { _bt?.close(); } catch (_) {}
       _bt = await BluetoothConnection.toAddress(chosen.address);
       if (_bt?.isConnected ?? false) {
-        _printer = chosen.name ?? 'Printer';
+        _printerName = chosen.name ?? 'Printer';
         return true;
       }
     } catch (_) {}
     return false;
   }
 
-  // 🌟 هنا ضفنا المتغير quota عشان ياخد المساحة من برة
-  Future<void> printCard(String number, String profile, String quota) async {
+  // 1. طباعة كارت المايكروتيك
+  static Future<void> printNetCard(String number, String profile, String quota) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
-    
     try {
       final recorder = ui.PictureRecorder();
       final canvas = ui.Canvas(recorder, ui.Rect.fromLTWH(0, 0, 384, 220));
@@ -75,7 +76,6 @@ class PrinterService {
       drawText('01016620065 - 01141418040', 70, 22, false);
       drawText('------------------------------', 105, 22, false);
       drawText(number, 130, 58, true);
-      // استخدمنا المتغير quota هنا
       drawText('Price: $profile | Quota: ${quota}GB', 195, 22, false);
       
       final pic = recorder.endRecording();
@@ -89,9 +89,7 @@ class PrinterService {
           int b = 0;
           for (int bit = 0; bit < 8; bit++) {
             final idx = (y * 384 + x + bit) * 4;
-            final r = rgba[idx];
-            final g = rgba[idx + 1];
-            final bl = rgba[idx + 2];
+            final r = rgba[idx]; final g = rgba[idx + 1]; final bl = rgba[idx + 2];
             final gray = (r + g + bl) ~/ 3;
             if (gray < 150) b |= (0x80 >> bit);
           }
@@ -100,12 +98,12 @@ class PrinterService {
       }
       
       final bytes = <int>[];
-      bytes.addAll([0x1B, 0x40]);
-      bytes.addAll([0x1B, 0x61, 0x01]);
-      bytes.addAll([0x1D, 0x76, 0x30, 0x00, 48, 0, 220, 0]);
+      bytes.addAll([0x1B, 0x40]); // Init
+      bytes.addAll([0x1B, 0x61, 0x01]); // Center
+      bytes.addAll([0x1D, 0x76, 0x30, 0x00, 48, 0, 220, 0]); // Image
       bytes.addAll(mono);
-      bytes.addAll([0x0A, 0x0A, 0x0A]);
-      bytes.addAll([0x1D, 0x56, 0x00]);
+      bytes.addAll([0x0A, 0x0A, 0x0A]); // Feed
+      bytes.addAll([0x1D, 0x56, 0x00]); // Cut
       
       _bt!.output.add(Uint8List.fromList(bytes));
       await _bt!.output.allSent;
@@ -113,7 +111,65 @@ class PrinterService {
     } catch (_) {}
   }
 
-  void dispose() {
-    try { _bt?.close(); } catch (_) {}
+  // 2. طباعة فاتورة الكاشير (نصية بسيطة)
+  static Future<void> printReceipt({required String storeName, required List<Map<String, dynamic>> items, required double total, required String date}) async {
+    if (_bt == null || !(_bt?.isConnected ?? false)) return;
+    try {
+      final bytes = <int>[];
+      bytes.addAll([0x1B, 0x40]); // Init
+      bytes.addAll([0x1B, 0x61, 0x01]); // Center
+      
+      // اسم المحل
+      bytes.addAll([0x1B, 0x45, 0x01]); // Bold on
+      bytes.addAll(utf8.encode('$storeName\n'));
+      bytes.addAll([0x1B, 0x45, 0x00]); // Bold off
+      bytes.addAll(utf8.encode('$date\n'));
+      bytes.addAll(utf8.encode('------------------------------\n'));
+      
+      // الأصناف (محاذاة لليسار)
+      bytes.addAll([0x1B, 0x61, 0x00]); // Left align
+      for (var item in items) {
+        String line = '${item['name']} x${item['qty']} = ${item['price'] * item['qty']}\n';
+        bytes.addAll(utf8.encode(line));
+      }
+      
+      bytes.addAll(utf8.encode('------------------------------\n'));
+      bytes.addAll([0x1B, 0x61, 0x01]); // Center
+      
+      // الإجمالي
+      bytes.addAll([0x1B, 0x45, 0x01]); // Bold on
+      bytes.addAll(utf8.encode('Total: $total\n'));
+      bytes.addAll([0x1B, 0x45, 0x00]); // Bold off
+      
+      bytes.addAll(utf8.encode('Thank You!\n\n\n'));
+      bytes.addAll([0x1D, 0x56, 0x00]); // Cut
+      
+      _bt!.output.add(Uint8List.fromList(bytes));
+      await _bt!.output.allSent;
+      await Future.delayed(const Duration(milliseconds: 800));
+    } catch (_) {}
+  }
+
+  // 3. طباعة إيصال سحب من المكنة (نصي)
+  static Future<void> printMachineReceipt({required String machineName, required double amount, required double commission}) async {
+    if (_bt == null || !(_bt?.isConnected ?? false)) return;
+    try {
+      final bytes = <int>[];
+      bytes.addAll([0x1B, 0x40]); // Init
+      bytes.addAll([0x1B, 0x61, 0x01]); // Center
+      
+      bytes.addAll(utf8.encode('FAZLAKA\n'));
+      bytes.addAll(utf8.encode('Machine: $machineName\n'));
+      bytes.addAll(utf8.encode('------------------------------\n'));
+      bytes.addAll(utf8.encode('Amount: $amount EGP\n'));
+      bytes.addAll(utf8.encode('Commission: $commission EGP\n'));
+      bytes.addAll(utf8.encode('------------------------------\n'));
+      bytes.addAll(utf8.encode('Thank You!\n\n\n'));
+      bytes.addAll([0x1D, 0x56, 0x00]); // Cut
+      
+      _bt!.output.add(Uint8List.fromList(bytes));
+      await _bt!.output.allSent;
+      await Future.delayed(const Duration(milliseconds: 800));
+    } catch (_) {}
   }
 }
