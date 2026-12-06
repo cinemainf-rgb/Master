@@ -4,7 +4,6 @@ import '../../data/models/wallet.dart';
 import '../../data/models/product.dart';
 import '../../data/models/cart_item.dart';
 import '../../data/models/debt.dart';
-import '../../data/models/net_card.dart';
 import '../../data/models/expense.dart';
 import '../../data/models/machine.dart';
 import '../../data/models/machine_op.dart';
@@ -15,7 +14,6 @@ class DbService {
   static const String operationsBox = 'operations';
   static const String productsBox = 'products';
   static const String debtsBox = 'debts';
-  static const String netCardsBox = 'net_cards';
   static const String expensesBox = 'expenses';
   static const String machinesBox = 'machines';
   static const String machineOpsBox = 'machine_ops';
@@ -27,7 +25,6 @@ class DbService {
     await Hive.openBox(operationsBox);
     await Hive.openBox(productsBox);
     await Hive.openBox(debtsBox);
-    await Hive.openBox(netCardsBox);
     await Hive.openBox(expensesBox);
     await Hive.openBox(machinesBox);
     await Hive.openBox(machineOpsBox);
@@ -73,13 +70,6 @@ class DbService {
         }
       }
     }
-  }
-
-  static List<NetCard> getNetCards() => Hive.box(netCardsBox).values.map((e) => NetCard.fromMap(e)).toList();
-  static Future<void> saveNetCard(NetCard card) async => await Hive.box(netCardsBox).put(card.id, card.toMap());
-  static Future<void> sellNetCard(double price) async {
-    await setCash(getCash() + price);
-    await addOperation({'type': 'NET_CARD', 'amount': price, 'profit': price, 'payMethod': 'CASH', 'date': DateTime.now().toIso8601String()});
   }
 
   static List<Expense> getExpenses() => Hive.box(expensesBox).values.map((e) => Expense.fromMap(e)).toList();
@@ -140,10 +130,9 @@ class DbService {
 
   static Future<void> addOperation(Map<String, dynamic> op) async => await Hive.box(operationsBox).add(op);
 
-  // 🌟 هنا التعديل: بنحسب الربح الحقيقي للمنتجات
   static Future<void> processSale(List<CartItem> cart, String payMethod) async {
     double total = 0;
-    double totalProfit = 0; // ربح الفاتورة
+    double totalProfit = 0;
 
     for (var item in cart) {
       final pBox = Hive.box(productsBox);
@@ -152,8 +141,6 @@ class DbService {
         Product p = Product.fromMap(pMap);
         p.qty -= item.qty;
         await saveProduct(p);
-        
-        // حساب الربح = (سعر البيع - سعر الشراء) * الكمية
         totalProfit += (p.sellPrice - p.buyPrice) * item.qty;
       }
       total += (item.price * item.qty);
@@ -171,11 +158,10 @@ class DbService {
       }
     }
 
-    // بنسجل العملية في السجل مع ربحها
     await addOperation({
       'type': 'SALE', 
       'amount': total, 
-      'profit': totalProfit, // 🌟 الربح الحقيقي
+      'profit': totalProfit,
       'payMethod': payMethod, 
       'date': DateTime.now().toIso8601String()
     });
