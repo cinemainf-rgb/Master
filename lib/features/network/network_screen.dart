@@ -224,13 +224,12 @@ class _NetworkScreenState extends State<NetworkScreen> {
       final rnd = Random();
       final names = <String>[];
       for (int i = 0; i < _count; i++) {
-        // 🌟 اليوزر أرقام بس (من 4 لـ 8 أرقام)
-        names.add('${1000 + rnd.nextInt(9000)}'); 
+        // 🌟 التعديل هنا: بيولد رقم من 7 أرقام (من 1000000 لـ 9999999)
+        names.add('${1000000 + rnd.nextInt(9000000)}'); 
       }
       final todayStr = DateTime.now().toIso8601String().substring(0, 10);
       
       for (final name in names) {
-        // 🌟 الباسورد فاضي
         final res = await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/add', ['=name=$name', '=password=', '=profile=$_profile', '=server=all', '=comment=created:$todayStr']);
         if (res.any((m) => m['__type__'] == '!trap')) throw Exception('create failed');
         
@@ -246,7 +245,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
         final card = NetCard(
           id: DateTime.now().millisecondsSinceEpoch.toString() + name,
           username: name,
-          password: '', // 🌟 الباسورد فاضي في الداتابيز
+          password: '', 
           profile: _profile,
           date: todayStr,
         );
