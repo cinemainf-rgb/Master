@@ -27,8 +27,6 @@ class _NetworkScreenState extends State<NetworkScreen> {
   List<String> _created = [];
   String _msg = '';
   bool _busy = false;
-  
-  final PrinterService _printerService = PrinterService();
 
   @override
   void initState() {
@@ -60,7 +58,8 @@ class _NetworkScreenState extends State<NetworkScreen> {
       await sp.setString('router_pass', _passCtrl.text);
 
       setState(() { _isConnected = true; _isLoading = false; _connectionMsg = ''; });
-      _printerService.autoConnect().then((_) => setState((){}));
+      
+      PrinterService.autoConnect().then((_) => setState((){}));
 
     } catch (e) {
       setState(() { _isLoading = false; _connectionMsg = 'تعذر الاتصال، تأكد من الـ IP والباسورد'; });
@@ -164,7 +163,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
               style: ElevatedButton.styleFrom(backgroundColor: AppColors.background, foregroundColor: AppColors.primary, side: const BorderSide(color: AppColors.primary)),
               onPressed: _pickPrinter,
               icon: const Icon(Icons.bluetooth),
-              label: Text(_printerService.printerName == 'غير متصلة' ? 'توصيل الطابعة' : 'الطابعة: ${_printerService.printerName}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              label: Text(PrinterService.printerName == 'غير متصلة' ? 'توصيل الطابعة' : 'الطابعة: ${PrinterService.printerName}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             ),
           ),
           const SizedBox(height: 12),
@@ -210,7 +209,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
   }
 
   Future<void> _pickPrinter() async {
-    bool ok = await _printerService.pickAndConnect();
+    bool ok = await PrinterService.pickAndConnect();
     if (ok) {
       setState((){});
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم الاتصال بالطابعة')));
@@ -225,11 +224,13 @@ class _NetworkScreenState extends State<NetworkScreen> {
       final rnd = Random();
       final names = <String>[];
       for (int i = 0; i < _count; i++) {
-        names.add('${1000000 + rnd.nextInt(9000000)}');
+        // 🌟 اليوزر أرقام بس (من 4 لـ 8 أرقام)
+        names.add('${1000 + rnd.nextInt(9000)}'); 
       }
       final todayStr = DateTime.now().toIso8601String().substring(0, 10);
       
       for (final name in names) {
+        // 🌟 الباسورد فاضي
         final res = await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/add', ['=name=$name', '=password=', '=profile=$_profile', '=server=all', '=comment=created:$todayStr']);
         if (res.any((m) => m['__type__'] == '!trap')) throw Exception('create failed');
         
@@ -245,7 +246,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
         final card = NetCard(
           id: DateTime.now().millisecondsSinceEpoch.toString() + name,
           username: name,
-          password: '',
+          password: '', // 🌟 الباسورد فاضي في الداتابيز
           profile: _profile,
           date: todayStr,
         );
@@ -267,7 +268,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
       return;
     }
     for (final num in _created) {
-      await _printerService.printCard(num, _profile, quotaFor(_profile));
+      await PrinterService.printNetCard(num, _profile, quotaFor(_profile));
     }
     setState(() => _msg = 'تمت الطباعة');
   }
