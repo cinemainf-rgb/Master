@@ -41,7 +41,8 @@ class _LockScreenState extends State<LockScreen> {
     }
     
     if (_pin.length == 4) {
-      if (_pin == "1234") {
+      // 🌟 التحقق من الرقم السري المحفوظ في الداتابيز
+      if (_pin == DbService.getAppPin()) {
         HapticFeedback.heavyImpact();
         _goHome();
       } else {
@@ -77,6 +78,7 @@ class _LockScreenState extends State<LockScreen> {
             Text(_isError ? 'الرقم السري غير صحيح' : 'أدخل الرقم السري', style: TextStyle(color: _isError ? AppColors.error : AppColors.textLight, fontSize: 16)),
             const SizedBox(height: 40),
             
+            // دوائر الباسورد
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(4, (index) {
@@ -93,6 +95,7 @@ class _LockScreenState extends State<LockScreen> {
             ),
             const Spacer(),
             
+            // الكيبورد
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 40),
               child: Column(
@@ -134,6 +137,7 @@ class _LockScreenState extends State<LockScreen> {
               ),
             ),
             
+            // زرار البصمة
             IconButton(
               icon: const Icon(Icons.fingerprint, size: 60, color: AppColors.gold),
               onPressed: _authenticateBiometrics,
