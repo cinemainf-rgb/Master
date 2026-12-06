@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
-import '../../core/services/google_drive_service.dart';
+import '../../core/services/google_drive_service.dart'; // (تأكد إنك عملت الملف ده من الرد اللي فات)
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -19,7 +19,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: Colors.white,
         title: const Text('تغيير الرقم السري', style: TextStyle(color: AppColors.primary)),
-        content: TextField(controller: pinCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الرقم الجديد (4 أرقام)')),
+        content: TextField(controller: pinCtrl, keyboardType: TextInputType.number, maxLength: 4, decoration: const InputDecoration(labelText: 'الرقم الجديد (4 أرقام)')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
           ElevatedButton(
@@ -60,8 +60,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           _buildTile(Icons.lock, 'تغيير الرقم السري', _changePin),
-          const Divider(),
+          const SizedBox(height: 12),
           _buildTile(Icons.cloud_upload, 'نسخة احتياطية (Google Drive)', _backup),
+          const SizedBox(height: 12),
           _buildTile(Icons.cloud_download, 'استعادة نسخة احتياطية', _restore),
         ],
       ),
@@ -70,7 +71,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _buildTile(IconData icon, String title, VoidCallback onTap) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.black12)),
       child: ListTile(leading: Icon(icon, color: AppColors.primary), title: Text(title, style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)), trailing: const Icon(Icons.arrow_forward_ios, size: 16), onTap: onTap),
     );
