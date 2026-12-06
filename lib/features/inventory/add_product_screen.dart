@@ -1,0 +1,110 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../../core/constants/app_colors.dart';
+import '../../core/services/db_service.dart';
+import '../../data/models/product.dart';
+
+class AddProductScreen extends StatefulWidget {
+  const AddProductScreen({super.key});
+  @override
+  State<AddProductScreen> createState() => _AddProductScreenState();
+}
+
+class _AddProductScreenState extends State<AddProductScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameCtrl = TextEditingController();
+  final _barcodeCtrl = TextEditingController();
+  final _buyCtrl = TextEditingController();
+  final _sellCtrl = TextEditingController();
+  final _qtyCtrl = TextEditingController();
+
+  void _saveProduct() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final newProduct = Product(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      name: _nameCtrl.text.trim(),
+      barcode: _barcodeCtrl.text.trim(),
+      buyPrice: double.tryParse(_buyCtrl.text) ?? 0,
+      sellPrice: double.tryParse(_sellCtrl.text) ?? 0,
+      qty: int.tryParse(_qtyCtrl.text) ?? 0,
+    );
+
+    await DbService.saveProduct(newProduct);
+    
+    if (mounted) {
+      HapticFeedback.heavyImpact();
+      Navigator.pop(context, true); // true عشان نحدث الشاشة اللي فاتت
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(title: const Text('إضافة منتج جديد')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              TextFormField(
+                controller: _nameCtrl,
+                decoration: const InputDecoration(labelText: 'اسم المنتج'),
+                validator: (v) => v!.isEmpty ? 'مطلوب' : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _barcodeCtrl,
+                decoration: const InputDecoration(labelText: 'الباركود (اختياري)'),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _buyCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'سعر الشراء'),
+                      validator: (v) => v!.isEmpty ? 'مطلوب' : null,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _sellCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'سعر البيع'),
+                      validator: (v) => v!.isEmpty ? 'مطلوب' : null,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _qtyCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'الكمية الافتتاحية'),
+                validator: (v) => v!.isEmpty ? 'مطلوب' : null,
+              ),
+              const SizedBox(height: 32),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  onPressed: _saveProduct,
+                  child: const Text('حفظ المنتج', style: TextStyle(color: Colors.white, fontSize: 16)),
+                ),
+              )
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
