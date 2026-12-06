@@ -29,16 +29,37 @@ class DbService {
   static bool isAppLocked() => Hive.box(settingsBox).get('is_locked', defaultValue: true);
   static Future<void> setAppLocked(bool locked) async => await Hive.box(settingsBox).put('is_locked', locked);
 
-  // 🌟 دوال المنتجات
-  static List<Product> getProducts() {
-    return Hive.box(productsBox).values.map((e) => Product.fromMap(e)).toList();
-  }
+  static List<Product> getProducts() => Hive.box(productsBox).values.map((e) => Product.fromMap(e)).toList();
+  static Future<void> saveProduct(Product product) async => await Hive.box(productsBox).put(product.id, product.toMap());
+  static Future<void> deleteProduct(String id) async => await Hive.box(productsBox).delete(id);
 
-  static Future<void> saveProduct(Product product) async {
-    await Hive.box(productsBox).put(product.id, product.toMap());
-  }
+  // 🌟 دالة إتمام البيع
+  static Future<void> processSale(Map<String, int> cart, String payMethod, double total, double profit) async {
+    // 1. خصم الكميات من المخزون
+    for (var entry in cart.entries) {
+      final pBox = Hive.box(productsBox);
+      final pMap = pBox.get(entry.key);
+      if (pMap != null) {
+        Product p = Product.fromMap(pMap);
+        p.qty -= entry.value;
+        await saveProduct(p);
+      }
+    }
 
-  static Future<void> deleteProduct(String id) async {
-    await Hive.box(productsBox).delete(id);
+    // 2. إضافة الفلوس للخزنة
+    if (payMethod == 'CASH') {
+      await setCash(getCash() + total);
+    }
+
+    // 3. تسجيل الفاتورة في سجل الحركات
+    final t = Transaction(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      type: 'SALE',
+      amount: total,
+      profit: profit,
+      date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
+      method: payMethod,
+    );
+    await Hive.box(transactionsBox).put(t.id, t.toMap());
   }
 }
