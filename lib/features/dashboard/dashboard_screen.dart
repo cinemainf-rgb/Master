@@ -3,7 +3,10 @@ import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../inventory/inventory_screen.dart';
-import '../sales/sales_screen.dart'; // 🌟 ضفنا الكاشير
+import '../sales/sales_screen.dart';
+import '../customers/customers_screen.dart';
+import '../expenses/expenses_screen.dart';
+import '../reports/reports_screen.dart'; // 🌟 ضفنا التقارير
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -70,7 +73,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   mainAxisSpacing: 12,
                   childAspectRatio: 1.5,
                   children: [
-                    // 🌟 ربط الكاشير
                     _buildMenu('المبيعات', Icons.shopping_cart, () async {
                       await Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesScreen()));
                       _loadData();
@@ -79,9 +81,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       await Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen()));
                       _loadData();
                     }),
-                    _buildMenu('العملاء', Icons.people, () {}),
-                    _buildMenu('المصروفات', Icons.money_off, () {}),
-                    _buildMenu('التقارير', Icons.receipt_long, () {}),
+                    _buildMenu('العملاء', Icons.people, () async {
+                      await Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomersScreen()));
+                      _loadData();
+                    }),
+                    _buildMenu('المصروفات', Icons.money_off, () async {
+                      await Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen()));
+                      _loadData();
+                    }),
+                    // 🌟 ربط التقارير
+                    _buildMenu('التقارير', Icons.receipt_long, () async {
+                      await Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen()));
+                      _loadData();
+                    }),
                     _buildMenu('الإعدادات', Icons.settings, () {}),
                   ],
                 ),
