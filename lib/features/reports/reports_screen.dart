@@ -24,7 +24,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
     setState(() => _hideBalance = !_hideBalance);
   }
 
-  // 🌟 دالة تقفيل الشهر (حقيقية)
   void _closeMonth() {
     showDialog(
       context: context,
@@ -38,7 +37,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () async {
-              // 1. تصفير ليمت المحافظ
               final wallets = DbService.getWallets();
               for (var w in wallets) {
                 w.usedLimit = 0;
@@ -46,20 +44,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 await DbService.saveWallet(w);
               }
               
-              // 2. تصفير عمولات المكن
               final machines = DbService.getMachines();
               for (var m in machines) {
                 m.totalCommission = 0;
                 await DbService.saveMachine(m);
               }
 
-              // 3. مسح سجل الحركات (العمليات) عشان التقارير تبدأ من صفر
               await Hive.box('operations').clear();
               
               if (context.mounted) {
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تقفيل الشهر بنجاح ✅ تم بدء شهر جديد'), backgroundColor: AppColors.success));
-                setState(() {}); // تحديث الأرقام
+                setState(() {});
               }
             },
             child: const Text('تأكيد', style: TextStyle(color: Colors.white)),
@@ -74,25 +70,20 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final formatter = NumberFormat.currency(symbol: 'ج', decimalDigits: 0, locale: 'ar_EG');
     final hideText = '****';
 
-    // 🌟 حساب الأرباح الحقيقية من سجل العمليات
     double posProfit = 0;
-    double netCardsProfit = 0;
     double machinesProfit = 0;
 
     if (Hive.isBoxOpen('operations')) {
       var ops = Hive.box('operations').values;
       for (var op in ops) {
         if (op['type'] == 'SALE') posProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
-        if (op['type'] == 'NET_CARD') netCardsProfit += (op['amount'] as num?)?.toDouble() ?? 0.0;
         if (op['type'] == 'MACHINE') machinesProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
       }
     }
     
-    // مصروفات
     double expenses = DbService.getTotalExpenses();
     
-    // إجمالي الأرباح وصافي الدخل
-    double totalProfits = netCardsProfit + machinesProfit + posProfit;
+    double totalProfits = machinesProfit + posProfit;
     double netIncome = totalProfits - expenses;
 
     return Scaffold(
@@ -108,7 +99,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // كارت صافي الربح
             Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(20)),
@@ -130,16 +120,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
             const SizedBox(height: 24),
             
-            // تفصيل الأرباح
             const Text('أرباح الأقسام المستقلة', style: TextStyle(color: AppColors.primary, fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
             _buildSectionCard('أرباح المبيعات (الكاشير)', posProfit, Icons.shopping_cart, Colors.greenAccent, formatter),
-            _buildSectionCard('أرباح كروت الشبكة', netCardsProfit, Icons.router, Colors.orangeAccent, formatter),
             _buildSectionCard('عمولات المكن', machinesProfit, Icons.point_of_sale, Colors.blueAccent, formatter),
             
             const SizedBox(height: 32),
             
-            // زرار تقفيل الشهر
             SizedBox(
               width: double.infinity, height: 52,
               child: ElevatedButton.icon(
