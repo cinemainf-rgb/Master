@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'core/constants/app_colors.dart';
 import 'core/services/db_service.dart';
+import 'features/auth/lock_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,7 +21,7 @@ class FazlakaApp extends StatelessWidget {
         primaryColor: AppColors.primary,
         appBarTheme: const AppBarTheme(backgroundColor: Colors.transparent, elevation: 0, iconTheme: IconThemeData(color: AppColors.primary)),
       ),
-      home: const Scaffold(body: Center(child: Text('جاهز للبدء', style: TextStyle(color: AppColors.primary)))),
+      home: const LockScreen(),
     );
   }
 }
