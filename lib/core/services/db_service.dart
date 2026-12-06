@@ -22,10 +22,8 @@ class DbService {
   }
 
   static String getCurrentMonthKey() => DateFormat('MM-yyyy').format(DateTime.now());
-
   static double getCash() => (Hive.box(settingsBox).get('cash', defaultValue: 0.0) as num).toDouble();
   static Future<void> setCash(double amount) async => await Hive.box(settingsBox).put('cash', amount);
-
   static bool isAppLocked() => Hive.box(settingsBox).get('is_locked', defaultValue: true);
   static Future<void> setAppLocked(bool locked) async => await Hive.box(settingsBox).put('is_locked', locked);
 
@@ -33,9 +31,7 @@ class DbService {
   static Future<void> saveProduct(Product product) async => await Hive.box(productsBox).put(product.id, product.toMap());
   static Future<void> deleteProduct(String id) async => await Hive.box(productsBox).delete(id);
 
-  // 🌟 دالة إتمام البيع
   static Future<void> processSale(Map<String, int> cart, String payMethod, double total, double profit) async {
-    // 1. خصم الكميات من المخزون
     for (var entry in cart.entries) {
       final pBox = Hive.box(productsBox);
       final pMap = pBox.get(entry.key);
@@ -45,21 +41,30 @@ class DbService {
         await saveProduct(p);
       }
     }
-
-    // 2. إضافة الفلوس للخزنة
-    if (payMethod == 'CASH') {
-      await setCash(getCash() + total);
-    }
-
-    // 3. تسجيل الفاتورة في سجل الحركات
+    if (payMethod == 'CASH') await setCash(getCash() + total);
+    
     final t = Transaction(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
-      type: 'SALE',
-      amount: total,
-      profit: profit,
-      date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
-      method: payMethod,
+      type: 'SALE', amount: total, profit: profit,
+      date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()), method: payMethod,
     );
     await Hive.box(transactionsBox).put(t.id, t.toMap());
+  }
+
+  // 🌟 دوال العملاء (الديون)
+  static List<Customer> getCustomers() => Hive.box(customersBox).values.map((e) => Customer.fromMap(e)).toList();
+  
+  static Future<void> saveCustomer(Customer customer) async => await Hive.box(customersBox).put(customer.id, customer.toMap());
+  
+  static Future<void> payCustomerDebt(String customerId, double amount) async {
+    final box = Hive.box(customersBox);
+    final map = box.get(customerId);
+    if (map != null) {
+      Customer c = Customer.fromMap(map);
+      c.paidAmount += amount;
+      await saveCustomer(c);
+      // إضافة المبلغ المدفوع للخزنة
+      await setCash(getCash() + amount);
+    }
   }
 }
