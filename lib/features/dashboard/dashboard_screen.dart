@@ -8,8 +8,9 @@ import '../customers/customers_screen.dart';
 import '../expenses/expenses_screen.dart';
 import '../reports/reports_screen.dart';
 import '../settings/settings_screen.dart';
-import '../wallets/wallets_screen.dart'; // 🌟
-import '../audit/audit_log_screen.dart'; // 🌟
+import '../wallets/wallets_screen.dart';
+import '../audit/audit_log_screen.dart';
+import '../network/network_screen.dart'; // 🌟 ضفنا الشبكة
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -56,15 +57,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 12),
             Expanded(
               child: GridView.count(
-                crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 1.5,
+                crossAxisCount: 3, // 🌟 خليتها 3 عشان الـ 9 أزرار يبقوا شكلهم حلو
+                crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 0.9,
                 children: [
                   _buildMenu('المبيعات', Icons.shopping_cart, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesScreen())); _loadData(); }),
                   _buildMenu('المخزون', Icons.inventory_2, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen())); _loadData(); }),
-                  _buildMenu('المحافظ', Icons.account_balance_wallet, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen())); _loadData(); }), // 🌟
+                  _buildMenu('المحافظ', Icons.account_balance_wallet, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen())); _loadData(); }), 
                   _buildMenu('العملاء', Icons.people, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomersScreen())); _loadData(); }),
                   _buildMenu('المصروفات', Icons.money_off, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen())); _loadData(); }),
+                  _buildMenu('الشبكة', Icons.router, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const NetworkScreen())); _loadData(); }), // 🌟
                   _buildMenu('التقارير', Icons.receipt_long, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen())); _loadData(); }),
-                  _buildMenu('سجل التعديلات', Icons.history, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const AuditLogScreen())); }), // 🌟
+                  _buildMenu('سجل التعديلات', Icons.history, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const AuditLogScreen())); }), 
                   _buildMenu('الإعدادات', Icons.settings, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())); _loadData(); }),
                 ],
               ),
@@ -83,7 +86,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Icon(icon, size: 28, color: AppColors.primary),
           const SizedBox(height: 8),
-          Text(title, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 13)),
+          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 12)),
         ]),
       ),
     );
