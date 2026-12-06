@@ -15,25 +15,16 @@ class Product {
     required this.qty,
   });
 
-  // حساب ربح القطعة الواحدة
-  double get profitPerItem => sellPrice - buyPrice;
-
   Map<String, dynamic> toMap() {
     return {
-      'id': id,
-      'name': name,
-      'barcode': barcode,
-      'buyPrice': buyPrice,
-      'sellPrice': sellPrice,
-      'qty': qty,
+      'id': id, 'name': name, 'barcode': barcode,
+      'buyPrice': buyPrice, 'sellPrice': sellPrice, 'qty': qty,
     };
   }
 
   factory Product.fromMap(Map<dynamic, dynamic> map) {
     return Product(
-      id: map['id'] ?? '',
-      name: map['name'] ?? '',
-      barcode: map['barcode'] ?? '',
+      id: map['id'] ?? '', name: map['name'] ?? '', barcode: map['barcode'] ?? '',
       buyPrice: (map['buyPrice'] as num?)?.toDouble() ?? 0.0,
       sellPrice: (map['sellPrice'] as num?)?.toDouble() ?? 0.0,
       qty: map['qty'] ?? 0,
