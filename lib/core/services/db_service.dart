@@ -25,4 +25,8 @@ class DbService {
 
   static double getCash() => (Hive.box(settingsBox).get('cash', defaultValue: 0.0) as num).toDouble();
   static Future<void> setCash(double amount) async => await Hive.box(settingsBox).put('cash', amount);
+
+  // إعدادات القفل
+  static bool isAppLocked() => Hive.box(settingsBox).get('is_locked', defaultValue: true);
+  static Future<void> setAppLocked(bool locked) async => await Hive.box(settingsBox).put('is_locked', locked);
 }
