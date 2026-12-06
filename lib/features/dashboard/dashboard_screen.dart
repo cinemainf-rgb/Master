@@ -7,10 +7,10 @@ import '../wallets/wallets_screen.dart';
 import '../inventory/inventory_screen.dart';
 import '../pos/pos_screen.dart';
 import '../debts/debts_screen.dart';
-import '../network/network_screen.dart';
 import '../machines/machines_screen.dart';
 import '../settings/settings_screen.dart';
 import '../reports/reports_screen.dart';
+import '../expenses/expenses_screen.dart'; // ضفنا المصروفات
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -27,7 +27,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<Map<String, dynamic>> _recentOps = [];
   double _totalDebts = 0.0;
   int _activeDebtsCount = 0;
-  int _netCardsCount = 0;
 
   @override
   void initState() {
@@ -46,9 +45,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _activeDebtsCount = debts.where((d) => !d.isPaid).length;
       _totalDebts = debts.fold(0.0, (sum, d) => sum + d.remaining);
 
-      final cards = DbService.getNetCards();
-      _netCardsCount = cards.length;
-
       if (Hive.isBoxOpen('operations')) {
         var ops = Hive.box('operations').values.toList().reversed.toList();
         _recentOps = ops.take(4).map((e) => Map<String, dynamic>.from(e)).toList();
@@ -65,10 +61,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       appBar: AppBar(
         title: const Text('FAZLAKA', style: TextStyle(letterSpacing: 2)),
         actions: [
-          // 🌟 هنا زرار الإعدادات اللي بيوديك للمزامنة
           IconButton(
             icon: const Icon(Icons.settings, color: AppColors.primary),
-            tooltip: 'الإعدادات والمزامنة',
             onPressed: () async {
               await Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
               _loadData();
@@ -114,7 +108,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildTopTabs() {
-    final tabs = ['الرئيسية', 'الخزينة', 'العملاء', 'المخزون', 'المكن'];
+    final tabs = ['الرئيسية', 'الخزينة', 'العملاء', 'المخزون', 'المكن', 'المصروفات'];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
@@ -133,6 +127,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 _loadData();
               } else if (t == 'المكن') {
                 await Navigator.push(context, MaterialPageRoute(builder: (_) => const MachinesScreen()));
+                _loadData();
+              } else if (t == 'المصروفات') {
+                await Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen()));
                 _loadData();
               }
             },
@@ -222,10 +219,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           bool isIncome = true;
 
           if (op['type'] == 'SALE') { title = 'مبيعات (كاشير)'; isIncome = true; }
-          else if (op['type'] == 'NET_CARD') { title = 'شحن كارت شبكة'; isIncome = true; }
           else if (op['type'] == 'WALLET_IN') { title = 'وارد محفظة'; isIncome = true; }
           else if (op['type'] == 'WALLET_OUT') { title = 'صادر محفظة'; isIncome = false; }
           else if (op['type'] == 'EXPENSE') { title = 'مصروف'; isIncome = false; }
+          else if (op['type'] == 'MACHINE') { title = 'عمولة مكنة'; isIncome = true; }
 
           return _buildMovementRow(
             title, 
@@ -251,7 +248,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildAlerts(NumberFormat formatter) {
-    if (_activeDebtsCount == 0 && _netCardsCount == 0) {
+    if (_activeDebtsCount == 0) {
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.black12)),
@@ -280,24 +277,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ],
             ),
           ),
-        if (_netCardsCount > 0)
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: const Color(0xFFFFF9E6), borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.gold.withOpacity(0.5))),
-            child: Row(
-              children: [
-                const Icon(Icons.wifi, color: AppColors.gold),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text('كروت شبكة مسجلة ($_netCardsCount)\nتأكد من مراجعة الكروت المنتهية', style: const TextStyle(color: AppColors.primary, fontSize: 13, fontWeight: FontWeight.bold)),
-                ),
-                IconButton(icon: const Icon(Icons.arrow_forward_ios, size: 16, color: AppColors.textLight), onPressed: () async {
-                  await Navigator.push(context, MaterialPageRoute(builder: (_) => const NetworkScreen()));
-                  _loadData();
-                }),
-              ],
-            ),
-          ),
       ],
     );
   }
@@ -316,8 +295,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             await Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen()));
             _loadData();
           }),
-          _buildNavItem(Icons.router, 'الشبكة', () async {
-             await Navigator.push(context, MaterialPageRoute(builder: (_) => const NetworkScreen()));
+          // 🌟 شلنا الشبكة وحطينا مكانها المصروفات
+          _buildNavItem(Icons.money_off, 'المصروفات', () async {
+             await Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen()));
              _loadData();
           }),
           _buildNavItem(Icons.shopping_cart, 'المبيعات', () async {
