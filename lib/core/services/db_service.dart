@@ -4,6 +4,7 @@ import '../../data/models/wallet.dart';
 import '../../data/models/customer.dart';
 import '../../data/models/transaction.dart';
 import '../../data/models/product.dart';
+import '../../data/models/expense.dart';
 
 class DbService {
   static const String settingsBox = 'settings';
@@ -11,6 +12,7 @@ class DbService {
   static const String customersBox = 'customers';
   static const String transactionsBox = 'transactions';
   static const String productsBox = 'products';
+  static const String expensesBox = 'expenses';
 
   static Future<void> init() async {
     await Hive.initFlutter();
@@ -19,6 +21,7 @@ class DbService {
     await Hive.openBox(customersBox);
     await Hive.openBox(transactionsBox);
     await Hive.openBox(productsBox);
+    await Hive.openBox(expensesBox);
   }
 
   static String getCurrentMonthKey() => DateFormat('MM-yyyy').format(DateTime.now());
@@ -51,11 +54,8 @@ class DbService {
     await Hive.box(transactionsBox).put(t.id, t.toMap());
   }
 
-  // 🌟 دوال العملاء (الديون)
   static List<Customer> getCustomers() => Hive.box(customersBox).values.map((e) => Customer.fromMap(e)).toList();
-  
   static Future<void> saveCustomer(Customer customer) async => await Hive.box(customersBox).put(customer.id, customer.toMap());
-  
   static Future<void> payCustomerDebt(String customerId, double amount) async {
     final box = Hive.box(customersBox);
     final map = box.get(customerId);
@@ -63,8 +63,28 @@ class DbService {
       Customer c = Customer.fromMap(map);
       c.paidAmount += amount;
       await saveCustomer(c);
-      // إضافة المبلغ المدفوع للخزنة
       await setCash(getCash() + amount);
     }
+  }
+
+  static List<Expense> getExpenses() => Hive.box(expensesBox).values.map((e) => Expense.fromMap(e)).toList();
+  static Future<void> addExpense(Expense expense) async {
+    await Hive.box(expensesBox).put(expense.id, expense.toMap());
+    await setCash(getCash() - expense.amount); 
+    
+    final t = Transaction(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      type: 'EXPENSE', amount: expense.amount, profit: 0,
+      date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()), method: 'CASH',
+    );
+    await Hive.box(transactionsBox).put(t.id, t.toMap());
+  }
+  
+  static double getTotalExpenses() => getExpenses().fold(0.0, (sum, e) => sum + e.amount);
+
+  // 🌟 دالة تقفيل الشهر
+  static Future<void> closeMonth() async {
+    await Hive.box(transactionsBox).clear();
+    await Hive.box(expensesBox).clear();
   }
 }
