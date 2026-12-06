@@ -1,3 +1,4 @@
+import 'dart:convert'; // 🌟 السطر الناقص
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -5,7 +6,6 @@ import 'package:flutter_bluetooth_serial_plus/flutter_bluetooth_serial_plus.dart
 import 'package:permission_handler/permission_handler.dart';
 
 class PrinterService {
-  // 🌟 جعلنا المتغيرات Static عشان تكون نسخة واحدة في كل التطبيق
   static BluetoothConnection? _bt;
   static String _printerName = 'غير متصلة';
 
@@ -55,7 +55,6 @@ class PrinterService {
     return false;
   }
 
-  // 1. طباعة كارت المايكروتيك
   static Future<void> printNetCard(String number, String profile, String quota) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
@@ -98,12 +97,12 @@ class PrinterService {
       }
       
       final bytes = <int>[];
-      bytes.addAll([0x1B, 0x40]); // Init
-      bytes.addAll([0x1B, 0x61, 0x01]); // Center
-      bytes.addAll([0x1D, 0x76, 0x30, 0x00, 48, 0, 220, 0]); // Image
+      bytes.addAll([0x1B, 0x40]);
+      bytes.addAll([0x1B, 0x61, 0x01]);
+      bytes.addAll([0x1D, 0x76, 0x30, 0x00, 48, 0, 220, 0]);
       bytes.addAll(mono);
-      bytes.addAll([0x0A, 0x0A, 0x0A]); // Feed
-      bytes.addAll([0x1D, 0x56, 0x00]); // Cut
+      bytes.addAll([0x0A, 0x0A, 0x0A]);
+      bytes.addAll([0x1D, 0x56, 0x00]);
       
       _bt!.output.add(Uint8List.fromList(bytes));
       await _bt!.output.allSent;
@@ -111,38 +110,34 @@ class PrinterService {
     } catch (_) {}
   }
 
-  // 2. طباعة فاتورة الكاشير (نصية بسيطة)
   static Future<void> printReceipt({required String storeName, required List<Map<String, dynamic>> items, required double total, required String date}) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
       final bytes = <int>[];
-      bytes.addAll([0x1B, 0x40]); // Init
-      bytes.addAll([0x1B, 0x61, 0x01]); // Center
+      bytes.addAll([0x1B, 0x40]);
+      bytes.addAll([0x1B, 0x61, 0x01]);
       
-      // اسم المحل
-      bytes.addAll([0x1B, 0x45, 0x01]); // Bold on
+      bytes.addAll([0x1B, 0x45, 0x01]);
       bytes.addAll(utf8.encode('$storeName\n'));
-      bytes.addAll([0x1B, 0x45, 0x00]); // Bold off
+      bytes.addAll([0x1B, 0x45, 0x00]);
       bytes.addAll(utf8.encode('$date\n'));
       bytes.addAll(utf8.encode('------------------------------\n'));
       
-      // الأصناف (محاذاة لليسار)
-      bytes.addAll([0x1B, 0x61, 0x00]); // Left align
+      bytes.addAll([0x1B, 0x61, 0x00]);
       for (var item in items) {
         String line = '${item['name']} x${item['qty']} = ${item['price'] * item['qty']}\n';
         bytes.addAll(utf8.encode(line));
       }
       
       bytes.addAll(utf8.encode('------------------------------\n'));
-      bytes.addAll([0x1B, 0x61, 0x01]); // Center
+      bytes.addAll([0x1B, 0x61, 0x01]);
       
-      // الإجمالي
-      bytes.addAll([0x1B, 0x45, 0x01]); // Bold on
+      bytes.addAll([0x1B, 0x45, 0x01]);
       bytes.addAll(utf8.encode('Total: $total\n'));
-      bytes.addAll([0x1B, 0x45, 0x00]); // Bold off
+      bytes.addAll([0x1B, 0x45, 0x00]);
       
       bytes.addAll(utf8.encode('Thank You!\n\n\n'));
-      bytes.addAll([0x1D, 0x56, 0x00]); // Cut
+      bytes.addAll([0x1D, 0x56, 0x00]);
       
       _bt!.output.add(Uint8List.fromList(bytes));
       await _bt!.output.allSent;
@@ -150,13 +145,12 @@ class PrinterService {
     } catch (_) {}
   }
 
-  // 3. طباعة إيصال سحب من المكنة (نصي)
   static Future<void> printMachineReceipt({required String machineName, required double amount, required double commission}) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
       final bytes = <int>[];
-      bytes.addAll([0x1B, 0x40]); // Init
-      bytes.addAll([0x1B, 0x61, 0x01]); // Center
+      bytes.addAll([0x1B, 0x40]);
+      bytes.addAll([0x1B, 0x61, 0x01]);
       
       bytes.addAll(utf8.encode('FAZLAKA\n'));
       bytes.addAll(utf8.encode('Machine: $machineName\n'));
@@ -165,7 +159,7 @@ class PrinterService {
       bytes.addAll(utf8.encode('Commission: $commission EGP\n'));
       bytes.addAll(utf8.encode('------------------------------\n'));
       bytes.addAll(utf8.encode('Thank You!\n\n\n'));
-      bytes.addAll([0x1D, 0x56, 0x00]); // Cut
+      bytes.addAll([0x1D, 0x56, 0x00]);
       
       _bt!.output.add(Uint8List.fromList(bytes));
       await _bt!.output.allSent;
