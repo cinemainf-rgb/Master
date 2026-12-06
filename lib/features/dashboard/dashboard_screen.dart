@@ -1,16 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:hive_flutter/hive_flutter.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
-import '../wallets/wallets_screen.dart';
-import '../inventory/inventory_screen.dart';
-import '../pos/pos_screen.dart';
-import '../debts/debts_screen.dart';
-import '../machines/machines_screen.dart';
-import '../settings/settings_screen.dart';
-import '../reports/reports_screen.dart';
-import '../expenses/expenses_screen.dart'; // ضفنا المصروفات
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -20,13 +11,7 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   double cash = 0.0;
-  double wallets = 0.0;
-  double expenses = 0.0;
-  double netProfit = 0.0;
-  
-  List<Map<String, dynamic>> _recentOps = [];
-  double _totalDebts = 0.0;
-  int _activeDebtsCount = 0;
+  bool _hide = false;
 
   @override
   void initState() {
@@ -37,18 +22,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _loadData() {
     setState(() {
       cash = DbService.getCash();
-      wallets = DbService.getWallets().fold(0.0, (sum, w) => sum + w.balance);
-      expenses = DbService.getTotalExpenses();
-      netProfit = (cash + wallets) - expenses; 
-
-      final debts = DbService.getDebts();
-      _activeDebtsCount = debts.where((d) => !d.isPaid).length;
-      _totalDebts = debts.fold(0.0, (sum, d) => sum + d.remaining);
-
-      if (Hive.isBoxOpen('operations')) {
-        var ops = Hive.box('operations').values.toList().reversed.toList();
-        _recentOps = ops.take(4).map((e) => Map<String, dynamic>.from(e)).toList();
-      }
     });
   }
 
@@ -59,282 +32,89 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('FAZLAKA', style: TextStyle(letterSpacing: 2)),
+        title: const Text('الرئيسية', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
-            icon: const Icon(Icons.settings, color: AppColors.primary),
-            onPressed: () async {
-              await Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
-              _loadData();
-            },
-          ),
+            icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: AppColors.primary),
+            onPressed: () => setState(() => _hide = !_hide),
+          )
         ],
       ),
       body: SafeArea(
-        child: RefreshIndicator(
-          color: AppColors.primary,
-          onRefresh: () async => _loadData(),
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildTopTabs(),
-                const SizedBox(height: 20),
-                _buildSummaryCards(formatter),
-                const SizedBox(height: 24),
-                const Row(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              // كارت الأصول
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.bolt, color: AppColors.gold, size: 20),
-                    SizedBox(width: 8),
-                    Text('حركة سريعة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                    const Text('إجمالي السيولة (الخزنة)', style: TextStyle(color: Colors.white70, fontSize: 16)),
+                    const SizedBox(height: 8),
+                    Text(
+                      _hide ? '****' : formatter.format(cash),
+                      style: const TextStyle(color: AppColors.gold, fontSize: 32, fontWeight: FontWeight.bold),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                _buildQuickMovements(formatter),
-                const SizedBox(height: 24),
-                const Text('تنبيهات تحتاج انتباهك', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primary)),
-                const SizedBox(height: 12),
-                _buildAlerts(formatter),
-                const SizedBox(height: 80),
-              ],
-            ),
-          ),
-        ),
-      ),
-      bottomNavigationBar: _buildBottomNav(),
-    );
-  }
-
-  Widget _buildTopTabs() {
-    final tabs = ['الرئيسية', 'الخزينة', 'العملاء', 'المخزون', 'المكن', 'المصروفات'];
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: tabs.map((t) {
-          bool isSelected = t == 'الرئيسية';
-          return GestureDetector(
-            onTap: () async {
-              if (t == 'الخزينة') {
-                await Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen()));
-                _loadData();
-              } else if (t == 'المخزون') {
-                await Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen()));
-                _loadData();
-              } else if (t == 'العملاء') {
-                await Navigator.push(context, MaterialPageRoute(builder: (_) => const DebtsScreen()));
-                _loadData();
-              } else if (t == 'المكن') {
-                await Navigator.push(context, MaterialPageRoute(builder: (_) => const MachinesScreen()));
-                _loadData();
-              } else if (t == 'المصروفات') {
-                await Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen()));
-                _loadData();
-              }
-            },
-            child: Container(
-              margin: const EdgeInsets.only(left: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: isSelected ? AppColors.primary : Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: isSelected ? AppColors.primary : Colors.black12),
               ),
-              child: Text(t, style: TextStyle(color: isSelected ? Colors.white : AppColors.primary, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  Widget _buildSummaryCards(NumberFormat formatter) {
-    return Row(
-      children: [
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(16)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('الصافي', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                const SizedBox(height: 8),
-                Text(formatter.format(netProfit), style: const TextStyle(color: AppColors.gold, fontSize: 18, fontWeight: FontWeight.bold)),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.black12)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('المصروفات', style: TextStyle(color: AppColors.textLight, fontSize: 11)),
-                const SizedBox(height: 8),
-                Text(formatter.format(expenses), style: const TextStyle(color: AppColors.error, fontSize: 16, fontWeight: FontWeight.bold)),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.black12)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('السيولة', style: TextStyle(color: AppColors.textLight, fontSize: 11)),
-                const SizedBox(height: 8),
-                Text(formatter.format(cash + wallets), style: const TextStyle(color: AppColors.success, fontSize: 16, fontWeight: FontWeight.bold)),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildQuickMovements(NumberFormat formatter) {
-    if (_recentOps.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.black12)),
-        child: const Center(child: Text('لا يوجد حركات مسجلة بعد', style: TextStyle(color: AppColors.textLight))),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.black12)),
-      child: Column(
-        children: _recentOps.map((op) {
-          String title = 'عملية';
-          double amount = (op['amount'] as num?)?.toDouble() ?? 0.0;
-          bool isIncome = true;
-
-          if (op['type'] == 'SALE') { title = 'مبيعات (كاشير)'; isIncome = true; }
-          else if (op['type'] == 'WALLET_IN') { title = 'وارد محفظة'; isIncome = true; }
-          else if (op['type'] == 'WALLET_OUT') { title = 'صادر محفظة'; isIncome = false; }
-          else if (op['type'] == 'EXPENSE') { title = 'مصروف'; isIncome = false; }
-          else if (op['type'] == 'MACHINE') { title = 'عمولة مكنة'; isIncome = true; }
-
-          return _buildMovementRow(
-            title, 
-            '${isIncome ? '+' : '-'} ${formatter.format(amount)}', 
-            isIncome
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  Widget _buildMovementRow(String title, String amount, bool isIncome) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(title, style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w500)),
-          Text(amount, style: TextStyle(color: isIncome ? AppColors.success : AppColors.error, fontWeight: FontWeight.bold)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAlerts(NumberFormat formatter) {
-    if (_activeDebtsCount == 0) {
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.black12)),
-        child: const Center(child: Text('لا يوجد تنبيهات حالياً ✅', style: TextStyle(color: AppColors.textLight))),
-      );
-    }
-
-    return Column(
-      children: [
-        if (_activeDebtsCount > 0)
-          Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: const Color(0xFFFFF0F0), borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.error.withOpacity(0.3))),
-            child: Row(
-              children: [
-                const Icon(Icons.warning_amber_rounded, color: AppColors.error),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text('ديون مستحقة ($_activeDebtsCount)\nإجمالي المتبقي: ${formatter.format(_totalDebts)}', style: const TextStyle(color: AppColors.primary, fontSize: 13, fontWeight: FontWeight.bold)),
+              
+              const SizedBox(height: 24),
+              const Align(
+                alignment: Alignment.centerRight,
+                child: Text('الأقسام', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary)),
+              ),
+              const SizedBox(height: 12),
+              
+              // الأزرار
+              Expanded(
+                child: GridView.count(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 1.5,
+                  children: [
+                    _buildMenu('المبيعات', Icons.shopping_cart, () {}),
+                    _buildMenu('المخزون', Icons.inventory_2, () {}),
+                    _buildMenu('العملاء', Icons.people, () {}),
+                    _buildMenu('المصروفات', Icons.money_off, () {}),
+                    _buildMenu('التقارير', Icons.receipt_long, () {}),
+                    _buildMenu('الإعدادات', Icons.settings, () {}),
+                  ],
                 ),
-                IconButton(icon: const Icon(Icons.arrow_forward_ios, size: 16, color: AppColors.textLight), onPressed: () async {
-                  await Navigator.push(context, MaterialPageRoute(builder: (_) => const DebtsScreen()));
-                  _loadData();
-                }),
-              ],
-            ),
+              ),
+            ],
           ),
-      ],
-    );
-  }
-
-  Widget _buildBottomNav() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _buildNavItem(Icons.receipt_long, 'التقارير', () async {
-            await Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen()));
-            _loadData();
-          }),
-          // 🌟 شلنا الشبكة وحطينا مكانها المصروفات
-          _buildNavItem(Icons.money_off, 'المصروفات', () async {
-             await Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen()));
-             _loadData();
-          }),
-          _buildNavItem(Icons.shopping_cart, 'المبيعات', () async {
-            await Navigator.push(context, MaterialPageRoute(builder: (_) => const PosScreen()));
-            _loadData();
-          }),
-          _buildNavItem(Icons.people_alt, 'العملاء', () async {
-            await Navigator.push(context, MaterialPageRoute(builder: (_) => const DebtsScreen()));
-            _loadData();
-          }),
-          _buildNavItem(Icons.account_balance_wallet, 'الخزينة', () async {
-            await Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen()));
-            _loadData();
-          }),
-          _buildNavItem(Icons.home, 'الرئيسية', () {}, isActive: true),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildNavItem(IconData icon, String label, VoidCallback onTap, {bool isActive = false}) {
+  Widget _buildMenu(String title, IconData icon, VoidCallback onTap) {
     return InkWell(
       onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: isActive ? AppColors.gold : Colors.transparent,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: isActive ? AppColors.primary : Colors.white70, size: 24),
-          ),
-          const SizedBox(height: 4),
-          Text(label, style: TextStyle(color: isActive ? AppColors.gold : Colors.white70, fontSize: 10, fontWeight: isActive ? FontWeight.bold : FontWeight.normal)),
-        ],
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.black12),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 32, color: AppColors.primary),
+            const SizedBox(height: 8),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+          ],
+        ),
       ),
     );
   }
