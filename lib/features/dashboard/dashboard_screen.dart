@@ -6,7 +6,9 @@ import '../inventory/inventory_screen.dart';
 import '../sales/sales_screen.dart';
 import '../customers/customers_screen.dart';
 import '../expenses/expenses_screen.dart';
-import '../reports/reports_screen.dart'; // 🌟 ضفنا التقارير
+import '../reports/reports_screen.dart';
+import '../network/network_screen.dart'; // 🌟
+import '../settings/settings_screen.dart'; // 🌟
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -89,12 +91,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       await Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen()));
                       _loadData();
                     }),
-                    // 🌟 ربط التقارير
+                    _buildMenu('الشبكة', Icons.router, () async {
+                      await Navigator.push(context, MaterialPageRoute(builder: (_) => const NetworkScreen()));
+                      _loadData();
+                    }),
                     _buildMenu('التقارير', Icons.receipt_long, () async {
                       await Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen()));
                       _loadData();
                     }),
-                    _buildMenu('الإعدادات', Icons.settings, () {}),
+                    _buildMenu('الإعدادات', Icons.settings, () async {
+                      await Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
+                      _loadData();
+                    }),
                   ],
                 ),
               ),
