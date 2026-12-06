@@ -8,6 +8,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 class GoogleDriveService {
   static final GoogleSignIn _googleSignIn = GoogleSignIn(
     scopes: [drive.DriveApi.driveAppdataScope],
+    // serverClientId: 'حط الكود بتاعك هنا لو حبيت'
   );
 
   static Future<bool> backupData() async {
@@ -22,49 +23,31 @@ class GoogleDriveService {
       final prefs = await SharedPreferences.getInstance();
       final Map<String, dynamic> allData = {};
       
-      // حفظ الإعدادات
-      final keys = prefs.getKeys();
-      for (var key in keys) {
+      for (var key in prefs.getKeys()) {
         allData['pref_$key'] = prefs.get(key);
       }
 
-      // حفظ جداول الداتابيز (Hive)
-      final boxes = ['wallets', 'products', 'debts', 'net_cards', 'expenses', 'machines', 'machine_ops', 'settings', 'operations'];
+      final boxes = ['wallets', 'customers', 'transactions', 'products', 'expenses', 'settings', 'net_cards'];
       for (var boxName in boxes) {
         if (Hive.isBoxOpen(boxName)) {
           final box = Hive.box(boxName);
           final map = <String, dynamic>{};
-          for (var key in box.keys) {
-            map[key.toString()] = box.get(key);
-          }
+          for (var key in box.keys) { map[key.toString()] = box.get(key); }
           allData['box_$boxName'] = map;
         }
       }
 
-      final jsonData = jsonEncode(allData);
-      final fileContent = utf8.encode(jsonData);
-
-      final fileList = await driveApi.files.list(
-        q: "name='fazlaka_master_backup.json' and trashed=false",
-        spaces: 'appDataFolder',
-      );
-
-      final drive.File file = drive.File()
-        ..name = 'fazlaka_master_backup.json'
-        ..parents = ['appDataFolder'];
+      final fileContent = utf8.encode(jsonEncode(allData));
+      final fileList = await driveApi.files.list(q: "name='fazlaka_backup.json' and trashed=false", spaces: 'appDataFolder');
+      final drive.File file = drive.File()..name = 'fazlaka_backup.json'..parents = ['appDataFolder'];
 
       if (fileList.files != null && fileList.files!.isNotEmpty) {
-        final existingFileId = fileList.files!.first.id!;
-        final updateFile = drive.File();
-        await driveApi.files.update(updateFile, existingFileId,
-            uploadMedia: drive.Media(Stream.value(fileContent), fileContent.length));
+        await driveApi.files.update(drive.File(), fileList.files!.first.id!, uploadMedia: drive.Media(Stream.value(fileContent), fileContent.length));
       } else {
-        await driveApi.files.create(file,
-            uploadMedia: drive.Media(Stream.value(fileContent), fileContent.length));
+        await driveApi.files.create(file, uploadMedia: drive.Media(Stream.value(fileContent), fileContent.length));
       }
       return true;
     } catch (e) {
-      print("Backup Error: $e");
       return false;
     }
   }
@@ -75,29 +58,17 @@ class GoogleDriveService {
       if (account == null) return false;
 
       final authHeaders = await account.authHeaders;
-      final authenticateClient = GoogleAuthClient(authHeaders);
-      final driveApi = drive.DriveApi(authenticateClient);
+      final driveApi = drive.DriveApi(GoogleAuthClient(authHeaders));
 
-      final fileList = await driveApi.files.list(
-        q: "name='fazlaka_master_backup.json' and trashed=false",
-        spaces: 'appDataFolder',
-      );
-
+      final fileList = await driveApi.files.list(q: "name='fazlaka_backup.json' and trashed=false", spaces: 'appDataFolder');
       if (fileList.files == null || fileList.files!.isEmpty) return false;
 
-      final fileId = fileList.files!.first.id!;
-      final drive.File file = await driveApi.files.get(fileId,
-          downloadOptions: drive.DownloadOptions.fullMedia) as drive.File;
-
+      final file = await driveApi.files.get(fileList.files!.first.id!, downloadOptions: drive.DownloadOptions.fullMedia) as drive.File;
       final media = file as drive.Media;
       final List<int> dataStore = [];
-      await for (var data in media.stream) {
-        dataStore.addAll(data);
-      }
+      await for (var data in media.stream) { dataStore.addAll(data); }
 
-      final jsonData = utf8.decode(dataStore);
-      final Map<String, dynamic> allData = jsonDecode(jsonData);
-
+      final allData = jsonDecode(utf8.decode(dataStore)) as Map<String, dynamic>;
       final prefs = await SharedPreferences.getInstance();
       
       for (var entry in allData.entries) {
@@ -111,17 +82,14 @@ class GoogleDriveService {
           String boxName = entry.key.substring(4);
           if (Hive.isBoxOpen(boxName)) {
             final box = Hive.box(boxName);
-            await box.clear(); // مسح البيانات الحالية عشان نستبدلها
-            final Map<String, dynamic> map = Map<String, dynamic>.from(entry.value);
-            for (var k in map.keys) {
-              await box.put(k, map[k]);
-            }
+            await box.clear();
+            final map = Map<String, dynamic>.from(entry.value);
+            for (var k in map.keys) { await box.put(k, map[k]); }
           }
         }
       }
       return true;
     } catch (e) {
-      print("Restore Error: $e");
       return false;
     }
   }
@@ -132,7 +100,5 @@ class GoogleAuthClient extends http.BaseClient {
   final http.Client _client = http.Client();
   GoogleAuthClient(this._headers);
   @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) {
-    return _client.send(request..headers.addAll(_headers));
-  }
+  Future<http.StreamedResponse> send(http.BaseRequest request) => _client.send(request..headers.addAll(_headers));
 }
