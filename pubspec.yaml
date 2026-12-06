@@ -9,29 +9,15 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  
-  # Core & UI
-  cupertino_icons: ^1.0.6
   intl: ^0.19.0 
-  
-  # Database & Storage
   hive: ^2.2.3
   hive_flutter: ^1.1.0
   shared_preferences: ^2.2.2 
-  
-  # Security
   local_auth: ^2.3.0
-  crypto: ^3.0.8
-  
-  # Hardware (POS & Printer)
+  crypto: ^3.0.3
   mobile_scanner: ^5.1.1
   flutter_bluetooth_serial_plus: ^0.5.7
   permission_handler: ^11.3.0
-
-  # 🌟 Google Drive Backup (المزامنة)
-  google_sign_in: ^6.2.1
-  googleapis: ^13.1.0
-  http: ^1.2.2
 
 dev_dependencies:
   flutter_test:
