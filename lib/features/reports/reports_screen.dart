@@ -24,21 +24,21 @@ class _ReportsScreenState extends State<ReportsScreen> {
     setState(() => _hideBalance = !_hideBalance);
   }
 
-  // تقفيل الشهر (تصفير الأرباح والليمت)
+  // 🌟 دالة تقفيل الشهر (حقيقية)
   void _closeMonth() {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('تقفيل الشهر', style: TextStyle(color: AppColors.primary)),
-        content: const Text('هل أنت متأكد من تقفيل الشهر؟\nهيتم تصفير الأرباح والليمت للمحافظ، والفلوس هتفضل في الخزنة.'),
+        title: const Text('تقفيل الشهر (بدء شهر جديد)', style: TextStyle(color: AppColors.primary)),
+        content: const Text('هل أنت متأكد؟\nهيتم تصفير ليمت المحافظ، وتصفير العمولات، وبدء سجل حركات جديد. الفلوس في الخزنة والمحافظ هتفضل زي ما هي.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء', style: TextStyle(color: Colors.grey))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () async {
-              // تصفير ليمت المحافظ
+              // 1. تصفير ليمت المحافظ
               final wallets = DbService.getWallets();
               for (var w in wallets) {
                 w.usedLimit = 0;
@@ -46,22 +46,20 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 await DbService.saveWallet(w);
               }
               
-              // تصفير عمولات المكن
+              // 2. تصفير عمولات المكن
               final machines = DbService.getMachines();
               for (var m in machines) {
                 m.totalCommission = 0;
                 await DbService.saveMachine(m);
               }
 
-              // تصفير سجلات المبيعات/المصاريف/الديون (لو حابب)
+              // 3. مسح سجل الحركات (العمليات) عشان التقارير تبدأ من صفر
               await Hive.box('operations').clear();
-              await Hive.box('net_cards').clear();
-              await Hive.box('expenses').clear();
               
               if (context.mounted) {
                 Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تقفيل الشهر بنجاح ✅'), backgroundColor: AppColors.success));
-                setState(() {});
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تقفيل الشهر بنجاح ✅ تم بدء شهر جديد'), backgroundColor: AppColors.success));
+                setState(() {}); // تحديث الأرقام
               }
             },
             child: const Text('تأكيد', style: TextStyle(color: Colors.white)),
@@ -76,15 +74,24 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final formatter = NumberFormat.currency(symbol: 'ج', decimalDigits: 0, locale: 'ar_EG');
     final hideText = '****';
 
-    // حساب الأرباح
-    double netCardsProfit = Hive.box('net_cards').values.fold(0.0, (sum, item) => sum + (item['price'] as num).toDouble());
-    double machinesProfit = DbService.getTotalMachineCommissions();
-    double posProfit = 0; // مبيعات المنتجات (لسه هيتحسب)
+    // 🌟 حساب الأرباح الحقيقية من سجل العمليات
+    double posProfit = 0;
+    double netCardsProfit = 0;
+    double machinesProfit = 0;
+
+    if (Hive.isBoxOpen('operations')) {
+      var ops = Hive.box('operations').values;
+      for (var op in ops) {
+        if (op['type'] == 'SALE') posProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
+        if (op['type'] == 'NET_CARD') netCardsProfit += (op['amount'] as num?)?.toDouble() ?? 0.0;
+        if (op['type'] == 'MACHINE') machinesProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
+      }
+    }
     
     // مصروفات
     double expenses = DbService.getTotalExpenses();
     
-    // إجمالي الأرباح
+    // إجمالي الأرباح وصافي الدخل
     double totalProfits = netCardsProfit + machinesProfit + posProfit;
     double netIncome = totalProfits - expenses;
 
@@ -126,9 +133,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
             // تفصيل الأرباح
             const Text('أرباح الأقسام المستقلة', style: TextStyle(color: AppColors.primary, fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
-            _buildSectionCard('كروت الشبكة (المايكروتيك)', netCardsProfit, Icons.router, Colors.orangeAccent, formatter),
-            _buildSectionCard('الماكينات والعمولات', machinesProfit, Icons.point_of_sale, Colors.blueAccent, formatter),
-            _buildSectionCard('المبيعات (الكاشير)', posProfit, Icons.shopping_cart, Colors.greenAccent, formatter),
+            _buildSectionCard('أرباح المبيعات (الكاشير)', posProfit, Icons.shopping_cart, Colors.greenAccent, formatter),
+            _buildSectionCard('أرباح كروت الشبكة', netCardsProfit, Icons.router, Colors.orangeAccent, formatter),
+            _buildSectionCard('عمولات المكن', machinesProfit, Icons.point_of_sale, Colors.blueAccent, formatter),
             
             const SizedBox(height: 32),
             
@@ -139,7 +146,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 style: ElevatedButton.styleFrom(backgroundColor: AppColors.error, foregroundColor: Colors.white),
                 onPressed: _closeMonth,
                 icon: const Icon(Icons.lock_clock),
-                label: const Text('تقفيل الشهر وتصفير الأرباح', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                label: const Text('تقفيل الشهر (بدء شهر جديد)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
             )
           ],
