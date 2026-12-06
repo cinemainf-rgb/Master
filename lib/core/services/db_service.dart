@@ -5,6 +5,7 @@ import '../../data/models/customer.dart';
 import '../../data/models/transaction.dart';
 import '../../data/models/product.dart';
 import '../../data/models/expense.dart';
+import '../../data/models/net_card.dart';
 
 class DbService {
   static const String settingsBox = 'settings';
@@ -13,6 +14,7 @@ class DbService {
   static const String transactionsBox = 'transactions';
   static const String productsBox = 'products';
   static const String expensesBox = 'expenses';
+  static const String netCardsBox = 'net_cards';
 
   static Future<void> init() async {
     await Hive.initFlutter();
@@ -22,13 +24,19 @@ class DbService {
     await Hive.openBox(transactionsBox);
     await Hive.openBox(productsBox);
     await Hive.openBox(expensesBox);
+    await Hive.openBox(netCardsBox);
   }
 
   static String getCurrentMonthKey() => DateFormat('MM-yyyy').format(DateTime.now());
+  
   static double getCash() => (Hive.box(settingsBox).get('cash', defaultValue: 0.0) as num).toDouble();
   static Future<void> setCash(double amount) async => await Hive.box(settingsBox).put('cash', amount);
+
+  // إعدادات القفل
   static bool isAppLocked() => Hive.box(settingsBox).get('is_locked', defaultValue: true);
   static Future<void> setAppLocked(bool locked) async => await Hive.box(settingsBox).put('is_locked', locked);
+  static String getAppPin() => Hive.box(settingsBox).get('app_pin', defaultValue: '1234');
+  static Future<void> setAppPin(String pin) async => await Hive.box(settingsBox).put('app_pin', pin);
 
   static List<Product> getProducts() => Hive.box(productsBox).values.map((e) => Product.fromMap(e)).toList();
   static Future<void> saveProduct(Product product) async => await Hive.box(productsBox).put(product.id, product.toMap());
@@ -82,7 +90,19 @@ class DbService {
   
   static double getTotalExpenses() => getExpenses().fold(0.0, (sum, e) => sum + e.amount);
 
-  // 🌟 دالة تقفيل الشهر
+  // كروت الشبكة
+  static List<NetCard> getNetCards() => Hive.box(netCardsBox).values.map((e) => NetCard.fromMap(e)).toList();
+  static Future<void> saveNetCard(NetCard card) async => await Hive.box(netCardsBox).put(card.id, card.toMap());
+  static Future<void> sellNetCard(double price) async {
+    await setCash(getCash() + price);
+    final t = Transaction(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      type: 'NET_CARD', amount: price, profit: price,
+      date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()), method: 'CASH',
+    );
+    await Hive.box(transactionsBox).put(t.id, t.toMap());
+  }
+
   static Future<void> closeMonth() async {
     await Hive.box(transactionsBox).clear();
     await Hive.box(expensesBox).clear();
