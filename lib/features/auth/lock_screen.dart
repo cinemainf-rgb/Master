@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
-import '../dashboard/dashboard_screen.dart';
+import '../main_nav/main_nav_screen.dart'; // 🌟 التعديل هنا (استدعاء الشاشة اللي فيها البار)
 
 class LockScreen extends StatefulWidget {
   const LockScreen({super.key});
@@ -41,7 +41,6 @@ class _LockScreenState extends State<LockScreen> {
     }
     
     if (_pin.length == 4) {
-      // 🌟 التحقق من الرقم السري المحفوظ في الداتابيز
       if (_pin == DbService.getAppPin()) {
         HapticFeedback.heavyImpact();
         _goHome();
@@ -58,7 +57,11 @@ class _LockScreenState extends State<LockScreen> {
   void _goHome() async {
     await DbService.setAppLocked(false);
     if (mounted) {
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const DashboardScreen()));
+      // 🌟 التعديل هنا: بننقل على MainNavScreen عشان البار السفلي يظهر
+      Navigator.pushReplacement(
+        context, 
+        MaterialPageRoute(builder: (_) => const MainNavScreen())
+      );
     }
   }
 
@@ -78,7 +81,6 @@ class _LockScreenState extends State<LockScreen> {
             Text(_isError ? 'الرقم السري غير صحيح' : 'أدخل الرقم السري', style: TextStyle(color: _isError ? AppColors.error : AppColors.textLight, fontSize: 16)),
             const SizedBox(height: 40),
             
-            // دوائر الباسورد
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(4, (index) {
@@ -95,7 +97,6 @@ class _LockScreenState extends State<LockScreen> {
             ),
             const Spacer(),
             
-            // الكيبورد
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 40),
               child: Column(
@@ -137,7 +138,6 @@ class _LockScreenState extends State<LockScreen> {
               ),
             ),
             
-            // زرار البصمة
             IconButton(
               icon: const Icon(Icons.fingerprint, size: 60, color: AppColors.gold),
               onPressed: _authenticateBiometrics,
