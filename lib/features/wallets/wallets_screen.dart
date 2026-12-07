@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:hive_flutter/hive_flutter.dart'; // 🌟
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../data/models/wallet.dart';
+import '../../data/models/transaction.dart'; // 🌟
 
 class WalletsScreen extends StatefulWidget {
   const WalletsScreen({super.key});
@@ -74,6 +76,103 @@ class _WalletsScreenState extends State<WalletsScreen> {
     ));
   }
 
+  // 🌟 شاشة سجل حركات المحفظة
+  void _showHistory(Wallet w) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.background,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (c) {
+        return StatefulBuilder(
+          builder: (context, setStateSheet) {
+            // بنجيب الحركات الخاصة بالمحفظة دي بس - كل مرة الـ sheet يعمل rebuild هيتحدث
+            var all = Hive.box(DbService.transactionsBox).values.map((e) => Transaction.fromMap(e)).toList();
+            var ops = all.where((t) => t.referenceId == w.id && t.method == 'WALLET').toList().reversed.toList();
+            final fmt = NumberFormat.currency(symbol: 'ج', decimalDigits: 0);
+
+            return Container(
+              height: MediaQuery.of(context).size.height * 0.7,
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text('سجل حركات: ${w.name}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary))),
+                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(c)),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Expanded(
+                    child: ops.isEmpty
+                      ? const Center(child: Text('لا يوجد حركات مسجلة', style: TextStyle(color: AppColors.textLight)))
+                      : ListView.builder(
+                          itemCount: ops.length,
+                          itemBuilder: (context, i) {
+                            final op = ops[i];
+                            bool isIn = op.type == 'WALLET_IN';
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.black12)),
+                              child: Row(
+                                children: [
+                                  Icon(isIn ? Icons.arrow_downward : Icons.arrow_upward, color: isIn ? AppColors.success : AppColors.error),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(isIn ? 'وارد' : 'صادر', style: TextStyle(color: isIn ? AppColors.success : AppColors.error, fontWeight: FontWeight.bold)),
+                                        Text(op.date, style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
+                                      ],
+                                    ),
+                                  ),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(fmt.format(op.amount), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+                                      Text('عمولة: ${fmt.format(op.profit)}', style: const TextStyle(color: AppColors.textLight, fontSize: 11)),
+                                    ],
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete, color: AppColors.error),
+                                    onPressed: () async {
+                                      // تأكيد الحذف
+                                      bool confirm = await showDialog(context: context, builder: (ctx) => AlertDialog(
+                                        title: const Text('حذف العملية؟'),
+                                        content: const Text('هيتم إرجاع الأرصدة لحالتها قبل العملية. هل أنت متأكد؟'),
+                                        actions: [
+                                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+                                          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف', style: TextStyle(color: AppColors.error))),
+                                        ]
+                                      )) ?? false;
+
+                                      if (confirm) {
+                                        // 🌟 لو referenceId بـ null بنستخدم id المحفظة نفسها
+                                        await DbService.deleteWalletOp(op.id, op.referenceId ?? w.id, isIn, op.amount, op.profit);
+                                        _loadData(); // تحديث الكروت بره
+                                        setStateSheet(() {}); // تحديث الليست جوه السجل من غير ما نقفله
+                                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم مسح الحركة وعكس الفلوس')));
+                                      }
+                                    },
+                                  )
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      }
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final fmt = NumberFormat.currency(symbol: 'ج', decimalDigits: 0);
@@ -104,7 +203,18 @@ class _WalletsScreenState extends State<WalletsScreen> {
                 Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: AppColors.success), onPressed: () => _transaction(w, true), child: const Text('وارد', style: TextStyle(color: Colors.white)))),
                 const SizedBox(width: 8),
                 Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: AppColors.error), onPressed: () => _transaction(w, false), child: const Text('صادر', style: TextStyle(color: Colors.white)))),
-              ])
+              ]),
+              const SizedBox(height: 8),
+              // 🌟 زرار السجل
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.primary)),
+                  onPressed: () => _showHistory(w),
+                  icon: const Icon(Icons.history, color: AppColors.primary, size: 18),
+                  label: const Text('سجل الحركات', style: TextStyle(color: AppColors.primary)),
+                ),
+              )
             ]),
           );
         },
