@@ -8,7 +8,7 @@ import '../../data/models/expense.dart';
 import '../../data/models/audit_log.dart';
 import '../../data/models/machine.dart';
 import '../../data/models/machine_op.dart';
-import '../../data/models/net_card.dart'; // 🌟 ضفنا كروت الشبكة
+import '../../data/models/net_card.dart';
 
 class DbService {
   static const String settingsBox = 'settings';
@@ -20,7 +20,7 @@ class DbService {
   static const String auditLogsBox = 'audit_logs';
   static const String machinesBox = 'machines';
   static const String machineOpsBox = 'machine_ops';
-  static const String netCardsBox = 'net_cards'; // 🌟
+  static const String netCardsBox = 'net_cards';
 
   static Future<void> init() async {
     await Hive.initFlutter();
@@ -33,7 +33,7 @@ class DbService {
     await Hive.openBox(auditLogsBox);
     await Hive.openBox(machinesBox);
     await Hive.openBox(machineOpsBox);
-    await Hive.openBox(netCardsBox); // 🌟
+    await Hive.openBox(netCardsBox);
   }
 
   static String getCurrentMonthKey() => DateFormat('MM-yyyy').format(DateTime.now());
@@ -48,52 +48,48 @@ class DbService {
   static List<Wallet> getWallets() => Hive.box(walletsBox).values.map((e) => Wallet.fromMap(e)).toList();
   static Future<void> saveWallet(Wallet wallet) async => await Hive.box(walletsBox).put(wallet.id, wallet.toMap());
   static Future<void> deleteWallet(String id) async => await Hive.box(walletsBox).delete(id);
-  
+
   static Future<String?> processWalletOp(Wallet wallet, bool isIn, double amount, double fee) async {
     if (!isIn) {
       if (amount > wallet.balance) return 'رصيد المحفظة لا يكفي!';
       if (amount > wallet.remainingLimit) return 'تجاوزت الليمت الشهري!';
       wallet.balance -= amount;
       wallet.usedLimit += amount;
-      await setCash(getCash() + amount + fee); 
+      await setCash(getCash() + amount + fee);
     } else {
       wallet.balance += amount;
-      await setCash(getCash() - (amount - fee)); 
+      await setCash(getCash() - (amount - fee));
     }
     await saveWallet(wallet);
-    // جوه دالة processWalletOp، تحت سطر إنشاء Transaction:
     final t = Transaction(
-      id: DateTime.now().millisecondsSinceEpoch.toString(), 
-      type: isIn ? 'WALLET_IN' : 'WALLET_OUT', 
-      amount: amount, 
-      profit: fee, 
-      date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()), 
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      type: isIn ? 'WALLET_IN' : 'WALLET_OUT',
+      amount: amount,
+      profit: fee,
+      date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
       method: 'WALLET',
-      referenceId: wallet.id, // 🌟 ضفنا المحفظة
+      referenceId: wallet.id, // 🌟
     );
     await Hive.box(transactionsBox).put(t.id, t.toMap());
     return null;
   }
 
-  // وضيف الدالة دي في الكلاس (عشان نمسح حركة ونتعامل مع الفلوس):
   static Future<void> deleteWalletOp(String opId, String walletId, bool isIn, double amount, double fee) async {
     final tBox = Hive.box(transactionsBox);
     final wBox = Hive.box(walletsBox);
     final wMap = wBox.get(walletId);
-    
     if (wMap != null) {
       Wallet wallet = Wallet.fromMap(wMap);
-      // بنعكس العملية (لو كانت وارد بنشيلها، لو صادر بنرجعها)
       if (isIn) {
         wallet.balance -= amount;
-        await setCash(getCash() + (amount - fee)); // نرجع الكاش
+        await setCash(getCash() + (amount - fee));
       } else {
         wallet.balance += amount;
         wallet.usedLimit -= amount;
-        await setCash(getCash() - (amount + fee)); // نخصم الكاش
+        await setCash(getCash() - (amount + fee));
       }
       await saveWallet(wallet);
-      await tBox.delete(opId); // مسح الحركة
+      await tBox.delete(opId);
     }
   }
 
@@ -139,7 +135,7 @@ class DbService {
   static List<Expense> getExpenses() => Hive.box(expensesBox).values.map((e) => Expense.fromMap(e)).toList();
   static Future<void> addExpense(Expense expense) async {
     await Hive.box(expensesBox).put(expense.id, expense.toMap());
-    await setCash(getCash() - expense.amount); 
+    await setCash(getCash() - expense.amount);
     final t = Transaction(id: DateTime.now().millisecondsSinceEpoch.toString(), type: 'EXPENSE', amount: expense.amount, profit: 0, date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()), method: 'CASH');
     await Hive.box(transactionsBox).put(t.id, t.toMap());
   }
@@ -155,7 +151,7 @@ class DbService {
   // ===== المكن =====
   static List<Machine> getMachines() => Hive.box(machinesBox).values.map((e) => Machine.fromMap(e)).toList();
   static Future<void> saveMachine(Machine machine) async => await Hive.box(machinesBox).put(machine.id, machine.toMap());
-  
+
   static Future<void> addMachineOp(String machineId, String service, double amount, double commission) async {
     final mBox = Hive.box(machinesBox);
     final mMap = mBox.get(machineId);
@@ -164,11 +160,9 @@ class DbService {
       machine.balance -= amount;
       machine.totalCommission += commission;
       await saveMachine(machine);
-      await setCash(getCash() + amount + commission); 
-      
+      await setCash(getCash() + amount + commission);
       final op = MachineOp(id: DateTime.now().millisecondsSinceEpoch.toString(), machineId: machineId, service: service, amount: amount, commission: commission, date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()));
       await Hive.box(machineOpsBox).put(op.id, op.toMap());
-      
       final t = Transaction(id: DateTime.now().millisecondsSinceEpoch.toString(), type: 'MACHINE', amount: amount, profit: commission, date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()), method: 'CASH');
       await Hive.box(transactionsBox).put(t.id, t.toMap());
     }
@@ -181,14 +175,13 @@ class DbService {
       Machine machine = Machine.fromMap(mMap);
       machine.balance += amount;
       await saveMachine(machine);
-      await setCash(getCash() - amount); 
+      await setCash(getCash() - amount);
     }
   }
 
-  // 🌟 ===== كروت الشبكة (اللي كانت ناقصة) =====
+  // ===== كروت الشبكة =====
   static List<NetCard> getNetCards() => Hive.box(netCardsBox).values.map((e) => NetCard.fromMap(e)).toList();
   static Future<void> saveNetCard(NetCard card) async => await Hive.box(netCardsBox).put(card.id, card.toMap());
-  
   static Future<void> sellNetCard(double price) async {
     await setCash(getCash() + price);
     final t = Transaction(id: DateTime.now().millisecondsSinceEpoch.toString(), type: 'NET_CARD', amount: price, profit: price, date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()), method: 'CASH');
