@@ -1,4 +1,4 @@
-import 'dart:convert'; // 🌟 السطر الناقص
+import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -55,6 +55,7 @@ class PrinterService {
     return false;
   }
 
+  // 1. طباعة كارت المايكروتيك
   static Future<void> printNetCard(String number, String profile, String quota) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
@@ -110,6 +111,7 @@ class PrinterService {
     } catch (_) {}
   }
 
+  // 2. طباعة فاتورة الكاشير
   static Future<void> printReceipt({required String storeName, required List<Map<String, dynamic>> items, required double total, required String date}) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
@@ -145,21 +147,41 @@ class PrinterService {
     } catch (_) {}
   }
 
-  static Future<void> printMachineReceipt({required String machineName, required double amount, required double commission}) async {
+  // 3. طباعة إيصال المكنة (احترافي)
+  static Future<void> printMachineReceipt({
+    required String machineName,
+    required String service,
+    required String number,
+    required double amount,
+    required double commission,
+  }) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
+      final total = amount + commission;
       final bytes = <int>[];
       bytes.addAll([0x1B, 0x40]);
-      bytes.addAll([0x1B, 0x61, 0x01]);
+      bytes.addAll([0x1B, 0x61, 0x01]); // Center
       
+      bytes.addAll([0x1B, 0x45, 0x01]);
       bytes.addAll(utf8.encode('FAZLAKA\n'));
-      bytes.addAll(utf8.encode('Machine: $machineName\n'));
+      bytes.addAll([0x1B, 0x45, 0x00]);
+      bytes.addAll(utf8.encode('$machineName\n'));
       bytes.addAll(utf8.encode('------------------------------\n'));
+      
+      bytes.addAll([0x1B, 0x61, 0x00]); // Left align
+      bytes.addAll(utf8.encode('Service: $service\n'));
+      bytes.addAll(utf8.encode('Number: $number\n'));
       bytes.addAll(utf8.encode('Amount: $amount EGP\n'));
-      bytes.addAll(utf8.encode('Commission: $commission EGP\n'));
+      bytes.addAll(utf8.encode('Fees: $commission EGP\n'));
       bytes.addAll(utf8.encode('------------------------------\n'));
+      
+      bytes.addAll([0x1B, 0x61, 0x01]); // Center
+      bytes.addAll([0x1B, 0x45, 0x01]);
+      bytes.addAll(utf8.encode('Total: $total EGP\n'));
+      bytes.addAll([0x1B, 0x45, 0x00]);
+      
       bytes.addAll(utf8.encode('Thank You!\n\n\n'));
-      bytes.addAll([0x1D, 0x56, 0x00]);
+      bytes.addAll([0x1D, 0x56, 0x00]); // Cut
       
       _bt!.output.add(Uint8List.fromList(bytes));
       await _bt!.output.allSent;
