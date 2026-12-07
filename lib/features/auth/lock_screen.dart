@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
-import '../main_nav/main_nav_screen.dart'; // 🌟 التعديل هنا (استدعاء الشاشة اللي فيها البار)
+import '../main_nav/main_nav_screen.dart';
 
 class LockScreen extends StatefulWidget {
   const LockScreen({super.key});
@@ -57,7 +57,6 @@ class _LockScreenState extends State<LockScreen> {
   void _goHome() async {
     await DbService.setAppLocked(false);
     if (mounted) {
-      // 🌟 التعديل هنا: بننقل على MainNavScreen عشان البار السفلي يظهر
       Navigator.pushReplacement(
         context, 
         MaterialPageRoute(builder: (_) => const MainNavScreen())
@@ -74,13 +73,20 @@ class _LockScreenState extends State<LockScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const Spacer(),
-            const Icon(Icons.lock_person, size: 80, color: AppColors.primary),
-            const SizedBox(height: 20),
-            const Text('FAZLAKA', style: TextStyle(color: AppColors.primary, fontSize: 32, fontWeight: FontWeight.bold, letterSpacing: 4)),
+            
+            // 🌟 اللوجو الجديد
+            Image.asset(
+              'assets/images/logo.png',
+              width: 180,
+              height: 180,
+              fit: BoxFit.contain,
+            ),
+            
             const SizedBox(height: 10),
-            Text(_isError ? 'الرقم السري غير صحيح' : 'أدخل الرقم السري', style: TextStyle(color: _isError ? AppColors.error : AppColors.textLight, fontSize: 16)),
+            Text(_isError ? 'الرقم السري غير صحيح' : 'أدخل الرقم السري', style: TextStyle(color: _isError ? AppColors.error : AppColors.textLight, fontSize: 16, fontWeight: FontWeight.bold)),
             const SizedBox(height: 40),
             
+            // دوائر الباسورد
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(4, (index) {
@@ -97,6 +103,7 @@ class _LockScreenState extends State<LockScreen> {
             ),
             const Spacer(),
             
+            // الكيبورد
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 40),
               child: Column(
