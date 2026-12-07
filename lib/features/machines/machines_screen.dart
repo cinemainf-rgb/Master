@@ -30,7 +30,7 @@ class _MachinesScreenState extends State<MachinesScreen> {
       setState(() => _isPrinterConnected = true);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم الاتصال بالطابعة ✅'), backgroundColor: AppColors.success));
     } else {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('فشل الاتصال بالطابعة ❌'), backgroundColor: AppColors.error));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('فشل الاتصال ❌'), backgroundColor: AppColors.error));
     }
   }
 
@@ -55,16 +55,17 @@ class _MachinesScreenState extends State<MachinesScreen> {
     ));
   }
 
-  // 🌟 شاشة العملية (فودافون، اتصالات، أورنج، وي)
+  // 🌟 شاشة العملية
   void _processOp(Machine m) {
     String selectedService = 'فودافون'; 
     final numberCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
     final amountCtrl = TextEditingController();
-    final commCtrl = TextEditingController(text: '7'); // عمولة افتراضية 7 جنيه
-    double taxRate = 0.43; // 43% ضرائب اتصالات مصر
+    final commCtrl = TextEditingController(text: '7'); 
+    double taxRate = 0.43; 
 
-    final telecomServices = ['فودافون', 'اتصالات', 'أورنج', 'وي'];
-    final otherServices = ['دفع فاتورة كهربا', 'شحن كارت كهربا', 'سحب كاش'];
+    final telecomServices = ['فودافون', 'اتصالات', 'أورنج'];
+    final otherServices = ['WE إنترنت', 'أرضي WE', 'دفع فاتورة كهربا', 'شحن كارت كهربا', 'سحب كاش'];
     final allServices = [...telecomServices, ...otherServices];
 
     showDialog(context: context, builder: (c) => StatefulBuilder(
@@ -72,7 +73,6 @@ class _MachinesScreenState extends State<MachinesScreen> {
         double netAmount = double.tryParse(amountCtrl.text) ?? 0;
         double comm = double.tryParse(commCtrl.text) ?? 0;
         
-        // لو الخدمة اتصالات، بنحسب الضرائب
         bool isTelecom = telecomServices.contains(selectedService);
         double grossAmount = isTelecom ? (netAmount + (netAmount * taxRate)) : netAmount;
         double total = grossAmount + comm;
@@ -89,16 +89,14 @@ class _MachinesScreenState extends State<MachinesScreen> {
                 onChanged: (v) => setSt(() => selectedService = v!),
               ),
               const SizedBox(height: 12),
-              TextField(
-                controller: numberCtrl,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'رقم الموبايل / رقم الخدمة'),
-              ),
+              TextField(controller: numberCtrl, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: isTelecom ? 'رقم الموبايل' : 'رقم الخدمة')),
+              const SizedBox(height: 12),
+              TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم الموبايل (اختياري)')),
               const SizedBox(height: 12),
               TextField(
                 controller: amountCtrl,
                 keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: isTelecom ? 'المبلغ الصافي (مثلاً 100)' : 'المبلغ'),
+                decoration: InputDecoration(labelText: isTelecom ? 'المبلغ (مثلاً 100)' : 'المبلغ'),
                 onChanged: (v) => setSt(() {}),
               ),
               const SizedBox(height: 12),
@@ -108,7 +106,7 @@ class _MachinesScreenState extends State<MachinesScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('الضريبة والرسوم:', style: TextStyle(color: Colors.grey)),
+                      const Text('الضريبة:', style: TextStyle(color: Colors.grey)),
                       Text(NumberFormat.currency(symbol: 'ج').format(grossAmount - netAmount), style: const TextStyle(color: AppColors.error)),
                     ],
                   ),
@@ -116,7 +114,7 @@ class _MachinesScreenState extends State<MachinesScreen> {
               TextField(
                 controller: commCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'العمولة (الربح)'),
+                decoration: const InputDecoration(labelText: 'العمولة (المكسب)'),
                 onChanged: (v) => setSt(() {}),
               ),
               const SizedBox(height: 16),
@@ -142,19 +140,18 @@ class _MachinesScreenState extends State<MachinesScreen> {
               }
               
               if (!_isPrinterConnected) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الطابعة غير متصلة! العملية ستتم بدون طباعة.'), backgroundColor: AppColors.warning));
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الطابعة غير متصلة!'), backgroundColor: AppColors.warning));
               }
 
-              // تنفيذ العملية (بنسجل المبلغ الصافي مش الضريبة)
               await DbService.addMachineOp(m.id, selectedService, numberCtrl.text, netAmount, comm);
               
-              // طباعة الإيصال
               if (_isPrinterConnected) {
                 await PrinterService.printMachineReceipt(
                   machineName: m.name,
                   service: selectedService,
                   number: numberCtrl.text,
-                  amount: grossAmount, // بنطبع الإجمالي اللي العميل دفعه
+                  customerPhone: phoneCtrl.text,
+                  amount: grossAmount, 
                   commission: comm,
                 );
               }
