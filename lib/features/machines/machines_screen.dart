@@ -27,7 +27,7 @@ class _MachinesScreenState extends State<MachinesScreen> {
       title: const Text('إضافة ماكينة'),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'الاسم (فوري، أمان..)')),
-        TextField(controller: balCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الرصيد')),
+        TextField(controller: balCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الرصيد الافتتاحي')),
       ]),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
@@ -40,33 +40,96 @@ class _MachinesScreenState extends State<MachinesScreen> {
     ));
   }
 
+  // 🌟 شاشة العملية الجديدة (زي فوري)
   void _processOp(Machine m) {
-    final amtCtrl = TextEditingController();
+    String selectedService = 'فودافون'; // الخدمة الافتراضية
+    final numberCtrl = TextEditingController();
+    final amountCtrl = TextEditingController();
     final commCtrl = TextEditingController(text: '0');
-    showDialog(context: context, builder: (c) => AlertDialog(
-      backgroundColor: Colors.white,
-      title: const Text('عملية سحب (خدمة)'),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: amtCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ')),
-        TextField(controller: commCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'العمولة')),
-      ]),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
-        ElevatedButton(onPressed: () async {
-          double amt = double.tryParse(amtCtrl.text) ?? 0;
-          double comm = double.tryParse(commCtrl.text) ?? 0;
-          if (amt > m.balance) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('رصيد المكنة لا يكفي!')));
-            return;
-          }
-          await DbService.addMachineOp(m.id, 'سحب', amt, comm);
-          
-          // 🌟 طباعة إيصال السحب
-          await PrinterService.printMachineReceipt(machineName: m.name, amount: amt, commission: comm);
-          
-          _loadData(); if (c.mounted) Navigator.pop(c);
-        }, child: const Text('تأكيد')),
-      ],
+
+    final services = [
+      'فودافون', 'اتصالات', 'أورنج', 'وي', 
+      'دفع فاتورة كهربا', 'شحن كارت كهربا', 'سحب كاش'
+    ];
+
+    showDialog(context: context, builder: (c) => StatefulBuilder(
+      builder: (context, setSt) {
+        double amount = double.tryParse(amountCtrl.text) ?? 0;
+        double comm = double.tryParse(commCtrl.text) ?? 0;
+        double total = amount + comm;
+
+        return AlertDialog(
+          backgroundColor: Colors.white,
+          title: Text('عملية جديدة - ${m.name}', style: const TextStyle(color: AppColors.primary, fontSize: 18)),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              DropdownButtonFormField<String>(
+                value: selectedService,
+                decoration: const InputDecoration(labelText: 'الخدمة'),
+                items: services.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                onChanged: (v) => setSt(() => selectedService = v!),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: numberCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'رقم الموبايل / رقم الخدمة'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: amountCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'المبلغ'),
+                onChanged: (v) => setSt(() {}), // عشان الإجمالي يتحدث
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: commCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'العمولة (الرسوم)'),
+                onChanged: (v) => setSt(() {}), // عشان الإجمالي يتحدث
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(8)),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('الإجمالي للعميل', style: TextStyle(fontWeight: FontWeight.bold)),
+                    Text(NumberFormat.currency(symbol: 'ج', decimalDigits: 2).format(total), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+                  ],
+                ),
+              )
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
+            ElevatedButton(onPressed: () async {
+              if (numberCtrl.text.isEmpty || amount <= 0) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أدخل الرقم والمبلغ!')));
+                return;
+              }
+              
+              // تنفيذ العملية
+              await DbService.addMachineOp(m.id, selectedService, numberCtrl.text, amount, comm);
+              
+              // طباعة الإيصال
+              await PrinterService.printMachineReceipt(
+                machineName: m.name,
+                service: selectedService,
+                number: numberCtrl.text,
+                amount: amount,
+                commission: comm,
+              );
+
+              _loadData(); 
+              if (c.mounted) Navigator.pop(c);
+              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت العملية بنجاح ✅'), backgroundColor: AppColors.success));
+            }, child: const Text('تأكيد وطباعة')),
+          ],
+        );
+      },
     ));
   }
 
@@ -113,7 +176,7 @@ class _MachinesScreenState extends State<MachinesScreen> {
               ]),
               const SizedBox(height: 12),
               Row(children: [
-                Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary), onPressed: () => _processOp(m), child: const Text('سحب', style: TextStyle(color: Colors.white)))),
+                Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary), onPressed: () => _processOp(m), child: const Text('عملية جديدة', style: TextStyle(color: Colors.white)))),
                 const SizedBox(width: 8),
                 Expanded(child: OutlinedButton(style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.primary)), onPressed: () => _recharge(m), child: const Text('شحن رصيد', style: TextStyle(color: AppColors.primary)))),
               ])
