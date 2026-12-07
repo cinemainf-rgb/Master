@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 import '../../data/models/wallet.dart';
@@ -23,16 +22,6 @@ class DbService {
   static const String machineOpsBox = 'machine_ops';
   static const String netCardsBox = 'net_cards';
 
-  // ===== اللغة =====
-  static final ValueNotifier<String> langNotifier = ValueNotifier('ar');
-  static String get lang => langNotifier.value;
-  static bool get isArabic => lang == 'ar';
-  static String tr(String ar, String en) => isArabic ? ar : en;
-  static Future<void> setLang(String code) async {
-    await Hive.box(settingsBox).put('lang', code);
-    langNotifier.value = code;
-  }
-
   static Future<void> init() async {
     await Hive.initFlutter();
     await Hive.openBox(settingsBox);
@@ -45,10 +34,11 @@ class DbService {
     await Hive.openBox(machinesBox);
     await Hive.openBox(machineOpsBox);
     await Hive.openBox(netCardsBox);
-    langNotifier.value = Hive.box(settingsBox).get('lang', defaultValue: 'ar');
   }
 
   static String getCurrentMonthKey() => DateFormat('MM-yyyy').format(DateTime.now());
+  
+  // ===== الخزنة والإعدادات =====
   static double getCash() => (Hive.box(settingsBox).get('cash', defaultValue: 0.0) as num).toDouble();
   static Future<void> setCash(double amount) async => await Hive.box(settingsBox).put('cash', amount);
   
@@ -58,7 +48,7 @@ class DbService {
   static String getAppPin() => Hive.box(settingsBox).get('app_pin', defaultValue: '1234');
   static Future<void> setAppPin(String pin) async => await Hive.box(settingsBox).put('app_pin', pin);
 
-  // ===== المحافظ =====
+  // ===== المحافظ (وارد/صادر/تعديل/حذف) =====
   static List<Wallet> getWallets() => Hive.box(walletsBox).values.map((e) => Wallet.fromMap(e)).toList();
   static Future<void> saveWallet(Wallet wallet) async => await Hive.box(walletsBox).put(wallet.id, wallet.toMap());
   static Future<void> deleteWallet(String id) async => await Hive.box(walletsBox).delete(id);
@@ -168,7 +158,7 @@ class DbService {
     }
   }
 
-  // ===== المنتجات =====
+  // ===== المنتجات والكاشير =====
   static List<Product> getProducts() => Hive.box(productsBox).values.map((e) => Product.fromMap(e)).toList();
   static Future<void> saveProduct(Product product) async => await Hive.box(productsBox).put(product.id, product.toMap());
   static Future<void> deleteProduct(String id) async {
@@ -176,7 +166,6 @@ class DbService {
     await addAuditLog('حذف منتج', 'تم حذف منتج برقم $id');
   }
 
-  // ===== الكاشير =====
   static Future<void> processSale(Map<String, int> cart, String payMethod, double total, double profit) async {
     for (var entry in cart.entries) {
       final pBox = Hive.box(productsBox);
@@ -198,9 +187,26 @@ class DbService {
     await Hive.box(transactionsBox).put(t.id, t.toMap());
   }
 
-  // ===== العملاء =====
+  // ===== العملاء (سجل الديون) =====
   static List<Customer> getCustomers() => Hive.box(customersBox).values.map((e) => Customer.fromMap(e)).toList();
   static Future<void> saveCustomer(Customer customer) async => await Hive.box(customersBox).put(customer.id, customer.toMap());
+  
+  static Future<void> addCustomerDebt(Customer customer, double amount, String note) async {
+    customer.totalDebt += amount;
+    await saveCustomer(customer);
+    
+    final t = Transaction(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      type: 'DEBT_ADD',
+      amount: amount,
+      profit: 0,
+      date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
+      method: 'CUSTOMER',
+      referenceId: customer.id,
+    );
+    await Hive.box(transactionsBox).put(t.id, t.toMap());
+  }
+
   static Future<void> payCustomerDebt(String customerId, double amount) async {
     final box = Hive.box(customersBox);
     final map = box.get(customerId);
@@ -209,6 +215,17 @@ class DbService {
       c.paidAmount += amount;
       await saveCustomer(c);
       await setCash(getCash() + amount);
+
+      final t = Transaction(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        type: 'DEBT_PAY',
+        amount: amount,
+        profit: 0,
+        date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
+        method: 'CUSTOMER',
+        referenceId: customerId,
+      );
+      await Hive.box(transactionsBox).put(t.id, t.toMap());
     }
   }
 
@@ -228,62 +245,59 @@ class DbService {
   }
   static double getTotalExpenses() => getExpenses().fold(0.0, (sum, e) => sum + e.amount);
 
-  // ===== سجل التعديلات =====
-  static Future<void> addAuditLog(String action, String details) async {
-    final log = AuditLog(
-      id: DateTime.now().millisecondsSinceEpoch.toString(), 
-      action: action, details: details, 
-      date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now())
-    );
-    await Hive.box(auditLogsBox).put(log.id, log.toMap());
-  }
-  static List<AuditLog> getAuditLogs() => Hive.box(auditLogsBox).values.map((e) => AuditLog.fromMap(e)).toList().reversed.toList();
-
-  // ===== المكن =====
+  // ===== المكن (فوري، أمان، وي، إلخ) =====
   static List<Machine> getMachines() => Hive.box(machinesBox).values.map((e) => Machine.fromMap(e)).toList();
   static Future<void> saveMachine(Machine machine) async => await Hive.box(machinesBox).put(machine.id, machine.toMap());
-  static List<MachineOp> getMachineOps(String machineId) => Hive.box(machineOpsBox).values.map((e) => MachineOp.fromMap(e)).where((op) => op.machineId == machineId).toList().reversed.toList();
   
-  // 🌟 دالة تسجيل عملية مكنة (سحب / شحن / فاتورة / كارت) - الجديدة
+  // 🌟 دالة تسجيل عملية مكنة (مع الضرائب والعمولات)
   static Future<void> addMachineOp(
     String machineId, 
     String service, 
     String number, 
-    double amount, 
-    double commission
+    double grossAmount, // المبلغ الإجمالي اللي هيتخصم من المكنة (143)
+    double commission // العمولة (7)
   ) async {
     final mBox = Hive.box(machinesBox);
     final mMap = mBox.get(machineId);
     
     if (mMap != null) {
       Machine machine = Machine.fromMap(mMap);
-      machine.balance -= amount; 
+      
+      // المكنة بتتخصم منها قيمة الخدمة (143)
+      machine.balance -= grossAmount; 
+      // العمولة بتتسجل كربح للمكنة
       machine.totalCommission += commission; 
+      
       await saveMachine(machine);
 
-      double totalCollected = amount + commission;
+      // الخزنة بتزيد (المبلغ الإجمالي 143 + العمولة 7 = 150)
+      double totalCollected = grossAmount + commission; 
       await setCash(getCash() + totalCollected); 
       
-      final now = DateTime.now().millisecondsSinceEpoch.toString();
-      final dateStr = DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now());
-
+      // تسجيل العملية في سجل حركات المكنة
       final op = MachineOp(
-        id: '${now}_op', 
-        machineId: machineId, service: service, 
-        amount: amount, commission: commission, 
-        date: dateStr,
+        id: DateTime.now().millisecondsSinceEpoch.toString(), 
+        machineId: machineId, 
+        service: service, 
+        amount: grossAmount, 
+        commission: commission, 
+        date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
       );
       await Hive.box(machineOpsBox).put(op.id, op.toMap());
       
+      // تسجيل العملية في السجل العام
       final t = Transaction(
-        id: '${now}_tx', 
-        type: 'MACHINE', amount: totalCollected, profit: commission, 
-        date: dateStr, 
-        method: 'CASH', referenceId: machineId,
+        id: DateTime.now().millisecondsSinceEpoch.toString(), 
+        type: 'MACHINE', 
+        amount: totalCollected, 
+        profit: commission, 
+        date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()), 
+        method: 'CASH', 
+        referenceId: machineId,
       );
       await Hive.box(transactionsBox).put(t.id, t.toMap());
 
-      await addAuditLog('عملية مكنة', 'تم تنفيذ $service للرقم $number بمبلغ $amount وعمولة $commission');
+      await addAuditLog('عملية مكنة', 'تم تنفيذ $service بمبلغ $grossAmount وعمولة $commission');
     }
   }
 
@@ -313,7 +327,18 @@ class DbService {
     await Hive.box(transactionsBox).put(t.id, t.toMap());
   }
 
-  // ===== إجمالي الأصول =====
+  // ===== سجل التعديلات =====
+  static Future<void> addAuditLog(String action, String details) async {
+    final log = AuditLog(
+      id: DateTime.now().millisecondsSinceEpoch.toString(), 
+      action: action, details: details, 
+      date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now())
+    );
+    await Hive.box(auditLogsBox).put(log.id, log.toMap());
+  }
+  static List<AuditLog> getAuditLogs() => Hive.box(auditLogsBox).values.map((e) => AuditLog.fromMap(e)).toList().reversed.toList();
+
+  // ===== إجمالي الأصول والتنبيهات =====
   static double getTotalAssets() {
     double cash = getCash();
     double wallets = getWallets().fold(0.0, (sum, w) => sum + w.balance);
@@ -331,40 +356,35 @@ class DbService {
     };
   }
 
-  // 🌟 دالة التنبيهات (المنتجات + الليمت + رصيد المكن)
   static List<Map<String, String>> getAlerts() {
     List<Map<String, String>> alerts = [];
+
+    // 1. المنتجات (الكمية <= 2)
     for (var p in getProducts()) {
       if (p.qty <= 2) {
-        alerts.add({
-          'title': 'نقص مخزون',
-          'message': 'المنتج (${p.name}) متبقي ${p.qty} فقط في المخزن.',
-          'type': 'product'
-        });
+        alerts.add({'title': 'نقص مخزون', 'message': 'المنتج (${p.name}) متبقي ${p.qty} فقط.', 'type': 'product'});
       }
     }
+
+    // 2. الليمت (وصل 80%)
     for (var w in getWallets()) {
       if (w.limit > 0 && (w.usedLimit / w.limit) >= 0.8) {
         int percent = ((w.usedLimit / w.limit) * 100).toInt();
-        alerts.add({
-          'title': 'اقتراب من الليمت',
-          'message': 'محفظة (${w.name}) استهلكت $percent% من الليمت الشهري.',
-          'type': 'wallet'
-        });
+        alerts.add({'title': 'اقتراب من الليمت', 'message': 'محفظة (${w.name}) استهلكت $percent% من الليمت.', 'type': 'wallet'});
       }
     }
+
+    // 3. رصيد المكن (<= 500)
     for (var m in getMachines()) {
       if (m.balance <= 500) {
-        alerts.add({
-          'title': 'رصيد مكنة منخفض',
-          'message': 'مكنة (${m.name}) رصيدها ${m.balance.toInt()} ج. برجاء الشحن.',
-          'type': 'machine'
-        });
+        alerts.add({'title': 'رصيد مكنة منخفض', 'message': 'مكنة (${m.name}) رصيدها ${m.balance.toInt()} ج. برجاء الشحن.', 'type': 'machine'});
       }
     }
+
     return alerts;
   }
 
+  // ===== تصفير الشهر =====
   static Future<void> closeMonth() async {
     await Hive.box(transactionsBox).clear();
     await Hive.box(expensesBox).clear();
