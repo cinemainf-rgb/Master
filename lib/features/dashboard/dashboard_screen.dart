@@ -10,6 +10,7 @@ import '../customers/customers_screen.dart';
 import '../inventory/inventory_screen.dart';
 import '../expenses/expenses_screen.dart';
 import '../audit/audit_log_screen.dart';
+import '../notifications/notifications_screen.dart'; // 🌟 ضفنا شاشة التنبيهات
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -20,6 +21,7 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   bool _hide = false;
   double _totalAssets = 0.0;
+  int _alertsCount = 0;
 
   @override
   void initState() {
@@ -30,6 +32,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _loadData() {
     setState(() {
       _totalAssets = DbService.getTotalAssets();
+      _alertsCount = DbService.getAlerts().length; // 🌟 بنجيب عدد التنبيهات
     });
   }
 
@@ -79,7 +82,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             child: Column(
               children: [
-                // 1. الهيدر (Fazlaka + العين + التنبيهات + البروفايل)
+                // 1. الهيدر
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: Row(
@@ -89,7 +92,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       Row(
                         children: [
                           IconButton(icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: AppColors.primary), onPressed: () => setState(() => _hide = !_hide)),
-                          const IconButton(icon: Icon(Icons.notifications, color: AppColors.primary), onPressed: null), // هنربطه بالتنبيهات بعدين
+                          
+                          // 🌟 زرار التنبيهات
+                          Stack(
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.notifications, color: AppColors.primary, size: 28),
+                                onPressed: () async {
+                                  await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+                                  _loadData(); // تحديث العداد لما يرجع
+                                },
+                              ),
+                              if (_alertsCount > 0)
+                                Positioned(
+                                  right: 6, top: 6,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: const BoxDecoration(color: AppColors.error, shape: BoxShape.circle),
+                                    child: Text('$_alertsCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                                  ),
+                                )
+                            ],
+                          ),
+                          
                           const SizedBox(width: 8),
                           const CircleAvatar(backgroundColor: AppColors.primary, child: Icon(Icons.storefront, color: Colors.white)),
                         ],
@@ -139,7 +164,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // 4. الأزرار الكبيرة الملونة (الشبكة - المحافظ - المبيعات)
+                // 4. الأزرار الكبيرة الملونة
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(
@@ -154,7 +179,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                // 5. الفئات المفضلة (شبكة الأزرار)
+                // 5. الفئات المفضلة
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16),
                   child: Align(alignment: Alignment.centerRight, child: Text('الفئات المفضلة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary))),
@@ -174,7 +199,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       _buildFavBtn('العملاء', Icons.people, Colors.blue, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomersScreen())); _loadData(); }),
                       _buildFavBtn('المخزون', Icons.inventory_2, Colors.teal, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen())); _loadData(); }),
                       _buildFavBtn('المصروفات', Icons.money_off, Colors.redAccent, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen())); _loadData(); }),
-                      _buildFavBtn('التقارير', Icons.bar_chart, Colors.amber, () {}), // هيتفتح من الشريط السفلي
+                      _buildFavBtn('التقارير', Icons.bar_chart, Colors.amber, () {}), 
                       _buildFavBtn('سجل التعديلات', Icons.history, Colors.blueGrey, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const AuditLogScreen())); }),
                     ],
                   ),
