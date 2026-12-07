@@ -10,7 +10,9 @@ import '../customers/customers_screen.dart';
 import '../inventory/inventory_screen.dart';
 import '../expenses/expenses_screen.dart';
 import '../audit/audit_log_screen.dart';
-import '../notifications/notifications_screen.dart'; // 🌟 ضفنا شاشة التنبيهات
+import '../notifications/notifications_screen.dart';
+import '../reports/reports_screen.dart';
+import '../settings/settings_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -22,6 +24,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _hide = false;
   double _totalAssets = 0.0;
   int _alertsCount = 0;
+  int _currentIndex = 0;
+  final _searchCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -32,14 +36,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _loadData() {
     setState(() {
       _totalAssets = DbService.getTotalAssets();
-      _alertsCount = DbService.getAlerts().length; // 🌟 بنجيب عدد التنبيهات
+      _alertsCount = DbService.getAlerts().length;
     });
+  }
+
+  Future<void> _go(Widget screen) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    _loadData();
+  }
+
+  void _onSearch(String q) {
+    final s = q.trim().toLowerCase();
+    if (s.isEmpty) return;
+    if (s.contains('شبكة') || s.contains('نت') || s.contains('network')) _go(const NetworkScreen());
+    else if (s.contains('محفظ') || s.contains('wallet')) _go(const WalletsScreen());
+    else if (s.contains('بيع') || s.contains('مبيعات') || s.contains('sales')) _go(const SalesScreen());
+    else if (s.contains('مكن') || s.contains('فوري') || s.contains('machine')) _go(const MachinesScreen());
+    else if (s.contains('عميل') || s.contains('customer')) _go(const CustomersScreen());
+    else if (s.contains('مخزون') || s.contains('inventory')) _go(const InventoryScreen());
+    else if (s.contains('مصروف') || s.contains('expense')) _go(const ExpensesScreen());
+    else if (s.contains('تقرير') || s.contains('report')) setState(() => _currentIndex = 2);
+    else ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ملقيتش حاجة اسمها: $q')));
   }
 
   void _showAssetsBreakdown() {
     final breakdown = DbService.getAssetsBreakdown();
     final fmt = NumberFormat.currency(symbol: 'ج', decimalDigits: 0);
-
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.background,
@@ -71,143 +93,189 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final formatter = NumberFormat.currency(symbol: 'ج', decimalDigits: 0, locale: 'ar_EG');
-
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: RefreshIndicator(
-          color: AppColors.primary,
-          onRefresh: () async => _loadData(),
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            child: Column(
-              children: [
-                // 1. الهيدر
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Fazlaka', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.primary)),
-                      Row(
-                        children: [
-                          IconButton(icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: AppColors.primary), onPressed: () => setState(() => _hide = !_hide)),
-                          
-                          // 🌟 زرار التنبيهات
-                          Stack(
-                            children: [
-                              IconButton(
-                                icon: const Icon(Icons.notifications, color: AppColors.primary, size: 28),
-                                onPressed: () async {
-                                  await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
-                                  _loadData(); // تحديث العداد لما يرجع
-                                },
-                              ),
-                              if (_alertsCount > 0)
-                                Positioned(
-                                  right: 6, top: 6,
-                                  child: Container(
-                                    padding: const EdgeInsets.all(4),
-                                    decoration: const BoxDecoration(color: AppColors.error, shape: BoxShape.circle),
-                                    child: Text('$_alertsCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
-                                  ),
-                                )
-                            ],
-                          ),
-                          
-                          const SizedBox(width: 8),
-                          const CircleAvatar(backgroundColor: AppColors.primary, child: Icon(Icons.storefront, color: Colors.white)),
-                        ],
-                      )
-                    ],
-                  ),
-                ),
+      body: _currentIndex == 0 ? _buildHome(formatter) : _currentIndex == 1 ? _buildServices() : _currentIndex == 2 ? const ReportsScreen() : const SettingsScreen(),
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(20)), boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 10)]),
+        child: BottomNavigationBar(
+          currentIndex: _currentIndex,
+          onTap: (i) => setState(() => _currentIndex = i),
+          type: BottomNavigationBarType.fixed,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          selectedItemColor: AppColors.primary,
+          unselectedItemColor: Colors.grey,
+          items: const [
+            BottomNavigationBarItem(icon: Icon(Icons.home_rounded), label: 'الرئيسية'),
+            BottomNavigationBarItem(icon: Icon(Icons.apps_rounded), label: 'خدمات'),
+            BottomNavigationBarItem(icon: Icon(Icons.bar_chart_rounded), label: 'تقارير'),
+            BottomNavigationBarItem(icon: Icon(Icons.person_rounded), label: 'الحساب'),
+          ],
+        ),
+      ),
+    );
+  }
 
-                // 2. كارت إجمالي الأصول
-                GestureDetector(
-                  onTap: _showAssetsBreakdown,
-                  child: Container(
-                    margin: const EdgeInsets.all(16),
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [BoxShadow(color: AppColors.primary.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
+  Widget _buildHome(NumberFormat formatter) {
+    return SafeArea(
+      child: RefreshIndicator(
+        color: AppColors.primary,
+        onRefresh: () async => _loadData(),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.asset('assets/images/logo.png', height: 36, fit: BoxFit.cover),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Row(
                       children: [
-                        const Text('إجمالي الأصول', style: TextStyle(color: Colors.white70, fontSize: 16)),
-                        const SizedBox(height: 8),
-                        Text(_hide ? '****' : formatter.format(_totalAssets), style: const TextStyle(color: AppColors.gold, fontSize: 36, fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 8),
-                        const Text('Fazlaka Master', style: TextStyle(color: Colors.white38, fontSize: 12)),
+                        IconButton(icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: AppColors.primary), onPressed: () => setState(() => _hide = !_hide)),
+                        Stack(
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.notifications, color: AppColors.primary, size: 28),
+                              onPressed: () async {
+                                await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+                                _loadData();
+                              },
+                            ),
+                            if (_alertsCount > 0)
+                              Positioned(
+                                right: 6, top: 6,
+                                child: Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: const BoxDecoration(color: AppColors.error, shape: BoxShape.circle),
+                                  child: Text('$_alertsCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                                ),
+                              )
+                          ],
+                        ),
+                        const SizedBox(width: 8),
+                        const CircleAvatar(backgroundColor: AppColors.primary, child: Icon(Icons.storefront, color: Colors.white)),
                       ],
-                    ),
-                  ),
+                    )
+                  ],
                 ),
-
-                // 3. شريط البحث
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: TextField(
-                    decoration: InputDecoration(
-                      hintText: 'ابحث عن منتج / عميل / محفظة...',
-                      hintStyle: const TextStyle(color: Colors.grey),
-                      prefixIcon: const Icon(Icons.search, color: AppColors.primary),
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-                    ),
+              ),
+              GestureDetector(
+                onTap: _showAssetsBreakdown,
+                child: Container(
+                  margin: const EdgeInsets.all(16),
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [BoxShadow(color: AppColors.primary.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
                   ),
-                ),
-                const SizedBox(height: 16),
-
-                // 4. الأزرار الكبيرة الملونة
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildBigBtn('الشبكة', Icons.wifi, Colors.cyan, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const NetworkScreen())); _loadData(); }),
-                      const SizedBox(width: 12),
-                      _buildBigBtn('المحافظ', Icons.account_balance_wallet, Colors.deepPurple, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen())); _loadData(); }),
-                      const SizedBox(width: 12),
-                      _buildBigBtn('المبيعات', Icons.storefront, Colors.green, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesScreen())); _loadData(); }),
+                      const Text('إجمالي الأصول', style: TextStyle(color: Colors.white70, fontSize: 16)),
+                      const SizedBox(height: 8),
+                      Text(_hide ? '****' : formatter.format(_totalAssets), style: const TextStyle(color: AppColors.gold, fontSize: 36, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 8),
+                      const Text('Fazlaka Master', style: TextStyle(color: Colors.white38, fontSize: 12)),
                     ],
                   ),
                 ),
-                const SizedBox(height: 24),
-
-                // 5. الفئات المفضلة
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16),
-                  child: Align(alignment: Alignment.centerRight, child: Text('الفئات المفضلة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary))),
-                ),
-                const SizedBox(height: 12),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: GridView.count(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    crossAxisCount: 3,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: 1.0,
-                    children: [
-                      _buildFavBtn('المكن', Icons.point_of_sale, Colors.orange, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const MachinesScreen())); _loadData(); }),
-                      _buildFavBtn('العملاء', Icons.people, Colors.blue, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomersScreen())); _loadData(); }),
-                      _buildFavBtn('المخزون', Icons.inventory_2, Colors.teal, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen())); _loadData(); }),
-                      _buildFavBtn('المصروفات', Icons.money_off, Colors.redAccent, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen())); _loadData(); }),
-                      _buildFavBtn('التقارير', Icons.bar_chart, Colors.amber, () {}), 
-                      _buildFavBtn('سجل التعديلات', Icons.history, Colors.blueGrey, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const AuditLogScreen())); }),
-                    ],
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: TextField(
+                  controller: _searchCtrl,
+                  onSubmitted: _onSearch,
+                  decoration: InputDecoration(
+                    hintText: 'ابحث عن منتج / عميل / محفظة...',
+                    hintStyle: const TextStyle(color: Colors.grey),
+                    prefixIcon: const Icon(Icons.search, color: AppColors.primary),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
                   ),
                 ),
-                const SizedBox(height: 40),
-              ],
-            ),
+              ),
+              const SizedBox(height: 16),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    _buildBigBtn('الشبكة', Icons.wifi, Colors.cyan, () => _go(const NetworkScreen())),
+                    const SizedBox(width: 12),
+                    _buildBigBtn('المحافظ', Icons.account_balance_wallet, Colors.deepPurple, () => _go(const WalletsScreen())),
+                    const SizedBox(width: 12),
+                    _buildBigBtn('المبيعات', Icons.storefront, Colors.green, () => _go(const SalesScreen())),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: Align(alignment: Alignment.centerRight, child: Text('الفئات المفضلة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary))),
+              ),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: GridView.count(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisCount: 3,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 1.0,
+                  children: [
+                    _buildFavBtn('المكن', Icons.point_of_sale, Colors.orange, () => _go(const MachinesScreen())),
+                    _buildFavBtn('العملاء', Icons.people, Colors.blue, () => _go(const CustomersScreen())),
+                    _buildFavBtn('المخزون', Icons.inventory_2, Colors.teal, () => _go(const InventoryScreen())),
+                    _buildFavBtn('المصروفات', Icons.money_off, Colors.redAccent, () => _go(const ExpensesScreen())),
+                    _buildFavBtn('التقارير', Icons.bar_chart, Colors.amber, () => setState(() => _currentIndex = 2)),
+                    _buildFavBtn('سجل التعديلات', Icons.history, Colors.blueGrey, () => _go(const AuditLogScreen())),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 40),
+            ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildServices() {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('كل الخدمات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary)),
+            const SizedBox(height: 12),
+            Expanded(
+              child: GridView.count(
+                crossAxisCount: 3, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 1.0,
+                children: [
+                  _buildFavBtn('المبيعات', Icons.storefront, Colors.green, () => _go(const SalesScreen())),
+                  _buildFavBtn('المحافظ', Icons.account_balance_wallet, Colors.deepPurple, () => _go(const WalletsScreen())),
+                  _buildFavBtn('الشبكة', Icons.wifi, Colors.cyan, () => _go(const NetworkScreen())),
+                  _buildFavBtn('المكن', Icons.point_of_sale, Colors.orange, () => _go(const MachinesScreen())),
+                  _buildFavBtn('العملاء', Icons.people, Colors.blue, () => _go(const CustomersScreen())),
+                  _buildFavBtn('المخزون', Icons.inventory_2, Colors.teal, () => _go(const InventoryScreen())),
+                  _buildFavBtn('المصروفات', Icons.money_off, Colors.redAccent, () => _go(const ExpensesScreen())),
+                  _buildFavBtn('التقارير', Icons.bar_chart, Colors.amber, () => setState(() => _currentIndex = 2)),
+                  _buildFavBtn('سجل التعديلات', Icons.history, Colors.blueGrey, () => _go(const AuditLogScreen())),
+                  _buildFavBtn('الإعدادات', Icons.tune, Colors.blueGrey, () => setState(() => _currentIndex = 3)),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
