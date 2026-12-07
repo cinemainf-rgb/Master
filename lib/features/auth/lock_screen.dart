@@ -4,6 +4,7 @@ import 'package:local_auth/local_auth.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../main_nav/main_nav_screen.dart';
+import 'dart:async';
 
 class LockScreen extends StatefulWidget {
   const LockScreen({super.key});
@@ -11,10 +12,39 @@ class LockScreen extends StatefulWidget {
   State<LockScreen> createState() => _LockScreenState();
 }
 
-class _LockScreenState extends State<LockScreen> {
+class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateMixin {
   String _pin = "";
   bool _isError = false;
   final LocalAuthentication _auth = LocalAuthentication();
+  
+  late AnimationController _shakeController;
+  late Timer _timer;
+  String _time = "";
+
+  @override
+  void initState() {
+    super.initState();
+    // أنيميشن الاهتزاز عند الخطأ
+    _shakeController = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+    
+    // تحديث الساعة
+    _updateTime();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _updateTime());
+  }
+
+  void _updateTime() {
+    final now = DateTime.now();
+    final hour = now.hour > 12 ? now.hour - 12 : (now.hour == 0 ? 12 : now.hour);
+    final minute = now.minute.toString().padLeft(2, '0');
+    setState(() => _time = "$hour:$minute");
+  }
+
+  @override
+  void dispose() {
+    _shakeController.dispose();
+    _timer.cancel();
+    super.dispose();
+  }
 
   Future<void> _authenticateBiometrics() async {
     try {
@@ -46,6 +76,7 @@ class _LockScreenState extends State<LockScreen> {
         _goHome();
       } else {
         HapticFeedback.vibrate();
+        _shakeController.forward(from: 0); // تشغيل الاهتزاز
         setState(() {
           _pin = "";
           _isError = true;
@@ -67,90 +98,126 @@ class _LockScreenState extends State<LockScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Spacer(),
-            
-            // 🌟 اللوجو الجديد
-            Image.asset(
-              'assets/images/logo.png',
-              width: 180,
-              height: 180,
-              fit: BoxFit.contain,
-            ),
-            
-            const SizedBox(height: 10),
-            Text(_isError ? 'الرقم السري غير صحيح' : 'أدخل الرقم السري', style: TextStyle(color: _isError ? AppColors.error : AppColors.textLight, fontSize: 16, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 40),
-            
-            // دوائر الباسورد
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(4, (index) {
-                return Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 12),
-                  width: 20, height: 20,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: index < _pin.length ? AppColors.primary : Colors.transparent,
-                    border: Border.all(color: _isError ? AppColors.error : AppColors.primary, width: 2),
-                  ),
-                );
-              }),
-            ),
-            const Spacer(),
-            
-            // الكيبورد
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 40),
-              child: Column(
-                children: [
-                  for (var row in [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['C', '0', '<']])
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: row.map((btn) {
-                        return Padding(
-                          padding: const EdgeInsets.all(8.0),
-                          child: InkWell(
-                            onTap: () {
-                              if (btn == 'C') setState(() => _pin = "");
-                              else if (btn == '<') {
-                                if (_pin.isNotEmpty) setState(() => _pin = _pin.substring(0, _pin.length - 1));
-                              } else {
-                                _onKeyPress(btn);
-                              }
-                            },
-                            borderRadius: BorderRadius.circular(50),
-                            child: Container(
-                              width: 70, height: 70,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Colors.white,
-                                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, spreadRadius: 1)],
-                              ),
-                              child: Center(
-                                child: btn == '<' 
-                                    ? const Icon(Icons.backspace_outlined, color: AppColors.primary)
-                                    : Text(btn, style: const TextStyle(color: AppColors.primary, fontSize: 24, fontWeight: FontWeight.bold)),
+      body: Container(
+        // خلفية متدرجة فخمة
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF0F3D3A), Color(0xFF0A2A27)],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Spacer(),
+              
+              // الساعة
+              Text(_time, style: const TextStyle(color: Colors.white, fontSize: 60, fontWeight: FontWeight.w200, letterSpacing: 2)),
+              const SizedBox(height: 10),
+
+              // اللوجو الفخم
+              Container(
+                margin: const EdgeInsets.only(bottom: 30),
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.05), // تأثير زجاجي
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white.withOpacity(0.1), width: 1),
+                  boxShadow: [BoxShadow(color: AppColors.gold.withOpacity(0.1), blurRadius: 30, spreadRadius: 10)],
+                ),
+                child: Image.asset(
+                  'assets/images/logo.png',
+                  width: 100,
+                  height: 100,
+                  fit: BoxFit.contain,
+                ),
+              ),
+
+              Text(_isError ? 'الرقم السري غير صحيح' : 'أدخل الرقم السري', style: TextStyle(color: _isError ? Colors.redAccent : Colors.white70, fontSize: 16)),
+              const SizedBox(height: 30),
+              
+              // دوائر الباسورد مع اهتزاز
+              AnimatedBuilder(
+                animation: _shakeController,
+                builder: (context, child) {
+                  final offset = _shakeController.value < 0.5 
+                      ? (_shakeController.value * 4 - 1) * 10 
+                      : (1 - _shakeController.value) * 2 * 10;
+                  return Transform.translate(offset: Offset(_isError ? offset : 0, 0), child: child);
+                },
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(4, (index) {
+                    return AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      margin: const EdgeInsets.symmetric(horizontal: 12),
+                      width: index < _pin.length ? 18 : 14, 
+                      height: index < _pin.length ? 18 : 14,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: _isError ? Colors.redAccent : (index < _pin.length ? AppColors.gold : Colors.transparent),
+                        border: Border.all(color: _isError ? Colors.redAccent : (index < _pin.length ? AppColors.gold : Colors.white38), width: 1.5),
+                      ),
+                    );
+                  }),
+                ),
+              ),
+              const Spacer(),
+              
+              // الكيبورد
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 30),
+                child: Column(
+                  children: [
+                    for (var row in [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['C', '0', '<']])
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: row.map((btn) {
+                          return Padding(
+                            padding: const EdgeInsets.all(8.0),
+                            child: InkWell(
+                              onTap: () {
+                                if (btn == 'C') setState(() => _pin = "");
+                                else if (btn == '<') {
+                                  if (_pin.isNotEmpty) setState(() => _pin = _pin.substring(0, _pin.length - 1));
+                                } else {
+                                  _onKeyPress(btn);
+                                }
+                              },
+                              borderRadius: BorderRadius.circular(50),
+                              child: Container(
+                                width: 75, height: 75,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Colors.white.withOpacity(0.1),
+                                  border: Border.all(color: Colors.white.withOpacity(0.05)),
+                                ),
+                                child: Center(
+                                  child: btn == '<' 
+                                      ? const Icon(Icons.backspace_outlined, color: Colors.white)
+                                      : Text(btn, style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w400)),
+                                ),
                               ),
                             ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                ],
+                          );
+                        }).toList(),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            
-            IconButton(
-              icon: const Icon(Icons.fingerprint, size: 60, color: AppColors.gold),
-              onPressed: _authenticateBiometrics,
-            ),
-            const SizedBox(height: 20),
-          ],
+              
+              // زرار البصمة
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: IconButton(
+                  icon: const Icon(Icons.fingerprint, size: 65, color: AppColors.goldLight),
+                  onPressed: _authenticateBiometrics,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
