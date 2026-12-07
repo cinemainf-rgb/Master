@@ -76,7 +76,6 @@ class DbService {
     return null;
   }
 
-  // 🌟 دالة تعديل عملية محفظة (ذكية جداً)
   static Future<String?> updateWalletOp(String opId, String walletId, bool isIn, double oldAmount, double oldFee, double newAmount, double newFee) async {
     final wBox = Hive.box(walletsBox);
     final wMap = wBox.get(walletId);
@@ -87,7 +86,6 @@ class DbService {
     double projectedUsedLimit = wallet.usedLimit;
     double projectedCash = getCash();
 
-    // 1. إلغاء العملية القديمة (عكسها)
     if (isIn) {
       projectedBalance -= oldAmount;
       projectedCash += (oldAmount - oldFee);
@@ -97,14 +95,12 @@ class DbService {
       projectedCash -= (oldAmount + oldFee);
     }
 
-    // 2. التأكد من صلاحية العملية الجديدة
     if (!isIn) {
       double remainingAfterRevert = wallet.limit > 0 ? (wallet.limit - projectedUsedLimit) : 999999999;
       if (newAmount > projectedBalance) return 'رصيد المحفظة لا يكفي للتعديل!';
       if (wallet.limit > 0 && newAmount > remainingAfterRevert) return 'تجاوزت الليمت الشهري للتعديل!';
     }
 
-    // 3. تطبيق العملية الجديدة
     if (isIn) {
       projectedBalance += newAmount;
       projectedCash -= (newAmount - newFee);
@@ -114,13 +110,11 @@ class DbService {
       projectedCash += (newAmount + newFee);
     }
 
-    // 4. الحفظ
     wallet.balance = projectedBalance;
     wallet.usedLimit = projectedUsedLimit;
     await saveWallet(wallet);
     await setCash(projectedCash);
 
-    // 5. تحديث السجل
     final tBox = Hive.box(transactionsBox);
     final oldOpMap = tBox.get(opId);
     if (oldOpMap != null) {
@@ -130,7 +124,7 @@ class DbService {
         type: oldOp.type,
         amount: newAmount,
         profit: newFee,
-        date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()), // تاريخ التعديل
+        date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()), 
         method: oldOp.method,
         referenceId: oldOp.referenceId,
       );
@@ -141,7 +135,6 @@ class DbService {
     return null;
   }
 
-  // دالة حذف عملية محفظة
   static Future<void> deleteWalletOp(String opId, String walletId, bool isIn, double amount, double fee) async {
     final tBox = Hive.box(transactionsBox);
     final wBox = Hive.box(walletsBox);
@@ -308,6 +301,47 @@ class DbService {
       'المخزون (بسعر الشراء)': getProducts().fold(0.0, (sum, p) => sum + (p.buyPrice * p.qty)),
       'أرصدة المكن': getMachines().fold(0.0, (sum, m) => sum + m.balance),
     };
+  }
+
+  // 🌟 دالة التنبيهات (المنتجات + الليمت + رصيد المكن)
+  static List<Map<String, String>> getAlerts() {
+    List<Map<String, String>> alerts = [];
+
+    // 1. تنبيهات المنتجات (الكمية <= 2)
+    for (var p in getProducts()) {
+      if (p.qty <= 2) {
+        alerts.add({
+          'title': 'نقص مخزون',
+          'message': 'المنتج (${p.name}) متبقي ${p.qty} فقط في المخزن.',
+          'type': 'product'
+        });
+      }
+    }
+
+    // 2. تنبيهات الليمت (لو وصل 80%)
+    for (var w in getWallets()) {
+      if (w.limit > 0 && (w.usedLimit / w.limit) >= 0.8) {
+        int percent = ((w.usedLimit / w.limit) * 100).toInt();
+        alerts.add({
+          'title': 'اقتراب من الليمت',
+          'message': 'محفظة (${w.name}) استهلكت $percent% من الليمت الشهري.',
+          'type': 'wallet'
+        });
+      }
+    }
+
+    // 3. تنبيهات المكن (الرصيد <= 500)
+    for (var m in getMachines()) {
+      if (m.balance <= 500) {
+        alerts.add({
+          'title': 'رصيد مكنة منخفض',
+          'message': 'مكنة (${m.name}) رصيدها ${m.balance.toInt()} ج. برجاء الشحن.',
+          'type': 'machine'
+        });
+      }
+    }
+
+    return alerts;
   }
 
   static Future<void> closeMonth() async {
