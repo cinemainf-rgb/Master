@@ -76,6 +76,93 @@ class DbService {
     return null;
   }
 
+  // 🌟 دالة تعديل عملية محفظة (ذكية جداً)
+  static Future<String?> updateWalletOp(String opId, String walletId, bool isIn, double oldAmount, double oldFee, double newAmount, double newFee) async {
+    final wBox = Hive.box(walletsBox);
+    final wMap = wBox.get(walletId);
+    if (wMap == null) return 'المحفظة غير موجودة';
+
+    Wallet wallet = Wallet.fromMap(wMap);
+    double projectedBalance = wallet.balance;
+    double projectedUsedLimit = wallet.usedLimit;
+    double projectedCash = getCash();
+
+    // 1. إلغاء العملية القديمة (عكسها)
+    if (isIn) {
+      projectedBalance -= oldAmount;
+      projectedCash += (oldAmount - oldFee);
+    } else {
+      projectedBalance += oldAmount;
+      projectedUsedLimit -= oldAmount;
+      projectedCash -= (oldAmount + oldFee);
+    }
+
+    // 2. التأكد من صلاحية العملية الجديدة
+    if (!isIn) {
+      double remainingAfterRevert = wallet.limit > 0 ? (wallet.limit - projectedUsedLimit) : 999999999;
+      if (newAmount > projectedBalance) return 'رصيد المحفظة لا يكفي للتعديل!';
+      if (wallet.limit > 0 && newAmount > remainingAfterRevert) return 'تجاوزت الليمت الشهري للتعديل!';
+    }
+
+    // 3. تطبيق العملية الجديدة
+    if (isIn) {
+      projectedBalance += newAmount;
+      projectedCash -= (newAmount - newFee);
+    } else {
+      projectedBalance -= newAmount;
+      projectedUsedLimit += newAmount;
+      projectedCash += (newAmount + newFee);
+    }
+
+    // 4. الحفظ
+    wallet.balance = projectedBalance;
+    wallet.usedLimit = projectedUsedLimit;
+    await saveWallet(wallet);
+    await setCash(projectedCash);
+
+    // 5. تحديث السجل
+    final tBox = Hive.box(transactionsBox);
+    final oldOpMap = tBox.get(opId);
+    if (oldOpMap != null) {
+      Transaction oldOp = Transaction.fromMap(oldOpMap);
+      Transaction newOp = Transaction(
+        id: oldOp.id,
+        type: oldOp.type,
+        amount: newAmount,
+        profit: newFee,
+        date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()), // تاريخ التعديل
+        method: oldOp.method,
+        referenceId: oldOp.referenceId,
+      );
+      await tBox.put(opId, newOp.toMap());
+    }
+
+    await addAuditLog('تعديل حركة محفظة', 'تم تعديل حركة ${isIn ? "وارد" : "صادر"} من $oldAmount إلى $newAmount');
+    return null;
+  }
+
+  // دالة حذف عملية محفظة
+  static Future<void> deleteWalletOp(String opId, String walletId, bool isIn, double amount, double fee) async {
+    final tBox = Hive.box(transactionsBox);
+    final wBox = Hive.box(walletsBox);
+    final wMap = wBox.get(walletId);
+    
+    if (wMap != null) {
+      Wallet wallet = Wallet.fromMap(wMap);
+      if (isIn) {
+        wallet.balance -= amount;
+        await setCash(getCash() + (amount - fee));
+      } else {
+        wallet.balance += amount;
+        wallet.usedLimit -= amount;
+        await setCash(getCash() - (amount + fee));
+      }
+      await saveWallet(wallet);
+      await tBox.delete(opId);
+      await addAuditLog('حذف حركة محفظة', 'تم حذف حركة ${isIn ? "وارد" : "صادر"} بمبلغ $amount');
+    }
+  }
+
   // ===== المنتجات =====
   static List<Product> getProducts() => Hive.box(productsBox).values.map((e) => Product.fromMap(e)).toList();
   static Future<void> saveProduct(Product product) async => await Hive.box(productsBox).put(product.id, product.toMap());
@@ -205,7 +292,7 @@ class DbService {
     await Hive.box(transactionsBox).put(t.id, t.toMap());
   }
 
-  // ===== إجمالي الأصول (للداشبورد) =====
+  // ===== إجمالي الأصول =====
   static double getTotalAssets() {
     double cash = getCash();
     double wallets = getWallets().fold(0.0, (sum, w) => sum + w.balance);
@@ -223,7 +310,6 @@ class DbService {
     };
   }
 
-  // ===== تصفير الشهر =====
   static Future<void> closeMonth() async {
     await Hive.box(transactionsBox).clear();
     await Hive.box(expensesBox).clear();
