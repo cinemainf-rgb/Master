@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 import '../../data/models/wallet.dart';
@@ -22,6 +23,16 @@ class DbService {
   static const String machineOpsBox = 'machine_ops';
   static const String netCardsBox = 'net_cards';
 
+  // ===== اللغة =====
+  static final ValueNotifier<String> langNotifier = ValueNotifier('ar');
+  static String get lang => langNotifier.value;
+  static bool get isArabic => lang == 'ar';
+  static String tr(String ar, String en) => isArabic ? ar : en;
+  static Future<void> setLang(String code) async {
+    await Hive.box(settingsBox).put('lang', code);
+    langNotifier.value = code;
+  }
+
   static Future<void> init() async {
     await Hive.initFlutter();
     await Hive.openBox(settingsBox);
@@ -34,6 +45,7 @@ class DbService {
     await Hive.openBox(machinesBox);
     await Hive.openBox(machineOpsBox);
     await Hive.openBox(netCardsBox);
+    langNotifier.value = Hive.box(settingsBox).get('lang', defaultValue: 'ar');
   }
 
   static String getCurrentMonthKey() => DateFormat('MM-yyyy').format(DateTime.now());
@@ -230,32 +242,48 @@ class DbService {
   // ===== المكن =====
   static List<Machine> getMachines() => Hive.box(machinesBox).values.map((e) => Machine.fromMap(e)).toList();
   static Future<void> saveMachine(Machine machine) async => await Hive.box(machinesBox).put(machine.id, machine.toMap());
+  static List<MachineOp> getMachineOps(String machineId) => Hive.box(machineOpsBox).values.map((e) => MachineOp.fromMap(e)).where((op) => op.machineId == machineId).toList().reversed.toList();
   
-  static Future<void> addMachineOp(String machineId, String service, double amount, double commission) async {
+  // 🌟 دالة تسجيل عملية مكنة (سحب / شحن / فاتورة / كارت) - الجديدة
+  static Future<void> addMachineOp(
+    String machineId, 
+    String service, 
+    String number, 
+    double amount, 
+    double commission
+  ) async {
     final mBox = Hive.box(machinesBox);
     final mMap = mBox.get(machineId);
+    
     if (mMap != null) {
       Machine machine = Machine.fromMap(mMap);
-      machine.balance -= amount;
-      machine.totalCommission += commission;
+      machine.balance -= amount; 
+      machine.totalCommission += commission; 
       await saveMachine(machine);
-      await setCash(getCash() + amount + commission); 
+
+      double totalCollected = amount + commission;
+      await setCash(getCash() + totalCollected); 
       
+      final now = DateTime.now().millisecondsSinceEpoch.toString();
+      final dateStr = DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now());
+
       final op = MachineOp(
-        id: DateTime.now().millisecondsSinceEpoch.toString(), 
+        id: '${now}_op', 
         machineId: machineId, service: service, 
         amount: amount, commission: commission, 
-        date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now())
+        date: dateStr,
       );
       await Hive.box(machineOpsBox).put(op.id, op.toMap());
       
       final t = Transaction(
-        id: DateTime.now().millisecondsSinceEpoch.toString(), 
-        type: 'MACHINE', amount: amount, profit: commission, 
-        date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()), 
+        id: '${now}_tx', 
+        type: 'MACHINE', amount: totalCollected, profit: commission, 
+        date: dateStr, 
         method: 'CASH', referenceId: machineId,
       );
       await Hive.box(transactionsBox).put(t.id, t.toMap());
+
+      await addAuditLog('عملية مكنة', 'تم تنفيذ $service للرقم $number بمبلغ $amount وعمولة $commission');
     }
   }
 
@@ -306,8 +334,6 @@ class DbService {
   // 🌟 دالة التنبيهات (المنتجات + الليمت + رصيد المكن)
   static List<Map<String, String>> getAlerts() {
     List<Map<String, String>> alerts = [];
-
-    // 1. تنبيهات المنتجات (الكمية <= 2)
     for (var p in getProducts()) {
       if (p.qty <= 2) {
         alerts.add({
@@ -317,8 +343,6 @@ class DbService {
         });
       }
     }
-
-    // 2. تنبيهات الليمت (لو وصل 80%)
     for (var w in getWallets()) {
       if (w.limit > 0 && (w.usedLimit / w.limit) >= 0.8) {
         int percent = ((w.usedLimit / w.limit) * 100).toInt();
@@ -329,8 +353,6 @@ class DbService {
         });
       }
     }
-
-    // 3. تنبيهات المكن (الرصيد <= 500)
     for (var m in getMachines()) {
       if (m.balance <= 500) {
         alerts.add({
@@ -340,7 +362,6 @@ class DbService {
         });
       }
     }
-
     return alerts;
   }
 
