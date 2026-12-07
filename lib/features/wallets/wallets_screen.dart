@@ -76,58 +76,6 @@ class _WalletsScreenState extends State<WalletsScreen> {
     ));
   }
 
-  // 🌟 تعديل حركة من السجل
-  void _editWalletOp(Transaction op, Wallet w, void Function() refreshSheet) {
-    final amtCtrl = TextEditingController(text: op.amount.toStringAsFixed(0));
-    final feeCtrl = TextEditingController(text: op.profit.toStringAsFixed(0));
-    bool isIn = op.type == 'WALLET_IN';
-
-    showDialog(context: context, builder: (c) => StatefulBuilder(
-      builder: (c, setStateDialog) => AlertDialog(
-        backgroundColor: Colors.white,
-        title: const Text('تعديل الحركة'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Row(children: [
-            Expanded(child: ChoiceChip(
-              label: const Text('وارد'), selected: isIn,
-              onSelected: (_) => setStateDialog(() => isIn = true),
-            )),
-            const SizedBox(width: 8),
-            Expanded(child: ChoiceChip(
-              label: const Text('صادر'), selected: !isIn,
-              onSelected: (_) => setStateDialog(() => isIn = false),
-            )),
-          ]),
-          const SizedBox(height: 12),
-          TextField(controller: amtCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ')),
-          TextField(controller: feeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'العمولة')),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
-          ElevatedButton(onPressed: () async {
-            double newAmt = double.tryParse(amtCtrl.text) ?? 0;
-            double newFee = double.tryParse(feeCtrl.text) ?? 0;
-            bool oldIsIn = op.type == 'WALLET_IN';
-            String? err = await DbService.editWalletOp(
-              op.id, op.referenceId ?? w.id,
-              oldIsIn, op.amount, op.profit,
-              isIn, newAmt, newFee,
-            );
-            if (err != null) {
-              if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.error));
-            } else {
-              _loadData();
-              refreshSheet();
-              if (c.mounted) Navigator.pop(c);
-              if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تعديل الحركة')));
-            }
-          }, child: const Text('حفظ التعديل')),
-        ],
-      ),
-    ));
-  }
-
-  // 🌟 سجل حركات المحفظة - حذف + تعديل
   void _showHistory(Wallet w) {
     showModalBottomSheet(
       context: context,
@@ -135,96 +83,116 @@ class _WalletsScreenState extends State<WalletsScreen> {
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (c) {
-        return StatefulBuilder(
-          builder: (context, setStateSheet) {
-            var all = Hive.box(DbService.transactionsBox).values.map((e) => Transaction.fromMap(e)).toList();
-            var ops = all.where((t) => t.referenceId == w.id && t.method == 'WALLET').toList().reversed.toList();
-            final fmt = NumberFormat.currency(symbol: 'ج', decimalDigits: 0);
+        var all = Hive.box('transactions').values.map((e) => Transaction.fromMap(e)).toList();
+        var ops = all.where((t) => t.referenceId == w.id && t.method == 'WALLET').toList().reversed.toList();
+        final fmt = NumberFormat.currency(symbol: 'ج', decimalDigits: 0);
 
-            return Container(
-              height: MediaQuery.of(context).size.height * 0.7,
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(child: Text('سجل حركات: ${w.name}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary))),
-                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(c)),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Expanded(
-                    child: ops.isEmpty
-                      ? const Center(child: Text('لا يوجد حركات مسجلة', style: TextStyle(color: AppColors.textLight)))
-                      : ListView.builder(
-                          itemCount: ops.length,
-                          itemBuilder: (context, i) {
-                            final op = ops[i];
-                            bool isIn = op.type == 'WALLET_IN';
-                            return Container(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.black12)),
-                              child: Row(
+        return Container(
+          height: MediaQuery.of(context).size.height * 0.7,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('سجل حركات: ${w.name}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary)),
+              const SizedBox(height: 16),
+              Expanded(
+                child: ops.isEmpty 
+                  ? const Center(child: Text('لا يوجد حركات مسجلة', style: TextStyle(color: AppColors.textLight)))
+                  : ListView.builder(
+                      itemCount: ops.length,
+                      itemBuilder: (context, i) {
+                        final op = ops[i];
+                        bool isIn = op.type == 'WALLET_IN';
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.black12)),
+                          child: Row(
+                            children: [
+                              Icon(isIn ? Icons.arrow_downward : Icons.arrow_upward, color: isIn ? AppColors.success : AppColors.error),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(isIn ? 'وارد' : 'صادر', style: TextStyle(color: isIn ? AppColors.success : AppColors.error, fontWeight: FontWeight.bold)),
+                                    Text(op.date, style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
+                                  ],
+                                ),
+                              ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
-                                  Icon(isIn ? Icons.arrow_downward : Icons.arrow_upward, color: isIn ? AppColors.success : AppColors.error),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(isIn ? 'وارد' : 'صادر', style: TextStyle(color: isIn ? AppColors.success : AppColors.error, fontWeight: FontWeight.bold)),
-                                        Text(op.date, style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
-                                      ],
-                                    ),
-                                  ),
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      Text(fmt.format(op.amount), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
-                                      Text('عمولة: ${fmt.format(op.profit)}', style: const TextStyle(color: AppColors.textLight, fontSize: 11)),
-                                    ],
-                                  ),
-                                  // 🌟 زرار التعديل
-                                  IconButton(
-                                    icon: const Icon(Icons.edit, color: AppColors.primary, size: 20),
-                                    onPressed: () => _editWalletOp(op, w, () => setStateSheet(() {})),
-                                  ),
-                                  // 🌟 زرار الحذف
-                                  IconButton(
-                                    icon: const Icon(Icons.delete, color: AppColors.error, size: 20),
-                                    onPressed: () async {
-                                      bool confirm = await showDialog(context: context, builder: (ctx) => AlertDialog(
-                                        title: const Text('حذف العملية؟'),
-                                        content: const Text('هيتم إرجاع الأرصدة لحالتها قبل العملية. هل أنت متأكد؟'),
-                                        actions: [
-                                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-                                          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف', style: TextStyle(color: AppColors.error))),
-                                        ]
-                                      )) ?? false;
-
-                                      if (confirm) {
-                                        await DbService.deleteWalletOp(op.id, op.referenceId ?? w.id, isIn, op.amount, op.profit);
-                                        _loadData();
-                                        setStateSheet(() {});
-                                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم مسح الحركة وعكس الفلوس')));
-                                      }
-                                    },
-                                  )
+                                  Text(fmt.format(op.amount), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+                                  Text('عمولة: ${fmt.format(op.profit)}', style: const TextStyle(color: AppColors.textLight, fontSize: 11)),
                                 ],
                               ),
-                            );
-                          },
-                        ),
-                  ),
-                ],
+                              IconButton(
+                                icon: const Icon(Icons.edit, color: Colors.blue, size: 20),
+                                onPressed: () => _editTransaction(c, w, op, isIn),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete, color: AppColors.error, size: 20),
+                                onPressed: () async {
+                                  bool confirm = await showDialog(context: context, builder: (ctx) => AlertDialog(
+                                    title: const Text('حذف العملية؟'),
+                                    content: const Text('هيتم إرجاع الأرصدة لحالتها قبل العملية. هل أنت متأكد؟'),
+                                    actions: [
+                                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+                                      TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف', style: TextStyle(color: AppColors.error))),
+                                    ]
+                                  )) ?? false;
+
+                                  if (confirm) {
+                                    await DbService.deleteWalletOp(op.id, op.referenceId, isIn, op.amount, op.profit);
+                                    _loadData();
+                                    if (c.mounted) Navigator.pop(c);
+                                  }
+                                },
+                              )
+                            ],
+                          ),
+                        );
+                      },
+                    ),
               ),
-            );
-          },
+            ],
+          ),
         );
       }
     );
+  }
+
+  // 🌟 دالة تعديل العملية (بتفتح شاشة مليانة بالبيانات القديمة)
+  void _editTransaction(BuildContext parentContext, Wallet w, Transaction op, bool isIn) {
+    final amtCtrl = TextEditingController(text: op.amount.toString());
+    final feeCtrl = TextEditingController(text: op.profit.toString());
+
+    showDialog(context: context, builder: (c) => AlertDialog(
+      backgroundColor: Colors.white,
+      title: Text('تعديل العملية', style: TextStyle(color: AppColors.primary)),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: amtCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ الجديد')),
+        TextField(controller: feeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'العمولة الجديدة')),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
+        ElevatedButton(onPressed: () async {
+          double newAmt = double.tryParse(amtCtrl.text) ?? 0;
+          double newFee = double.tryParse(feeCtrl.text) ?? 0;
+          
+          String? err = await DbService.updateWalletOp(op.id, w.id, isIn, op.amount, op.profit, newAmt, newFee);
+          
+          if (err != null) {
+            if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.error));
+          } else {
+            _loadData(); 
+            if (c.mounted) Navigator.pop(c);
+            if (parentContext.mounted) Navigator.pop(parentContext); // نقفل شاشة السجل عشان تتحدث
+          }
+        }, child: const Text('حفظ التعديل')),
+      ],
+    ));
   }
 
   @override
