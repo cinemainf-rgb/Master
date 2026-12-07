@@ -144,7 +144,8 @@ class _WalletsScreenState extends State<WalletsScreen> {
                                   )) ?? false;
 
                                   if (confirm) {
-                                    await DbService.deleteWalletOp(op.id, op.referenceId, isIn, op.amount, op.profit);
+                                    // 🌟 إصلاح السطر ده (ضفنا ?? w.id عشان نمنع الإيرور)
+                                    await DbService.deleteWalletOp(op.id, op.referenceId ?? w.id, isIn, op.amount, op.profit);
                                     _loadData();
                                     if (c.mounted) Navigator.pop(c);
                                   }
@@ -163,14 +164,13 @@ class _WalletsScreenState extends State<WalletsScreen> {
     );
   }
 
-  // 🌟 دالة تعديل العملية (بتفتح شاشة مليانة بالبيانات القديمة)
   void _editTransaction(BuildContext parentContext, Wallet w, Transaction op, bool isIn) {
     final amtCtrl = TextEditingController(text: op.amount.toString());
     final feeCtrl = TextEditingController(text: op.profit.toString());
 
     showDialog(context: context, builder: (c) => AlertDialog(
       backgroundColor: Colors.white,
-      title: Text('تعديل العملية', style: TextStyle(color: AppColors.primary)),
+      title: const Text('تعديل العملية', style: TextStyle(color: AppColors.primary)),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: amtCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ الجديد')),
         TextField(controller: feeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'العمولة الجديدة')),
@@ -188,7 +188,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
           } else {
             _loadData(); 
             if (c.mounted) Navigator.pop(c);
-            if (parentContext.mounted) Navigator.pop(parentContext); // نقفل شاشة السجل عشان تتحدث
+            if (parentContext.mounted) Navigator.pop(parentContext); 
           }
         }, child: const Text('حفظ التعديل')),
       ],
