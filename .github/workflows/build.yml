@@ -5,6 +5,10 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+concurrency:
+  group: build-fazlaka
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,12 +24,20 @@ jobs:
         with:
           flutter-version: '3.35.0'
           channel: 'stable'
+          cache: true
           
       - name: Create app and Copy code
         run: |
           flutter create --org com.fazlaka.master --project-name fazlaka_master fazlaka_master
           cp -r lib/* fazlaka_master/lib/
           cp pubspec.yaml fazlaka_master/pubspec.yaml
+          # انقل اللوجو - ده اللي كان ناقص
+          if [ -d "assets" ]; then
+            cp -r assets fazlaka_master/assets
+            echo "✅ Assets copied"
+          else
+            echo "⚠️ No assets folder"
+          fi
           
       - name: Fix Android Manifest (Permissions & Label)
         run: |
