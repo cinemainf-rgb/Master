@@ -11,95 +11,98 @@ class ReportsScreen extends StatefulWidget {
 }
 
 class _ReportsScreenState extends State<ReportsScreen> {
-  double posProfit = 0.0;
-  double totalExpenses = 0.0;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadData();
-  }
-
-  void _loadData() {
-    setState(() {
-      posProfit = 0.0;
-      if (Hive.isBoxOpen('transactions')) {
-        var ops = Hive.box('transactions').values;
-        for (var op in ops) {
-          if (op['type'] == 'SALE') {
-            posProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
-          }
-        }
-      }
-      totalExpenses = DbService.getTotalExpenses();
-    });
-  }
-
-  void _closeMonth() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('تقفيل الشهر', style: TextStyle(color: AppColors.primary)),
-        content: const Text('هل أنت متأكد؟\nهيتم تصفير الأرباح والمصروفات لبدء شهر جديد. الفلوس في الخزنة هتفضل زي ما هي.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء', style: TextStyle(color: Colors.grey))),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-            onPressed: () async {
-              await DbService.closeMonth();
-              _loadData();
-              if (context.mounted) {
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تقفيل الشهر بنجاح ✅'), backgroundColor: AppColors.success));
-              }
-            },
-            child: const Text('تأكيد', style: TextStyle(color: Colors.white)),
-          )
-        ],
-      ),
-    );
-  }
+  bool _hide = false;
 
   @override
   Widget build(BuildContext context) {
     final formatter = NumberFormat.currency(symbol: 'ج', decimalDigits: 0, locale: 'ar_EG');
-    double netIncome = posProfit - totalExpenses;
+    final hideText = '****';
+
+    // 1. حساب أرباح الكاشير
+    double posProfit = 0.0;
+    // 2. حساب أرباح المكن
+    double machineProfit = 0.0;
+    // 3. حساب أرباح كروت الشبكة
+    double netCardProfit = 0.0;
+
+    if (Hive.isBoxOpen('transactions')) {
+      var ops = Hive.box('transactions').values;
+      for (var op in ops) {
+        if (op['type'] == 'SALE') posProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
+        if (op['type'] == 'MACHINE') machineProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
+        if (op['type'] == 'NET_CARD') netCardProfit += (op['amount'] as num?)?.toDouble() ?? 0.0;
+      }
+    }
+    
+    // 4. المصروفات
+    double expenses = DbService.getTotalExpenses();
+    
+    // 5. صافي الدخل
+    double totalProfits = posProfit + machineProfit + netCardProfit;
+    double netIncome = totalProfits - expenses;
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('التقارير والأرباح')),
+      appBar: AppBar(
+        title: const Text('التقارير والأرباح', style: TextStyle(fontWeight: FontWeight.bold)),
+        actions: [
+          IconButton(
+            icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: AppColors.primary), 
+            onPressed: () => setState(() => _hide = !_hide)
+          ),
+        ],
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // كارت صافي الدخل
             Container(
               padding: const EdgeInsets.all(24),
               width: double.infinity,
-              decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(20)),
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [BoxShadow(color: AppColors.primary.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
+              ),
               child: Column(
                 children: [
                   const Text('صافي الدخل (أرباح - مصروفات)', style: TextStyle(color: Colors.white70, fontSize: 16)),
                   const SizedBox(height: 8),
-                  Text(formatter.format(netIncome), style: const TextStyle(color: AppColors.gold, fontSize: 32, fontWeight: FontWeight.bold)),
+                  Text(_hide ? hideText : formatter.format(netIncome), style: const TextStyle(color: AppColors.gold, fontSize: 36, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _buildStat('أرباح المبيعات', posProfit, AppColors.success, formatter),
-                      _buildStat('المصروفات', totalExpenses, AppColors.error, formatter),
+                      _buildStat('إجمالي الأرباح', totalProfits, AppColors.success, formatter, _hide),
+                      _buildStat('إجمالي المصروفات', expenses, AppColors.error, formatter, _hide),
                     ],
                   )
                 ],
               ),
             ),
+            const SizedBox(height: 24),
+            
+            // تفصيل الأرباح
+            const Text('تفاصيل أرباح الأقسام', style: TextStyle(color: AppColors.primary, fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            _buildSectionCard('أرباح المبيعات (الكاشير)', posProfit, Icons.shopping_cart, Colors.green, formatter, _hide),
+            _buildSectionCard('أرباح المكن (العمولات)', machineProfit, Icons.point_of_sale, Colors.blue, formatter, _hide),
+            _buildSectionCard('أرباح كروت الشبكة', netCardProfit, Icons.wifi, Colors.orange, formatter, _hide),
+            
             const SizedBox(height: 32),
+            
+            // زرار تقفيل الشهر
             SizedBox(
-              width: double.infinity, height: 52,
+              width: double.infinity, height: 55,
               child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.error, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                onPressed: _closeMonth,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.error, 
+                  foregroundColor: Colors.white, 
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))
+                ),
+                onPressed: () => _showCloseMonthDialog(context),
                 icon: const Icon(Icons.lock_clock),
                 label: const Text('تقفيل الشهر (بدء شهر جديد)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
@@ -110,12 +113,59 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 
-  Widget _buildStat(String title, double value, Color color, NumberFormat formatter) {
+  Widget _buildStat(String title, double value, Color color, NumberFormat formatter, bool hide) {
     return Column(
       children: [
         Text(title, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-        Text(formatter.format(value), style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 16)),
+        Text(hide ? '****' : formatter.format(value), style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 18)),
       ],
+    );
+  }
+
+  Widget _buildSectionCard(String title, double value, IconData icon, Color color, NumberFormat formatter, bool hide) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white, 
+        borderRadius: BorderRadius.circular(16), 
+        border: Border.all(color: Colors.black12)
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(backgroundColor: color.withOpacity(0.1), child: Icon(icon, color: color)),
+          const SizedBox(width: 16),
+          Expanded(child: Text(title, style: const TextStyle(color: AppColors.primary, fontSize: 16, fontWeight: FontWeight.bold))),
+          Text(hide ? '****' : formatter.format(value), style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 18)),
+        ],
+      ),
+    );
+  }
+
+  void _showCloseMonthDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (c) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('تقفيل الشهر', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+        content: const Text('هل أنت متأكد؟\nهيتم تصفير الأرباح والمصروفات والحركات لبدء شهر جديد. الفلوس في الخزنة والمحافظ هتفضل زي ما هي.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء', style: TextStyle(color: Colors.grey))),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () async {
+              await DbService.closeMonth();
+              if (c.mounted) Navigator.pop(c);
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تقفيل الشهر بنجاح ✅'), backgroundColor: AppColors.success));
+                setState(() {}); // تحديث الأرقام
+              }
+            },
+            child: const Text('تأكيد', style: TextStyle(color: Colors.white)),
+          )
+        ],
+      ),
     );
   }
 }
