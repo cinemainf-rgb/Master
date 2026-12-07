@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:hive_flutter/hive_flutter.dart'; // 🌟
+import 'package:hive_flutter/hive_flutter.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../data/models/wallet.dart';
-import '../../data/models/transaction.dart'; // 🌟
+import '../../data/models/transaction.dart';
 
 class WalletsScreen extends StatefulWidget {
   const WalletsScreen({super.key});
@@ -76,7 +76,58 @@ class _WalletsScreenState extends State<WalletsScreen> {
     ));
   }
 
-  // 🌟 شاشة سجل حركات المحفظة
+  // 🌟 تعديل حركة من السجل
+  void _editWalletOp(Transaction op, Wallet w, void Function() refreshSheet) {
+    final amtCtrl = TextEditingController(text: op.amount.toStringAsFixed(0));
+    final feeCtrl = TextEditingController(text: op.profit.toStringAsFixed(0));
+    bool isIn = op.type == 'WALLET_IN';
+
+    showDialog(context: context, builder: (c) => StatefulBuilder(
+      builder: (c, setStateDialog) => AlertDialog(
+        backgroundColor: Colors.white,
+        title: const Text('تعديل الحركة'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            Expanded(child: ChoiceChip(
+              label: const Text('وارد'), selected: isIn,
+              onSelected: (_) => setStateDialog(() => isIn = true),
+            )),
+            const SizedBox(width: 8),
+            Expanded(child: ChoiceChip(
+              label: const Text('صادر'), selected: !isIn,
+              onSelected: (_) => setStateDialog(() => isIn = false),
+            )),
+          ]),
+          const SizedBox(height: 12),
+          TextField(controller: amtCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ')),
+          TextField(controller: feeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'العمولة')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
+          ElevatedButton(onPressed: () async {
+            double newAmt = double.tryParse(amtCtrl.text) ?? 0;
+            double newFee = double.tryParse(feeCtrl.text) ?? 0;
+            bool oldIsIn = op.type == 'WALLET_IN';
+            String? err = await DbService.editWalletOp(
+              op.id, op.referenceId ?? w.id,
+              oldIsIn, op.amount, op.profit,
+              isIn, newAmt, newFee,
+            );
+            if (err != null) {
+              if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.error));
+            } else {
+              _loadData();
+              refreshSheet();
+              if (c.mounted) Navigator.pop(c);
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تعديل الحركة')));
+            }
+          }, child: const Text('حفظ التعديل')),
+        ],
+      ),
+    ));
+  }
+
+  // 🌟 سجل حركات المحفظة - حذف + تعديل
   void _showHistory(Wallet w) {
     showModalBottomSheet(
       context: context,
@@ -86,7 +137,6 @@ class _WalletsScreenState extends State<WalletsScreen> {
       builder: (c) {
         return StatefulBuilder(
           builder: (context, setStateSheet) {
-            // بنجيب الحركات الخاصة بالمحفظة دي بس - كل مرة الـ sheet يعمل rebuild هيتحدث
             var all = Hive.box(DbService.transactionsBox).values.map((e) => Transaction.fromMap(e)).toList();
             var ops = all.where((t) => t.referenceId == w.id && t.method == 'WALLET').toList().reversed.toList();
             final fmt = NumberFormat.currency(symbol: 'ج', decimalDigits: 0);
@@ -136,10 +186,15 @@ class _WalletsScreenState extends State<WalletsScreen> {
                                       Text('عمولة: ${fmt.format(op.profit)}', style: const TextStyle(color: AppColors.textLight, fontSize: 11)),
                                     ],
                                   ),
+                                  // 🌟 زرار التعديل
                                   IconButton(
-                                    icon: const Icon(Icons.delete, color: AppColors.error),
+                                    icon: const Icon(Icons.edit, color: AppColors.primary, size: 20),
+                                    onPressed: () => _editWalletOp(op, w, () => setStateSheet(() {})),
+                                  ),
+                                  // 🌟 زرار الحذف
+                                  IconButton(
+                                    icon: const Icon(Icons.delete, color: AppColors.error, size: 20),
                                     onPressed: () async {
-                                      // تأكيد الحذف
                                       bool confirm = await showDialog(context: context, builder: (ctx) => AlertDialog(
                                         title: const Text('حذف العملية؟'),
                                         content: const Text('هيتم إرجاع الأرصدة لحالتها قبل العملية. هل أنت متأكد؟'),
@@ -150,10 +205,9 @@ class _WalletsScreenState extends State<WalletsScreen> {
                                       )) ?? false;
 
                                       if (confirm) {
-                                        // 🌟 لو referenceId بـ null بنستخدم id المحفظة نفسها
                                         await DbService.deleteWalletOp(op.id, op.referenceId ?? w.id, isIn, op.amount, op.profit);
-                                        _loadData(); // تحديث الكروت بره
-                                        setStateSheet(() {}); // تحديث الليست جوه السجل من غير ما نقفله
+                                        _loadData();
+                                        setStateSheet(() {});
                                         if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم مسح الحركة وعكس الفلوس')));
                                       }
                                     },
@@ -205,7 +259,6 @@ class _WalletsScreenState extends State<WalletsScreen> {
                 Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: AppColors.error), onPressed: () => _transaction(w, false), child: const Text('صادر', style: TextStyle(color: Colors.white)))),
               ]),
               const SizedBox(height: 8),
-              // 🌟 زرار السجل
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
