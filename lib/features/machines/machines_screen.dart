@@ -13,11 +13,26 @@ class MachinesScreen extends StatefulWidget {
 
 class _MachinesScreenState extends State<MachinesScreen> {
   List<Machine> _machines = [];
+  bool _isPrinterConnected = false;
 
   @override
-  void initState() { super.initState(); _loadData(); }
+  void initState() { 
+    super.initState(); 
+    _loadData(); 
+    setState(() => _isPrinterConnected = PrinterService.isConnected);
+  }
 
   void _loadData() => setState(() => _machines = DbService.getMachines());
+
+  Future<void> _connectPrinter() async {
+    bool ok = await PrinterService.pickAndConnect();
+    if (ok) {
+      setState(() => _isPrinterConnected = true);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم الاتصال بالطابعة ✅'), backgroundColor: AppColors.success));
+    } else {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('فشل الاتصال بالطابعة ❌'), backgroundColor: AppColors.error));
+    }
+  }
 
   void _addMachine() {
     final nameCtrl = TextEditingController();
@@ -40,33 +55,37 @@ class _MachinesScreenState extends State<MachinesScreen> {
     ));
   }
 
-  // 🌟 شاشة العملية الجديدة (زي فوري)
+  // 🌟 شاشة العملية (فودافون، اتصالات، أورنج، وي)
   void _processOp(Machine m) {
-    String selectedService = 'فودافون'; // الخدمة الافتراضية
+    String selectedService = 'فودافون'; 
     final numberCtrl = TextEditingController();
     final amountCtrl = TextEditingController();
-    final commCtrl = TextEditingController(text: '0');
+    final commCtrl = TextEditingController(text: '7'); // عمولة افتراضية 7 جنيه
+    double taxRate = 0.43; // 43% ضرائب اتصالات مصر
 
-    final services = [
-      'فودافون', 'اتصالات', 'أورنج', 'وي', 
-      'دفع فاتورة كهربا', 'شحن كارت كهربا', 'سحب كاش'
-    ];
+    final telecomServices = ['فودافون', 'اتصالات', 'أورنج', 'وي'];
+    final otherServices = ['دفع فاتورة كهربا', 'شحن كارت كهربا', 'سحب كاش'];
+    final allServices = [...telecomServices, ...otherServices];
 
     showDialog(context: context, builder: (c) => StatefulBuilder(
       builder: (context, setSt) {
-        double amount = double.tryParse(amountCtrl.text) ?? 0;
+        double netAmount = double.tryParse(amountCtrl.text) ?? 0;
         double comm = double.tryParse(commCtrl.text) ?? 0;
-        double total = amount + comm;
+        
+        // لو الخدمة اتصالات، بنحسب الضرائب
+        bool isTelecom = telecomServices.contains(selectedService);
+        double grossAmount = isTelecom ? (netAmount + (netAmount * taxRate)) : netAmount;
+        double total = grossAmount + comm;
 
         return AlertDialog(
           backgroundColor: Colors.white,
-          title: Text('عملية جديدة - ${m.name}', style: const TextStyle(color: AppColors.primary, fontSize: 18)),
+          title: Text('عملية - ${m.name}', style: const TextStyle(color: AppColors.primary, fontSize: 18)),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               DropdownButtonFormField<String>(
                 value: selectedService,
                 decoration: const InputDecoration(labelText: 'الخدمة'),
-                items: services.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                items: allServices.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
                 onChanged: (v) => setSt(() => selectedService = v!),
               ),
               const SizedBox(height: 12),
@@ -79,15 +98,26 @@ class _MachinesScreenState extends State<MachinesScreen> {
               TextField(
                 controller: amountCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'المبلغ'),
-                onChanged: (v) => setSt(() {}), // عشان الإجمالي يتحدث
+                decoration: InputDecoration(labelText: isTelecom ? 'المبلغ الصافي (مثلاً 100)' : 'المبلغ'),
+                onChanged: (v) => setSt(() {}),
               ),
               const SizedBox(height: 12),
+              if (isTelecom)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('الضريبة والرسوم:', style: TextStyle(color: Colors.grey)),
+                      Text(NumberFormat.currency(symbol: 'ج').format(grossAmount - netAmount), style: const TextStyle(color: AppColors.error)),
+                    ],
+                  ),
+                ),
               TextField(
                 controller: commCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'العمولة (الرسوم)'),
-                onChanged: (v) => setSt(() {}), // عشان الإجمالي يتحدث
+                decoration: const InputDecoration(labelText: 'العمولة (الربح)'),
+                onChanged: (v) => setSt(() {}),
               ),
               const SizedBox(height: 16),
               Container(
@@ -96,8 +126,8 @@ class _MachinesScreenState extends State<MachinesScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('الإجمالي للعميل', style: TextStyle(fontWeight: FontWeight.bold)),
-                    Text(NumberFormat.currency(symbol: 'ج', decimalDigits: 2).format(total), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+                    const Text('الإجمالي المطلوب', style: TextStyle(fontWeight: FontWeight.bold)),
+                    Text(NumberFormat.currency(symbol: 'ج', decimalDigits: 2).format(total), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 18)),
                   ],
                 ),
               )
@@ -106,46 +136,36 @@ class _MachinesScreenState extends State<MachinesScreen> {
           actions: [
             TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
             ElevatedButton(onPressed: () async {
-              if (numberCtrl.text.isEmpty || amount <= 0) {
+              if (numberCtrl.text.isEmpty || netAmount <= 0) {
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أدخل الرقم والمبلغ!')));
                 return;
               }
               
-              // تنفيذ العملية
-              await DbService.addMachineOp(m.id, selectedService, numberCtrl.text, amount, comm);
+              if (!_isPrinterConnected) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الطابعة غير متصلة! العملية ستتم بدون طباعة.'), backgroundColor: AppColors.warning));
+              }
+
+              // تنفيذ العملية (بنسجل المبلغ الصافي مش الضريبة)
+              await DbService.addMachineOp(m.id, selectedService, numberCtrl.text, netAmount, comm);
               
               // طباعة الإيصال
-              await PrinterService.printMachineReceipt(
-                machineName: m.name,
-                service: selectedService,
-                number: numberCtrl.text,
-                amount: amount,
-                commission: comm,
-              );
+              if (_isPrinterConnected) {
+                await PrinterService.printMachineReceipt(
+                  machineName: m.name,
+                  service: selectedService,
+                  number: numberCtrl.text,
+                  amount: grossAmount, // بنطبع الإجمالي اللي العميل دفعه
+                  commission: comm,
+                );
+              }
 
               _loadData(); 
               if (c.mounted) Navigator.pop(c);
-              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت العملية بنجاح ✅'), backgroundColor: AppColors.success));
+              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت العملية ✅'), backgroundColor: AppColors.success));
             }, child: const Text('تأكيد وطباعة')),
           ],
         );
       },
-    ));
-  }
-
-  void _recharge(Machine m) {
-    final amtCtrl = TextEditingController();
-    showDialog(context: context, builder: (c) => AlertDialog(
-      backgroundColor: Colors.white,
-      title: const Text('شحن رصيد المكنة'),
-      content: TextField(controller: amtCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ')),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
-        ElevatedButton(onPressed: () async {
-          await DbService.rechargeMachine(m.id, double.tryParse(amtCtrl.text) ?? 0);
-          _loadData(); if (c.mounted) Navigator.pop(c);
-        }, child: const Text('شحن')),
-      ],
     ));
   }
 
@@ -154,7 +174,16 @@ class _MachinesScreenState extends State<MachinesScreen> {
     final fmt = NumberFormat.currency(symbol: 'ج', decimalDigits: 0);
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('الدفع الإلكتروني (المكن)')),
+      appBar: AppBar(
+        title: const Text('الدفع الإلكتروني'),
+        actions: [
+          TextButton.icon(
+            onPressed: _connectPrinter,
+            icon: Icon(Icons.bluetooth, color: _isPrinterConnected ? AppColors.success : AppColors.error),
+            label: Text(_isPrinterConnected ? 'الطابعة متصلة' : 'توصيل الطابعة', style: TextStyle(color: _isPrinterConnected ? AppColors.success : AppColors.error)),
+          )
+        ],
+      ),
       floatingActionButton: FloatingActionButton(backgroundColor: AppColors.primary, onPressed: _addMachine, child: const Icon(Icons.add, color: Colors.white)),
       body: _machines.isEmpty ? const Center(child: Text('لا يوجد مكن مضافة')) : ListView.builder(
         padding: const EdgeInsets.all(16),
@@ -177,8 +206,6 @@ class _MachinesScreenState extends State<MachinesScreen> {
               const SizedBox(height: 12),
               Row(children: [
                 Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary), onPressed: () => _processOp(m), child: const Text('عملية جديدة', style: TextStyle(color: Colors.white)))),
-                const SizedBox(width: 8),
-                Expanded(child: OutlinedButton(style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.primary)), onPressed: () => _recharge(m), child: const Text('شحن رصيد', style: TextStyle(color: AppColors.primary)))),
               ])
             ]),
           );
