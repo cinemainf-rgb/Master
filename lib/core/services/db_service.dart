@@ -61,9 +61,40 @@ class DbService {
       await setCash(getCash() - (amount - fee)); 
     }
     await saveWallet(wallet);
-    final t = Transaction(id: DateTime.now().millisecondsSinceEpoch.toString(), type: isIn ? 'WALLET_IN' : 'WALLET_OUT', amount: amount, profit: fee, date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()), method: 'WALLET');
+    // جوه دالة processWalletOp، تحت سطر إنشاء Transaction:
+    final t = Transaction(
+      id: DateTime.now().millisecondsSinceEpoch.toString(), 
+      type: isIn ? 'WALLET_IN' : 'WALLET_OUT', 
+      amount: amount, 
+      profit: fee, 
+      date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()), 
+      method: 'WALLET',
+      referenceId: wallet.id, // 🌟 ضفنا المحفظة
+    );
     await Hive.box(transactionsBox).put(t.id, t.toMap());
     return null;
+  }
+
+  // وضيف الدالة دي في الكلاس (عشان نمسح حركة ونتعامل مع الفلوس):
+  static Future<void> deleteWalletOp(String opId, String walletId, bool isIn, double amount, double fee) async {
+    final tBox = Hive.box(transactionsBox);
+    final wBox = Hive.box(walletsBox);
+    final wMap = wBox.get(walletId);
+    
+    if (wMap != null) {
+      Wallet wallet = Wallet.fromMap(wMap);
+      // بنعكس العملية (لو كانت وارد بنشيلها، لو صادر بنرجعها)
+      if (isIn) {
+        wallet.balance -= amount;
+        await setCash(getCash() + (amount - fee)); // نرجع الكاش
+      } else {
+        wallet.balance += amount;
+        wallet.usedLimit -= amount;
+        await setCash(getCash() - (amount + fee)); // نخصم الكاش
+      }
+      await saveWallet(wallet);
+      await tBox.delete(opId); // مسح الحركة
+    }
   }
 
   // ===== المنتجات =====
