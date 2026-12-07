@@ -55,17 +55,16 @@ class _MachinesScreenState extends State<MachinesScreen> {
     ));
   }
 
-  // 🌟 شاشة العملية
+  // 🌟 شاشة العملية (فودافون، اتصالات، أورنج، وي)
   void _processOp(Machine m) {
     String selectedService = 'فودافون'; 
     final numberCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
     final amountCtrl = TextEditingController();
     final commCtrl = TextEditingController(text: '7'); 
     double taxRate = 0.43; 
 
-    final telecomServices = ['فودافون', 'اتصالات', 'أورنج'];
-    final otherServices = ['WE إنترنت', 'أرضي WE', 'دفع فاتورة كهربا', 'شحن كارت كهربا', 'سحب كاش'];
+    final telecomServices = ['فودافون', 'اتصالات', 'أورنج', 'وي'];
+    final otherServices = ['دفع فاتورة كهربا', 'شحن كارت كهربا', 'سحب كاش'];
     final allServices = [...telecomServices, ...otherServices];
 
     showDialog(context: context, builder: (c) => StatefulBuilder(
@@ -89,9 +88,11 @@ class _MachinesScreenState extends State<MachinesScreen> {
                 onChanged: (v) => setSt(() => selectedService = v!),
               ),
               const SizedBox(height: 12),
-              TextField(controller: numberCtrl, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: isTelecom ? 'رقم الموبايل' : 'رقم الخدمة')),
-              const SizedBox(height: 12),
-              TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم الموبايل (اختياري)')),
+              TextField(
+                controller: numberCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(labelText: isTelecom ? 'رقم الموبايل' : 'رقم الخدمة'),
+              ),
               const SizedBox(height: 12),
               TextField(
                 controller: amountCtrl,
@@ -146,11 +147,11 @@ class _MachinesScreenState extends State<MachinesScreen> {
               await DbService.addMachineOp(m.id, selectedService, numberCtrl.text, netAmount, comm);
               
               if (_isPrinterConnected) {
+                // 🌟 تم إصلاح السطور دي عشان تطابق ملف الطباعة
                 await PrinterService.printMachineReceipt(
                   machineName: m.name,
                   service: selectedService,
                   number: numberCtrl.text,
-                  customerPhone: phoneCtrl.text,
                   amount: grossAmount, 
                   commission: comm,
                 );
