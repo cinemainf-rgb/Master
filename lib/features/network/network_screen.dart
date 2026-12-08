@@ -5,9 +5,51 @@ import '../../services/printer_service.dart';
 import '../../services/db_service.dart';
 import '../../data/models/net_card.dart';
 
+// دوال محلية - مش معتمدة على أي ملف تاني
+int _daysForProfile(String p) {
+  if (p == '20') return 1;
+  if (p == '50') return 3;
+  if (p == '100') return 7;
+  if (p == '200') return 15;
+  return 1;
+}
+
+String _quotaFor(String p) {
+  if (p == '20') return '2';
+  if (p == '50') return '5';
+  if (p == '100') return '12';
+  if (p == '200') return '30';
+  return '2';
+}
+
+int _bytesFor(String p) {
+  if (p == '20') return 2 * 1024 * 1024 * 1024;
+  if (p == '50') return 5 * 1024 * 1024 * 1024;
+  if (p == '100') return 12 * 1024 * 1024 * 1024;
+  if (p == '200') return 30 * 1024 * 1024 * 1024;
+  return 2 * 1024 * 1024 * 1024;
+}
+
+int _parseTime(String s) {
+  s = s.trim();
+  if (s.isEmpty) return 0;
+  int total = 0;
+  final reg = RegExp(r'(\d+)([dhms])');
+  for (final m in reg.allMatches(s)) {
+    final v = int.tryParse(m.group(1) ?? '0') ?? 0;
+    final unit = m.group(2);
+    if (unit == 'd') total += v * 86400;
+    if (unit == 'h') total += v * 3600;
+    if (unit == 'm') total += v * 60;
+    if (unit == 's') total += v;
+  }
+  if (total == 0) total = int.tryParse(s) ?? 0;
+  return total;
+}
+
 bool isExpiredReal(Map<String, String> u) {
   final profile = u['profile'] ?? '';
-  final days = daysForProfile(profile);
+  final days = _daysForProfile(profile);
   final comment = u['comment'] ?? '';
   if (comment.contains('created:')) {
     try {
@@ -20,7 +62,7 @@ bool isExpiredReal(Map<String, String> u) {
   final limitTime = u['limit-uptime'] ?? '';
   final up = u['uptime'] ?? '';
   if (limitTime.isNotEmpty) {
-    if (parseTime(limitTime) > 0 && parseTime(up) >= parseTime(limitTime)) return true;
+    if (_parseTime(limitTime) > 0 && _parseTime(up) >= _parseTime(limitTime)) return true;
   }
   final limitBytes = int.tryParse(u['limit-bytes-total'] ?? '0') ?? 0;
   final inBytes = int.tryParse(u['bytes-in'] ?? '0') ?? 0;
@@ -133,8 +175,8 @@ class _NetworkScreenState extends State<NetworkScreen> {
         if (found.isEmpty) continue;
         final id = found.first['.id'] ?? '';
         if (id.isNotEmpty) {
-          final d = daysForProfile(_profile);
-          final b = bytesFor(_profile);
+          final d = _daysForProfile(_profile);
+          final b = _bytesFor(_profile);
           await _mikrotik.run(_host, _user, _pass, '/ip/hotspot/user/set', ['=numbers=$id', '=limit-uptime=${d}d', '=limit-bytes-total=$b']);
         }
         final card = NetCard(id: id.isNotEmpty ? id : name, username: name, password: '', profile: _profile, date: todayStr);
@@ -161,7 +203,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
       }
     }
     for (final c in _created) {
-      final q = quotaFor(c.profile);
+      final q = _quotaFor(c.profile);
       await PrinterService.printNetCard(c.username, c.profile, q);
     }
     setState(() => _msg = ar ? 'تمت الطباعة' : 'Printed');
@@ -268,8 +310,8 @@ class _NetworkScreenState extends State<NetworkScreen> {
   }
 
   Widget _buildCreate() {
-    final qTop = quotaFor(_profile);
-    final dTop = daysForProfile(_profile);
+    final qTop = _quotaFor(_profile);
+    final dTop = _daysForProfile(_profile);
     final topInfo = ar ? '$qTop جيجا - $dTop يوم' : '$qTop GB - $dTop days';
     final printerText = ar ? 'الطابعة: ' : 'Printer: ';
     final printerState = _printerConnected ? (ar ? 'متصل' : 'Connected') : (ar ? 'غير متصل' : 'Not connected');
@@ -319,8 +361,8 @@ class _NetworkScreenState extends State<NetworkScreen> {
         if (_created.isNotEmpty) ...[
           const SizedBox(height: 12),
           ..._created.map((c) {
-            final q = quotaFor(c.profile);
-            final d = daysForProfile(c.profile);
+            final q = _quotaFor(c.profile);
+            final d = _daysForProfile(c.profile);
             final unit = ar ? 'يوم' : 'days';
             final sub = 'Price: ' + c.profile + ' - ' + q + 'GB - ' + d.toString() + ' ' + unit;
             return Card(
