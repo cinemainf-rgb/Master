@@ -55,7 +55,6 @@ class _MachinesScreenState extends State<MachinesScreen> {
     ));
   }
 
-  // 🌟 شاشة العملية (فودافون، اتصالات، أورنج، وي)
   void _processOp(Machine m) {
     String selectedService = 'فودافون'; 
     final numberCtrl = TextEditingController();
@@ -147,7 +146,7 @@ class _MachinesScreenState extends State<MachinesScreen> {
               await DbService.addMachineOp(m.id, selectedService, numberCtrl.text, netAmount, comm);
               
               if (_isPrinterConnected) {
-                // 🌟 تم إصلاح السطور دي عشان تطابق ملف الطباعة
+                // 🌟 السطور دي متطابقة مع ملف الطباعة بالظبط
                 await PrinterService.printMachineReceipt(
                   machineName: m.name,
                   service: selectedService,
