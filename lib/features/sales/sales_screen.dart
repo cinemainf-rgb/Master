@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:mobile_scanner/mobile_scanner.dart'; // 🌟
 import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
@@ -39,6 +41,21 @@ class _SalesScreenState extends State<SalesScreen> {
     setState(() => _cart[p.id] = (_cart[p.id] ?? 0) + 1);
   }
 
+  // 🌟 فتح الكاميرا للمسح
+  void _openScanner() async {
+    Navigator.push(context, MaterialPageRoute(builder: (c) => const BarcodeScannerScreen())).then((scannedCode) {
+      if (scannedCode != null && scannedCode is String) {
+        try {
+          final p = _products.firstWhere((e) => e.barcode == scannedCode);
+          _addToCart(p);
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تم إضافة ${p.name}')));
+        } catch (e) {
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('المنتج غير موجود!')));
+        }
+      }
+    });
+  }
+
   void _checkout() async {
     final fmt = NumberFormat.currency(symbol: 'ج', decimalDigits: 0);
     showDialog(
@@ -53,11 +70,11 @@ class _SalesScreenState extends State<SalesScreen> {
             onPressed: () async {
               await DbService.processSale(_cart, 'CASH', _cartTotal, _cartProfit);
               
-              // 🌟 الطباعة باستخدام الـ Static
               final items = _cart.entries.map((e) {
                 final p = _products.firstWhere((el) => el.id == e.key);
                 return {'name': p.name, 'qty': e.value, 'price': p.sellPrice};
               }).toList();
+              
               await PrinterService.printReceipt(
                 storeName: 'FAZLAKA', 
                 items: items, 
@@ -79,15 +96,26 @@ class _SalesScreenState extends State<SalesScreen> {
   @override
   Widget build(BuildContext context) {
     final fmt = NumberFormat.currency(symbol: 'ج', decimalDigits: 0);
-    final filtered = _products.where((p) => p.name.contains(_search)).toList();
+    final filtered = _products.where((p) => p.name.contains(_search) || p.barcode.contains(_search)).toList();
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('الكاشير')),
+      appBar: AppBar(
+        title: const Text('الكاشير'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.qr_code_scanner, color: AppColors.primary, size: 28),
+            onPressed: _openScanner,
+          )
+        ],
+      ),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.all(12),
-          child: TextField(onChanged: (v) => setState(() => _search = v), decoration: const InputDecoration(hintText: 'بحث...', prefixIcon: Icon(Icons.search))),
+          child: TextField(
+            onChanged: (v) => setState(() => _search = v), 
+            decoration: const InputDecoration(hintText: 'بحث بالاسم أو الباركود...', prefixIcon: Icon(Icons.search))
+          ),
         ),
         Expanded(child: GridView.builder(
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -104,6 +132,7 @@ class _SalesScreenState extends State<SalesScreen> {
                   const SizedBox(height: 8),
                   Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
                   Text(fmt.format(p.sellPrice), style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.bold)),
+                  Text('متاح: ${p.qty}', style: const TextStyle(fontSize: 11, color: AppColors.textLight)),
                 ]),
               ),
             );
@@ -124,6 +153,40 @@ class _SalesScreenState extends State<SalesScreen> {
             ]),
           )
       ]),
+    );
+  }
+}
+
+// 🌟 شاشة قراءة الباركود
+class BarcodeScannerScreen extends StatefulWidget {
+  const BarcodeScannerScreen({super.key});
+  @override
+  State<BarcodeScannerScreen> createState() => _BarcodeScannerScreenState();
+}
+
+class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
+  final MobileScannerController controller = MobileScannerController();
+  bool _isScanned = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('مسح الباركود')),
+      body: MobileScanner(
+        controller: controller,
+        onDetect: (BarcodeCapture capture) {
+          if (_isScanned) return;
+          final List<Barcode> barcodes = capture.barcodes;
+          for (final barcode in barcodes) {
+            if (barcode.rawValue != null) {
+              _isScanned = true;
+              HapticFeedback.mediumImpact();
+              Navigator.pop(context, barcode.rawValue);
+              break;
+            }
+          }
+        },
+      ),
     );
   }
 }
