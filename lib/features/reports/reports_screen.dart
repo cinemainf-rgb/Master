@@ -18,12 +18,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final formatter = NumberFormat.currency(symbol: 'ج', decimalDigits: 0, locale: 'ar_EG');
     final hideText = '****';
 
-    // 1. حساب أرباح الكاشير
+    // حساب الأرباح لكل قسم
     double posProfit = 0.0;
-    // 2. حساب أرباح المكن
     double machineProfit = 0.0;
-    // 3. حساب أرباح كروت الشبكة
     double netCardProfit = 0.0;
+    double walletProfit = 0.0; // 🌟 ضفنا أرباح المحافظ
 
     if (Hive.isBoxOpen('transactions')) {
       var ops = Hive.box('transactions').values;
@@ -31,14 +30,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
         if (op['type'] == 'SALE') posProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
         if (op['type'] == 'MACHINE') machineProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
         if (op['type'] == 'NET_CARD') netCardProfit += (op['amount'] as num?)?.toDouble() ?? 0.0;
+        if (op['type'] == 'WALLET_IN' || op['type'] == 'WALLET_OUT') walletProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
       }
     }
     
-    // 4. المصروفات
+    // حساب المصروفات
     double expenses = DbService.getTotalExpenses();
     
-    // 5. صافي الدخل
-    double totalProfits = posProfit + machineProfit + netCardProfit;
+    // إجمالي الأرباح وصافي الدخل
+    double totalProfits = posProfit + machineProfit + netCardProfit + walletProfit;
     double netIncome = totalProfits - expenses;
 
     return Scaffold(
@@ -89,6 +89,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             const SizedBox(height: 12),
             _buildSectionCard('أرباح المبيعات (الكاشير)', posProfit, Icons.shopping_cart, Colors.green, formatter, _hide),
             _buildSectionCard('أرباح المكن (العمولات)', machineProfit, Icons.point_of_sale, Colors.blue, formatter, _hide),
+            _buildSectionCard('أرباح المحافظ (العمولات)', walletProfit, Icons.account_balance_wallet, Colors.purple, formatter, _hide), // 🌟
             _buildSectionCard('أرباح كروت الشبكة', netCardProfit, Icons.wifi, Colors.orange, formatter, _hide),
             
             const SizedBox(height: 32),
@@ -159,7 +160,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               if (c.mounted) Navigator.pop(c);
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تقفيل الشهر بنجاح ✅'), backgroundColor: AppColors.success));
-                setState(() {}); // تحديث الأرقام
+                setState(() {});
               }
             },
             child: const Text('تأكيد', style: TextStyle(color: Colors.white)),
