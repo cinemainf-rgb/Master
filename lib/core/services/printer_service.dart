@@ -84,7 +84,7 @@ class PrinterService {
       bytes.addAll([0x1B, 0x61, 0x01]); // Center
       bytes.addAll([0x1D, 0x76, 0x30, 0x00, width ~/ 8, 0, height & 0xFF, height >> 8]);
       bytes.addAll(mono);
-      bytes.addAll([0x0A]); // Line feed
+      bytes.addAll([0x0A]); 
       
       _bt!.output.add(Uint8List.fromList(bytes));
       await _bt!.output.allSent;
@@ -93,10 +93,11 @@ class PrinterService {
     }
   }
 
+  // 1. فاتورة الكاشير
   static Future<void> printReceipt({required String storeName, required List<Map<String, dynamic>> items, required double total, required String date}) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
-      await _printLogo(); // طباعة اللوجو الأول
+      await _printLogo();
       
       final bytes = <int>[];
       bytes.addAll([0x1B, 0x40]);
@@ -106,11 +107,13 @@ class PrinterService {
       bytes.addAll([0x1B, 0x45, 0x00]);
       bytes.addAll(utf8.encode('$date\n'));
       bytes.addAll(utf8.encode('------------------------------\n'));
+      
       bytes.addAll([0x1B, 0x61, 0x00]);
       for (var item in items) {
         String line = '${item['name']} x${item['qty']} = ${item['price'] * item['qty']}\n';
         bytes.addAll(utf8.encode(line));
       }
+      
       bytes.addAll(utf8.encode('------------------------------\n'));
       bytes.addAll([0x1B, 0x61, 0x01]);
       bytes.addAll([0x1B, 0x45, 0x01]);
@@ -118,16 +121,25 @@ class PrinterService {
       bytes.addAll([0x1B, 0x45, 0x00]);
       bytes.addAll(utf8.encode('Thank You!\n\n\n'));
       bytes.addAll([0x1D, 0x56, 0x00]);
+      
       _bt!.output.add(Uint8List.fromList(bytes));
       await _bt!.output.allSent;
       await Future.delayed(const Duration(milliseconds: 800));
     } catch (_) {}
   }
 
-  static Future<void> printMachineReceipt({required String machineName, required String service, required String number, required double amount, required double commission}) async {
+  // 2. إيصال المكنة (اللوجو + اسم المكنة + التفاصيل)
+  static Future<void> printMachineReceipt({
+    required String machineName, 
+    required String service, 
+    required String number, 
+    required double amount, 
+    required double commission,
+    required String paymentMethod,
+  }) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
-      await _printLogo(); // طباعة اللوجو الأول
+      await _printLogo(); // اللوجو فوق
       
       final total = amount + commission;
       final dateStr = DateTime.now().toString().substring(0, 19);
@@ -137,16 +149,19 @@ class PrinterService {
       bytes.addAll([0x1B, 0x40]);
       bytes.addAll([0x1B, 0x61, 0x01]);
       bytes.addAll([0x1B, 0x45, 0x01]);
-      bytes.addAll(utf8.encode('$machineName\n'));
+      bytes.addAll(utf8.encode('$machineName\n')); // اسم المكنة تحت اللوجو
       bytes.addAll([0x1B, 0x45, 0x00]);
       bytes.addAll(utf8.encode('------------------------------\n'));
+      
       bytes.addAll([0x1B, 0x61, 0x00]);
       bytes.addAll(utf8.encode('الخدمة: $service\n'));
       bytes.addAll(utf8.encode('المبلغ المدفوع: $total ج.م\n'));
+      bytes.addAll(utf8.encode('طريقة الدفع: $paymentMethod\n'));
       bytes.addAll(utf8.encode('رقم العملية: $txId\n'));
       bytes.addAll(utf8.encode('رقم العميل: $number\n'));
       bytes.addAll(utf8.encode('الوقت: $dateStr\n'));
       bytes.addAll(utf8.encode('------------------------------\n'));
+      
       bytes.addAll([0x1B, 0x61, 0x01]);
       bytes.addAll(utf8.encode('Powered by Fazlaka\n\n\n'));
       bytes.addAll([0x1D, 0x56, 0x00]);
@@ -157,10 +172,11 @@ class PrinterService {
     } catch (_) {}
   }
 
+  // 3. كارت الشبكة (اللوجو بدل الاسم)
   static Future<void> printNetCard(String number, String profile, String quota) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
-      await _printLogo(); // طباعة اللوجو الأول
+      await _printLogo(); // اللوجو فوق
       
       final bytes = <int>[];
       bytes.addAll([0x1B, 0x40]);
@@ -170,10 +186,9 @@ class PrinterService {
       bytes.addAll([0x1B, 0x45, 0x00]);
       bytes.addAll(utf8.encode('------------------------------\n'));
       
-      // طباعة اليوزر بخط كبير
-      bytes.addAll([0x1D, 0x21, 0x11]); // Double height/width
+      bytes.addAll([0x1D, 0x21, 0x11]); // Font size 2
       bytes.addAll(utf8.encode('$number\n'));
-      bytes.addAll([0x1D, 0x21, 0x00]); // Normal
+      bytes.addAll([0x1D, 0x21, 0x00]); 
       
       bytes.addAll(utf8.encode('Price: $profile | Quota: ${quota}GB\n'));
       bytes.addAll(utf8.encode('------------------------------\n'));
