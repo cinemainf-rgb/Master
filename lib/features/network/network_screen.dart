@@ -29,6 +29,10 @@ class _NetworkScreenState extends State<NetworkScreen> {
   String _msg = '';
   bool _busy = false;
 
+  bool _loadingCards = false;
+  List> _activeUsers = [];
+  List> _expiredUsers = [];
+
   @override
   void initState() {
     super.initState();
@@ -84,6 +88,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
       });
 
       await PrinterService.autoConnect();
+      await _loadHotspotUsers();
       if (mounted) setState(() {});
     } catch (_) {
       if (!mounted) return;
@@ -91,6 +96,273 @@ class _NetworkScreenState extends State<NetworkScreen> {
         _isLoading = false;
         _connectionMsg = 'تعذر الاتصال، تأكد من الـ IP وبيانات الدخول';
       });
+    }
+  }
+
+  Future<void> _loadHotspotUsers() async {
+    if (!mounted || !_isConnected) return;
+    setState(() => _loadingCards = true);
+
+    try {
+      final host = _hostCtrl.text.trim();
+      final user = _userCtrl.text.trim();
+      final pass = _passCtrl.text;
+      final api = MikrotikService();
+
+      final activeRaw =
+          await api.run(host, user, pass, '/ip/hotspot/active/print');
+      final allUsersRaw =
+          await api.run(host, user, pass, '/ip/hotspot/user/print');
+
+      final activeNames = activeRaw
+          .map((m) => (m['user'] ?? m['name'] ?? '').toString().trim())
+          .where((n) => n.isNotEmpty)
+          .toSet();
+
+      final activeList = >[];
+      final expiredList = >[];
+
+      for (final u in allUsersRaw) {
+        final name = (u['name'] ?? '').toString().trim();
+        if (name.isEmpty || name == 'default-trial') continue;
+
+        final id = (u['.id'] ?? '').toString().trim();
+        final profile = (u['profile'] ?? '').toString().trim();
+        final uptimeStr = (u['uptime'] ?? '0s').toString().trim();
+        final uptimeSec = parseTime(uptimeStr);
+        final limitSec = parseTime((u['limit-uptime'] ?? '').toString().trim());
+
+        final bytesIn =
+            int.tryParse((u['bytes-in'] ?? '0').toString().trim()) ?? 0;
+        final bytesOut =
+            int.tryParse((u['bytes-out'] ?? '0').toString().trim()) ?? 0;
+        final usedBytes = bytesIn + bytesOut;
+        final limitBytes =
+            int.tryParse((u['limit-bytes-total'] ?? '0').toString().trim()) ??
+                0;
+
+        final isOnline = activeNames.contains(name);
+        final timeExpired = limitSec > 0 && uptimeSec >= limitSec;
+        final quotaExpired = limitBytes > 0 && usedBytes >= limitBytes;
+
+        final item = <String, String>{
+          '.id': id,
+          'name': name,
+          'profile': profile,
+          'uptime': uptimeStr,
+          'bytes': '${(usedBytes / (1024 * 1024)).toStringAsFixed(1)} MB',
+        };
+
+        if (isOnline) {
+          activeList.add(item);
+        } else if (timeExpired || quotaExpired) {
+          expiredList.add(item);
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _activeUsers = activeList;
+        _expiredUsers = expiredList;
+        _loadingCards = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingCards = false);
+    }
+  }
+
+  Future<String?> _resolveUserId(
+    MikrotikService api,
+    String host,
+    String user,
+    String pass,
+    String name,
+    String currentId,
+  ) async {
+    if (currentId.isNotEmpty) return currentId;
+    final list = await api.run(host, user, pass, '/ip/hotspot/user/print');
+    for (final row in list) {
+      if ((row['name'] ?? '').toString().trim() == name) {
+        final foundId = (row['.id'] ?? '').toString().trim();
+        if (foundId.isNotEmpty) return foundId;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _removeLocalNetCard(String username) async {
+    if (!DbService.netCardsBox.isOpen) return;
+    final keysToDelete = <dynamic>[];
+    for (final entry in DbService.netCardsBox.toMap().entries) {
+      final val = entry.value;
+      if (val is Map && val['username']?.toString().trim() == username) {
+        keysToDelete.add(entry.key);
+      }
+    }
+    for (final k in keysToDelete) {
+      await DbService.netCardsBox.delete(k);
+    }
+  }
+
+  Future<void> _deleteHotspotUser(Map<String, String> item) async {
+    final name = (item['name'] ?? '').toString().trim();
+    if (name.isEmpty) return;
+
+    final confirm = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: Colors.white,
+            title: const Text('حذف الكارت؟'),
+            content: Text('هل تريد حذف الكارت ($name) من الراوتر؟'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('إلغاء'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text(
+                  'حذف',
+                  style: TextStyle(color: AppColors.error),
+                ),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+
+    if (!confirm || !mounted) return;
+
+    try {
+      final host = _hostCtrl.text.trim();
+      final user = _userCtrl.text.trim();
+      final pass = _passCtrl.text;
+      final api = MikrotikService();
+
+      final targetId = await _resolveUserId(
+        api,
+        host,
+        user,
+        pass,
+        name,
+        (item['.id'] ?? '').toString().trim(),
+      );
+
+      if (targetId == null || targetId.isEmpty) {
+        throw Exception('user id not found');
+      }
+
+      final res = await api.run(
+        host,
+        user,
+        pass,
+        '/ip/hotspot/user/remove',
+        ['=.id=$targetId'],
+      );
+      if (res.any((m) => m['__type__'] == '!trap')) {
+        throw Exception('remove failed');
+      }
+
+      await _removeLocalNetCard(name);
+      await _loadHotspotUsers();
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('تم حذف الكارت $name'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('تعذر حذف الكارت من الراوتر'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
+  Future<void> _deleteAllExpired() async {
+    if (_expiredUsers.isEmpty || !mounted) return;
+
+    final confirm = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: Colors.white,
+            title: const Text('حذف الكروت المنتهية؟'),
+            content:
+                Text('سيتم حذف ${_expiredUsers.length} كارت منتهي من الراوتر.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('إلغاء'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text(
+                  'حذف الكل',
+                  style: TextStyle(color: AppColors.error),
+                ),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+
+    if (!confirm || !mounted) return;
+
+    try {
+      final host = _hostCtrl.text.trim();
+      final user = _userCtrl.text.trim();
+      final pass = _passCtrl.text;
+      final api = MikrotikService();
+
+      for (final item in List>.from(_expiredUsers)) {
+        final name = (item['name'] ?? '').toString().trim();
+        final targetId = await _resolveUserId(
+          api,
+          host,
+          user,
+          pass,
+          name,
+          (item['.id'] ?? '').toString().trim(),
+        );
+        if (targetId != null && targetId.isNotEmpty) {
+          final res = await api.run(
+            host,
+            user,
+            pass,
+            '/ip/hotspot/user/remove',
+            ['=.id=$targetId'],
+          );
+          if (res.any((m) => m['__type__'] == '!trap')) {
+            throw Exception('remove failed');
+          }
+          if (name.isNotEmpty) {
+            await _removeLocalNetCard(name);
+          }
+        }
+      }
+
+      await _loadHotspotUsers();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('تم حذف الكروت المنتهية'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('حدث خطأ أثناء حذف الكروت المنتهية'),
+          backgroundColor: AppColors.error,
+        ),
+      );
     }
   }
 
@@ -145,6 +417,95 @@ class _NetworkScreenState extends State<NetworkScreen> {
     );
   }
 
+  Widget _buildUsersSection({
+    required String title,
+    required Color badgeColor,
+    required List> users,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.black12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(radius: 6, backgroundColor: badgeColor),
+              const SizedBox(width: 8),
+              Text(
+                '$title (${users.length})',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                  fontSize: 15,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (users.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                'لا توجد كروت في هذا القسم',
+                style: TextStyle(color: AppColors.textLight, fontSize: 13),
+              ),
+            )
+          else
+            ...users.map(
+              (u) => Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            u['name'] ?? '',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primary,
+                              fontSize: 15,
+                            ),
+                          ),
+                          Text(
+                            'باقة: ${u['profile'] ?? '-'} | استهلاك: ${u['bytes'] ?? '0 MB'} | مدة: ${u['uptime'] ?? '0s'}',
+                            style: const TextStyle(
+                              color: AppColors.textLight,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        color: AppColors.error,
+                      ),
+                      onPressed: () => _deleteHotspotUser(u),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildMainView() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -180,7 +541,8 @@ class _NetworkScreenState extends State<NetworkScreen> {
                           vertical: 12,
                         ),
                         decoration: BoxDecoration(
-                          color: selected ? AppColors.primary : AppColors.background,
+                          color:
+                              selected ? AppColors.primary : AppColors.background,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
@@ -371,6 +733,59 @@ class _NetworkScreenState extends State<NetworkScreen> {
               ),
             ),
           ],
+          const SizedBox(height: 24),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'النشطة (${_activeUsers.length}) | المنتهية (${_expiredUsers.length})',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                  fontSize: 15,
+                ),
+              ),
+              Row(
+                children: [
+                  if (_expiredUsers.isNotEmpty)
+                    TextButton.icon(
+                      onPressed: _loadingCards ? null : _deleteAllExpired,
+                      icon: const Icon(
+                        Icons.delete_sweep,
+                        color: AppColors.error,
+                        size: 18,
+                      ),
+                      label: const Text(
+                        'حذف المنتهي',
+                        style: TextStyle(color: AppColors.error, fontSize: 12),
+                      ),
+                    ),
+                  IconButton(
+                    icon: const Icon(Icons.refresh, color: AppColors.primary),
+                    onPressed: _loadingCards ? null : _loadHotspotUsers,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          if (_loadingCards)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: CircularProgressIndicator(color: AppColors.primary),
+            )
+          else ...[
+            _buildUsersSection(
+              title: 'النشطة الآن (Active)',
+              badgeColor: AppColors.success,
+              users: _activeUsers,
+            ),
+            const SizedBox(height: 12),
+            _buildUsersSection(
+              title: 'المنتهية (Expired)',
+              badgeColor: AppColors.error,
+              users: _expiredUsers,
+            ),
+          ],
         ],
       ),
     );
@@ -383,6 +798,12 @@ class _NetworkScreenState extends State<NetworkScreen> {
       appBar: AppBar(
         title: const Text('شبكة المايكروتيك'),
         actions: [
+          if (_isConnected)
+            IconButton(
+              tooltip: 'تحديث الكروت',
+              icon: const Icon(Icons.sync),
+              onPressed: _loadingCards ? null : _loadHotspotUsers,
+            ),
           if (_isConnected)
             IconButton(
               tooltip: 'تغيير بيانات الراوتر',
@@ -463,7 +884,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
             pass,
             '/ip/hotspot/user/set',
             [
-              '=numbers=$id',
+              '=.id=$id',
               '=limit-uptime=${daysForProfile(_profile)}d',
               '=limit-bytes-total=${bytesFor(_profile)}',
             ],
@@ -482,6 +903,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
 
       final priceValue = double.tryParse(_profile) ?? 0.0;
       await DbService.sellNetCard(_count * priceValue);
+      await _loadHotspotUsers();
 
       if (!mounted) return;
       setState(() {
