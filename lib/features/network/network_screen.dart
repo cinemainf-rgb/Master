@@ -21,12 +21,16 @@ class _NetworkScreenState extends State<NetworkScreen> {
   final _hostCtrl = TextEditingController(text: '10.10.10.1');
   final _userCtrl = TextEditingController(text: 'admin');
   final _passCtrl = TextEditingController();
+  bool _rememberMe = true; // 🌟 متغير حفظ الباسورد
 
   String _profile = '20';
   int _count = 1;
   List<String> _created = [];
   String _msg = '';
   bool _busy = false;
+
+  List<Map<String, dynamic>> _activeUsers = [];
+  List<Map<String, dynamic>> _allUsers = [];
 
   @override
   void initState() {
@@ -52,18 +56,69 @@ class _NetworkScreenState extends State<NetworkScreen> {
     try {
       await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/print');
       
+      // 🌟 منطق حفظ الباسورد
       final sp = await SharedPreferences.getInstance();
-      await sp.setString('router_host', _hostCtrl.text.trim());
-      await sp.setString('router_user', _userCtrl.text.trim());
-      await sp.setString('router_pass', _passCtrl.text);
+      if (_rememberMe) {
+        await sp.setString('router_host', _hostCtrl.text.trim());
+        await sp.setString('router_user', _userCtrl.text.trim());
+        await sp.setString('router_pass', _passCtrl.text);
+      } else {
+        await sp.remove('router_host');
+        await sp.remove('router_user');
+        await sp.remove('router_pass');
+      }
 
       setState(() { _isConnected = true; _isLoading = false; _connectionMsg = ''; });
       
+      _fetchData(); 
       PrinterService.autoConnect().then((_) => setState((){}));
 
     } catch (e) {
       setState(() { _isLoading = false; _connectionMsg = 'تعذر الاتصال، تأكد من الـ IP والباسورد'; });
     }
+  }
+
+  // 🌟 دالة تسجيل الخروج
+  void _logout() {
+    setState(() {
+      _isConnected = false;
+      _passCtrl.clear(); // بيمسح الباسورد من الشاشة للأمان
+      _activeUsers.clear();
+      _allUsers.clear();
+    });
+  }
+
+  Future<void> _fetchData() async {
+    if (!mounted) return;
+    setState(() => _isLoading = true);
+    try {
+      final active = await MikrotikService().getActiveUsers(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text);
+      final all = await MikrotikService().getAllUsers(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text);
+      setState(() {
+        _activeUsers = active;
+        _allUsers = all;
+      });
+    } catch (e) {
+      debugPrint('Fetch error: $e');
+    }
+    if (mounted) setState(() => _isLoading = false);
+  }
+
+  Future<void> _deleteExpired() async {
+    setState(() => _isLoading = true);
+    int deleted = 0;
+    for (var user in _allUsers) {
+      final isDisabled = (user['disabled'] ?? 'false') == 'true';
+      final id = user['.id']?.toString() ?? '';
+      if (isDisabled && id.isNotEmpty) {
+        try {
+          await MikrotikService().removeUser(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, id);
+          deleted++;
+        } catch (_) {}
+      }
+    }
+    await _fetchData();
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تم حذف $deleted كارت منتهي ✅'), backgroundColor: AppColors.success));
   }
 
   Widget _buildLoginView() {
@@ -80,7 +135,20 @@ class _NetworkScreenState extends State<NetworkScreen> {
           TextField(controller: _userCtrl, decoration: const InputDecoration(labelText: 'اسم المستخدم (User)')),
           const SizedBox(height: 16),
           TextField(controller: _passCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'كلمة السر (Password)')),
-          const SizedBox(height: 32),
+          
+          // 🌟 التشيك بوكس بتاع حفظ الباسورد
+          Row(
+            children: [
+              Checkbox(
+                value: _rememberMe, 
+                activeColor: AppColors.primary,
+                onChanged: (v) => setState(() => _rememberMe = v ?? true)
+              ),
+              const Text('تذكر كلمة المرور', style: TextStyle(color: AppColors.primary)),
+            ],
+          ),
+          
+          const SizedBox(height: 16),
           SizedBox(
             width: double.infinity, height: 52,
             child: ElevatedButton(
@@ -98,6 +166,106 @@ class _NetworkScreenState extends State<NetworkScreen> {
   }
 
   Widget _buildMainView() {
+    return DefaultTabController(
+      length: 3,
+      child: Column(
+        children: [
+          const TabBar(
+            labelColor: AppColors.primary,
+            unselectedLabelColor: AppColors.textLight,
+            indicatorColor: AppColors.primary,
+            tabs: [
+              Tab(text: 'المتصلين الآن'),
+              Tab(text: 'كل الكروت'),
+              Tab(text: 'إنشاء كروت'),
+            ],
+          ),
+          Expanded(
+            child: _isLoading 
+              ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+              : TabBarView(
+                  children: [
+                    _buildActiveTab(),
+                    _buildAllCardsTab(),
+                    _buildCreateTab(),
+                  ],
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActiveTab() {
+    if (_activeUsers.isEmpty) return const Center(child: Text('لا يوجد متصلين حالياً'));
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: _activeUsers.length,
+      itemBuilder: (c, i) {
+        final u = _activeUsers[i];
+        return Card(
+          color: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          child: ListTile(
+            leading: const Icon(Icons.wifi, color: AppColors.success),
+            title: Text(u['user'] ?? u['name'] ?? 'Unknown', style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text('IP: ${u['address']} | وقت: ${u['uptime']}'),
+            trailing: IconButton(
+              icon: const Icon(Icons.logout, color: AppColors.error),
+              onPressed: () async {
+                final id = u['.id']?.toString() ?? '';
+                if (id.isNotEmpty) {
+                  await MikrotikService().kickUser(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, id);
+                  _fetchData();
+                }
+              },
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildAllCardsTab() {
+    if (_allUsers.isEmpty) return const Center(child: Text('لا يوجد كروت'));
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.error, foregroundColor: Colors.white),
+              onPressed: _deleteExpired,
+              icon: const Icon(Icons.delete_sweep),
+              label: const Text('حذف الكروت المنتهية'),
+            ),
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: _allUsers.length,
+            itemBuilder: (c, i) {
+              final u = _allUsers[i];
+              final isDis = (u['disabled'] ?? 'false') == 'true';
+              return Card(
+                color: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                child: ListTile(
+                  leading: Icon(Icons.card_membership, color: isDis ? AppColors.error : AppColors.primary),
+                  title: Text(u['name'] ?? ''),
+                  subtitle: Text(isDis ? 'منتهي / معطل' : 'شغال', style: TextStyle(color: isDis ? AppColors.error : AppColors.success)),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCreateTab() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -203,7 +371,24 @@ class _NetworkScreenState extends State<NetworkScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('شبكة المايكروتيك')),
+      appBar: AppBar(
+        title: const Text('شبكة المايكروتيك'),
+        actions: [
+          if (_isConnected) ...[
+            // 🌟 زرار الخروج
+            IconButton(
+              icon: const Icon(Icons.logout, color: AppColors.error), 
+              onPressed: _logout,
+              tooltip: 'خروج',
+            ),
+            // زرار التحديث
+            IconButton(
+              icon: const Icon(Icons.refresh, color: AppColors.primary), 
+              onPressed: _fetchData
+            ),
+          ]
+        ],
+      ),
       body: _isConnected ? _buildMainView() : _buildLoginView(),
     );
   }
@@ -224,7 +409,6 @@ class _NetworkScreenState extends State<NetworkScreen> {
       final rnd = Random();
       final names = <String>[];
       for (int i = 0; i < _count; i++) {
-        // 🌟 التعديل هنا: بيولد رقم من 7 أرقام (من 1000000 لـ 9999999)
         names.add('${1000000 + rnd.nextInt(9000000)}'); 
       }
       final todayStr = DateTime.now().toIso8601String().substring(0, 10);
@@ -237,7 +421,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
         final found = check.where((m) => m['name'] == name).toList();
         if (found.isEmpty) throw Exception('not found');
         
-        final id = found.first['.id'] ?? '';
+        final id = found.first['.id']?.toString() ?? '';
         if (id.isNotEmpty) {
           await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/set', ['=numbers=$id', '=limit-uptime=${daysForProfile(_profile)}d', '=limit-bytes-total=${bytesFor(_profile)}']);
         }
@@ -245,7 +429,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
         final card = NetCard(
           id: DateTime.now().millisecondsSinceEpoch.toString() + name,
           username: name,
-          password: '', 
+          password: '',
           profile: _profile,
           date: todayStr,
         );
@@ -255,6 +439,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
       await DbService.sellNetCard((_count * double.parse(_profile)));
       
       setState(() { _created = names; _msg = 'تم إنشاء $_count كارت بنجاح'; });
+      _fetchData();
     } catch (_) {
       setState(() => _msg = 'تعذر إنشاء الكارت، تأكد من اتصال الراوتر');
     }
