@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bluetooth_serial_plus/flutter_bluetooth_serial_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -50,9 +51,53 @@ class PrinterService {
     return false;
   }
 
+  // 🌟 دالة طباعة اللوجو كصورة
+  static Future<void> _printLogo() async {
+    try {
+      final ByteData data = await rootBundle.load('assets/images/logo.png');
+      final ui.Codec codec = await ui.instantiateImageCodec(data.buffer.asUint8List(), targetWidth: 200);
+      final ui.FrameInfo fi = await codec.getNextFrame();
+      final ui.Image image = fi.image;
+      
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      final rgba = byteData!.buffer.asUint8List();
+      final int width = image.width;
+      final int height = image.height;
+      final mono = <int>[];
+
+      for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x += 8) {
+          int b = 0;
+          for (int bit = 0; bit < 8; bit++) {
+            if (x + bit < width) {
+              final idx = (y * width + x + bit) * 4;
+              final r = rgba[idx]; final g = rgba[idx + 1]; final bl = rgba[idx + 2];
+              final gray = (r + g + bl) ~/ 3;
+              if (gray < 150) b |= (0x80 >> bit);
+            }
+          }
+          mono.add(b);
+        }
+      }
+      
+      final bytes = <int>[];
+      bytes.addAll([0x1B, 0x61, 0x01]); // Center
+      bytes.addAll([0x1D, 0x76, 0x30, 0x00, width ~/ 8, 0, height & 0xFF, height >> 8]);
+      bytes.addAll(mono);
+      bytes.addAll([0x0A]); // Line feed
+      
+      _bt!.output.add(Uint8List.fromList(bytes));
+      await _bt!.output.allSent;
+    } catch (e) {
+      debugPrint('Logo Print Error: $e');
+    }
+  }
+
   static Future<void> printReceipt({required String storeName, required List<Map<String, dynamic>> items, required double total, required String date}) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
+      await _printLogo(); // طباعة اللوجو الأول
+      
       final bytes = <int>[];
       bytes.addAll([0x1B, 0x40]);
       bytes.addAll([0x1B, 0x61, 0x01]);
@@ -79,16 +124,11 @@ class PrinterService {
     } catch (_) {}
   }
 
-  // 🌟 دالة المكنة (بدون customerPhone)
-  static Future<void> printMachineReceipt({
-    required String machineName, 
-    required String service, 
-    required String number, 
-    required double amount, 
-    required double commission
-  }) async {
+  static Future<void> printMachineReceipt({required String machineName, required String service, required String number, required double amount, required double commission}) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
+      await _printLogo(); // طباعة اللوجو الأول
+      
       final total = amount + commission;
       final dateStr = DateTime.now().toString().substring(0, 19);
       final txId = DateTime.now().millisecondsSinceEpoch.toString();
@@ -97,9 +137,8 @@ class PrinterService {
       bytes.addAll([0x1B, 0x40]);
       bytes.addAll([0x1B, 0x61, 0x01]);
       bytes.addAll([0x1B, 0x45, 0x01]);
-      bytes.addAll(utf8.encode('FAZLAKA\n'));
-      bytes.addAll([0x1B, 0x45, 0x00]);
       bytes.addAll(utf8.encode('$machineName\n'));
+      bytes.addAll([0x1B, 0x45, 0x00]);
       bytes.addAll(utf8.encode('------------------------------\n'));
       bytes.addAll([0x1B, 0x61, 0x00]);
       bytes.addAll(utf8.encode('الخدمة: $service\n'));
@@ -121,46 +160,26 @@ class PrinterService {
   static Future<void> printNetCard(String number, String profile, String quota) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
-      final recorder = ui.PictureRecorder();
-      final canvas = ui.Canvas(recorder, ui.Rect.fromLTWH(0, 0, 384, 220));
-      canvas.drawRect(ui.Rect.fromLTWH(0, 0, 384, 220), ui.Paint()..color = const Color(0xFFFFFFFF));
-      void drawText(String text, double y, double size, bool bold) {
-        final builder = ui.ParagraphBuilder(ui.ParagraphStyle(textAlign: ui.TextAlign.center, fontSize: size, fontWeight: bold ? ui.FontWeight.bold : ui.FontWeight.normal, textDirection: ui.TextDirection.ltr));
-        builder.pushStyle(ui.TextStyle(color: const Color(0xFF000000), fontSize: size, fontWeight: bold ? ui.FontWeight.bold : ui.FontWeight.normal));
-        builder.addText(text);
-        builder.pop();
-        final p = builder.build()..layout(ui.ParagraphConstraints(width: 384));
-        canvas.drawParagraph(p, ui.Offset(0, y));
-      }
-      drawText('FAZLAKA', 10, 42, true);
-      drawText('01016620065 - 01141418040', 70, 22, false);
-      drawText('------------------------------', 105, 22, false);
-      drawText(number, 130, 58, true);
-      drawText('Price: $profile | Quota: ${quota}GB', 195, 22, false);
-      final pic = recorder.endRecording();
-      final img = await pic.toImage(384, 220);
-      final byteData = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
-      final rgba = byteData!.buffer.asUint8List();
-      final mono = <int>[];
-      for (int y = 0; y < 220; y++) {
-        for (int x = 0; x < 384; x += 8) {
-          int b = 0;
-          for (int bit = 0; bit < 8; bit++) {
-            final idx = (y * 384 + x + bit) * 4;
-            final r = rgba[idx]; final g = rgba[idx + 1]; final bl = rgba[idx + 2];
-            final gray = (r + g + bl) ~/ 3;
-            if (gray < 150) b |= (0x80 >> bit);
-          }
-          mono.add(b);
-        }
-      }
+      await _printLogo(); // طباعة اللوجو الأول
+      
       final bytes = <int>[];
       bytes.addAll([0x1B, 0x40]);
       bytes.addAll([0x1B, 0x61, 0x01]);
-      bytes.addAll([0x1D, 0x76, 0x30, 0x00, 48, 0, 220, 0]);
-      bytes.addAll(mono);
-      bytes.addAll([0x0A, 0x0A, 0x0A]);
+      bytes.addAll([0x1B, 0x45, 0x01]);
+      bytes.addAll(utf8.encode('كارت شبكة\n'));
+      bytes.addAll([0x1B, 0x45, 0x00]);
+      bytes.addAll(utf8.encode('------------------------------\n'));
+      
+      // طباعة اليوزر بخط كبير
+      bytes.addAll([0x1D, 0x21, 0x11]); // Double height/width
+      bytes.addAll(utf8.encode('$number\n'));
+      bytes.addAll([0x1D, 0x21, 0x00]); // Normal
+      
+      bytes.addAll(utf8.encode('Price: $profile | Quota: ${quota}GB\n'));
+      bytes.addAll(utf8.encode('------------------------------\n'));
+      bytes.addAll(utf8.encode('Thank You!\n\n\n'));
       bytes.addAll([0x1D, 0x56, 0x00]);
+      
       _bt!.output.add(Uint8List.fromList(bytes));
       await _bt!.output.allSent;
       await Future.delayed(const Duration(milliseconds: 800));
