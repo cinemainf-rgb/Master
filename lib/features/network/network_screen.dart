@@ -817,7 +817,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
   }
 
   Future<void> _pickPrinter() async {
-    final ok = await PrinterService.pickAndConnect(context);
+    final ok = await PrinterService.pickAndConnect();
     if (!mounted) return;
     setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(
