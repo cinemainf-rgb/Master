@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../network/network_screen.dart';
@@ -10,7 +11,8 @@ import '../customers/customers_screen.dart';
 import '../inventory/inventory_screen.dart';
 import '../expenses/expenses_screen.dart';
 import '../audit/audit_log_screen.dart';
-import '../notifications/notifications_screen.dart'; // 🌟 ضفنا شاشة التنبيهات
+import '../notifications/notifications_screen.dart';
+import '../reports/reports_screen.dart'; // 🌟 ضفنا التقارير
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -22,6 +24,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _hide = false;
   double _totalAssets = 0.0;
   int _alertsCount = 0;
+  List<String> _favorites = [];
+
+  final List<Map<String, dynamic>> _allServicesData = [
+    {'id': 'sales', 'title': 'المبيعات', 'icon': Icons.storefront, 'color': Colors.green, 'screen': const SalesScreen()},
+    {'id': 'wallets', 'title': 'المحافظ', 'icon': Icons.account_balance_wallet, 'color': Colors.purple, 'screen': const WalletsScreen()},
+    {'id': 'network', 'title': 'الشبكة', 'icon': Icons.wifi, 'color': Colors.cyan, 'screen': const NetworkScreen()},
+    {'id': 'machines', 'title': 'المكن', 'icon': Icons.point_of_sale, 'color': Colors.orange, 'screen': const MachinesScreen()},
+    {'id': 'customers', 'title': 'العملاء', 'icon': Icons.people, 'color': Colors.blue, 'screen': const CustomersScreen()},
+    {'id': 'inventory', 'title': 'المخزون', 'icon': Icons.inventory_2, 'color': Colors.teal, 'screen': const InventoryScreen()},
+    {'id': 'expenses', 'title': 'المصروفات', 'icon': Icons.money_off, 'color': Colors.redAccent, 'screen': const ExpensesScreen()},
+    {'id': 'reports', 'title': 'التقارير', 'icon': Icons.bar_chart, 'color': Colors.amber, 'screen': const ReportsScreen()},
+    {'id': 'audit', 'title': 'سجل التعديلات', 'icon': Icons.history, 'color': Colors.blueGrey, 'screen': const AuditLogScreen()},
+  ];
 
   @override
   void initState() {
@@ -29,10 +44,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _loadData();
   }
 
-  void _loadData() {
+  Future<void> _loadData() async {
+    final sp = await SharedPreferences.getInstance();
     setState(() {
       _totalAssets = DbService.getTotalAssets();
-      _alertsCount = DbService.getAlerts().length; // 🌟 بنجيب عدد التنبيهات
+      _alertsCount = DbService.getAlerts().length;
+      _favorites = sp.getStringList('fav_services') ?? ['sales', 'network', 'wallets'];
     });
   }
 
@@ -71,6 +88,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final formatter = NumberFormat.currency(symbol: 'ج', decimalDigits: 0, locale: 'ar_EG');
+    final favoriteServices = _allServicesData.where((s) => _favorites.contains(s['id'])).toList();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -92,15 +110,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       Row(
                         children: [
                           IconButton(icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: AppColors.primary), onPressed: () => setState(() => _hide = !_hide)),
-                          
-                          // 🌟 زرار التنبيهات
                           Stack(
                             children: [
                               IconButton(
                                 icon: const Icon(Icons.notifications, color: AppColors.primary, size: 28),
                                 onPressed: () async {
                                   await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
-                                  _loadData(); // تحديث العداد لما يرجع
+                                  _loadData();
                                 },
                               ),
                               if (_alertsCount > 0)
@@ -114,7 +130,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 )
                             ],
                           ),
-                          
                           const SizedBox(width: 8),
                           const CircleAvatar(backgroundColor: AppColors.primary, child: Icon(Icons.storefront, color: Colors.white)),
                         ],
@@ -179,7 +194,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                // 5. الفئات المفضلة
+                // 5. الفئات المفضلة (ديناميكية)
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16),
                   child: Align(alignment: Alignment.centerRight, child: Text('الفئات المفضلة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary))),
@@ -187,21 +202,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 const SizedBox(height: 12),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: GridView.count(
+                  child: GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    crossAxisCount: 3,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: 1.0,
-                    children: [
-                      _buildFavBtn('المكن', Icons.point_of_sale, Colors.orange, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const MachinesScreen())); _loadData(); }),
-                      _buildFavBtn('العملاء', Icons.people, Colors.blue, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomersScreen())); _loadData(); }),
-                      _buildFavBtn('المخزون', Icons.inventory_2, Colors.teal, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen())); _loadData(); }),
-                      _buildFavBtn('المصروفات', Icons.money_off, Colors.redAccent, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen())); _loadData(); }),
-                      _buildFavBtn('التقارير', Icons.bar_chart, Colors.amber, () {}), 
-                      _buildFavBtn('سجل التعديلات', Icons.history, Colors.blueGrey, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const AuditLogScreen())); }),
-                    ],
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 0.85),
+                    itemCount: favoriteServices.length,
+                    itemBuilder: (context, index) {
+                      final s = favoriteServices[index];
+                      return InkWell(
+                        onTap: () async {
+                          await Navigator.push(context, MaterialPageRoute(builder: (_) => s['screen']));
+                          _loadData(); // تحديث لما يرجع
+                        },
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.black12)),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              CircleAvatar(backgroundColor: s['color'].withOpacity(0.1), child: Icon(s['icon'], color: s['color'])),
+                              const SizedBox(height: 8),
+                              Text(s['title'], style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 12)),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
                 const SizedBox(height: 40),
@@ -229,28 +255,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFavBtn(String title, IconData icon, Color iconColor, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.black12),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CircleAvatar(backgroundColor: iconColor.withOpacity(0.1), child: Icon(icon, color: iconColor)),
-            const SizedBox(height: 8),
-            Text(title, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 12)),
-          ],
         ),
       ),
     );
