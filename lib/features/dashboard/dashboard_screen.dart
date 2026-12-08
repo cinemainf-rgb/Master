@@ -12,7 +12,7 @@ import '../inventory/inventory_screen.dart';
 import '../expenses/expenses_screen.dart';
 import '../audit/audit_log_screen.dart';
 import '../notifications/notifications_screen.dart';
-import '../reports/reports_screen.dart'; // 🌟 ضفنا التقارير
+import '../reports/reports_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -100,13 +100,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             child: Column(
               children: [
-                // 1. الهيدر
+                // الهيدر
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Fazlaka', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                      Row(
+                        children: [
+                          Image.asset('assets/images/logo.png', height: 35), // 🌟 اللوجو
+                          const SizedBox(width: 8),
+                          const Text('Fazlaka', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                        ],
+                      ),
                       Row(
                         children: [
                           IconButton(icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: AppColors.primary), onPressed: () => setState(() => _hide = !_hide)),
@@ -130,15 +136,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 )
                             ],
                           ),
-                          const SizedBox(width: 8),
-                          const CircleAvatar(backgroundColor: AppColors.primary, child: Icon(Icons.storefront, color: Colors.white)),
                         ],
                       )
                     ],
                   ),
                 ),
 
-                // 2. كارت إجمالي الأصول
+                // كارت الأصول
                 GestureDetector(
                   onTap: _showAssetsBreakdown,
                   child: Container(
@@ -163,7 +167,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
 
-                // 3. شريط البحث
+                // البحث
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: TextField(
@@ -179,7 +183,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // 4. الأزرار الكبيرة الملونة
+                // الأزرار الكبيرة
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(
@@ -194,7 +198,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                // 5. الفئات المفضلة (ديناميكية)
+                // المفضلة
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16),
                   child: Align(alignment: Alignment.centerRight, child: Text('الفئات المفضلة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary))),
@@ -212,7 +216,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       return InkWell(
                         onTap: () async {
                           await Navigator.push(context, MaterialPageRoute(builder: (_) => s['screen']));
-                          _loadData(); // تحديث لما يرجع
+                          _loadData(); 
                         },
                         borderRadius: BorderRadius.circular(16),
                         child: Container(
