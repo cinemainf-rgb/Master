@@ -417,7 +417,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
     );
   }
 
-  Widget _buildUsersSection({
+  Widget _renderHotspotUsersList({
     required String title,
     required Color badgeColor,
     required List> users,
@@ -774,13 +774,13 @@ class _NetworkScreenState extends State<NetworkScreen> {
               child: CircularProgressIndicator(color: AppColors.primary),
             )
           else ...[
-            _buildUsersSection(
+            _renderHotspotUsersList(
               title: 'النشطة الآن (Active)',
               badgeColor: AppColors.success,
               users: _activeUsers,
             ),
             const SizedBox(height: 12),
-            _buildUsersSection(
+            _renderHotspotUsersList(
               title: 'المنتهية (Expired)',
               badgeColor: AppColors.error,
               users: _expiredUsers,
