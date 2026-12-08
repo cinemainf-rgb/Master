@@ -1,8 +1,11 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
-import 'mikrotik_service.dart';
-import 'printer_service.dart';
-import 'db_service.dart';
-import 'net_card.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/constants/app_colors.dart';
+import '../../core/services/mikrotik_service.dart';
+import '../../core/services/printer_service.dart';
+import '../../core/services/db_service.dart';
+import '../../data/models/net_card.dart';
 
 class NetworkScreen extends StatefulWidget {
   const NetworkScreen({super.key});
@@ -25,7 +28,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
 
   String _profile = '20';
   int _count = 1;
-  List<NetCard> _created = [];
+  List<String> _created = [];
 
   List> _active = [];
   List> _all = [];
@@ -34,8 +37,6 @@ class _NetworkScreenState extends State<NetworkScreen> {
   final _searchCtrl = TextEditingController();
 
   final _mikrotik = MikrotikService();
-  final _printer = PrinterService();
-  final _db = DbService();
 
   @override
   void initState() {
@@ -53,15 +54,11 @@ class _NetworkScreenState extends State<NetworkScreen> {
   }
 
   Future<void> _loadSaved() async {
-    final host = await _db.getRouterHost() ?? '10.10.10.1';
-    final user = await _db.getRouterUser() ?? 'admin';
-    final pass = await _db.getRouterPass() ?? '';
+    final sp = await SharedPreferences.getInstance();
     if (!mounted) return;
-
-    _hostCtrl.text = host;
-    _userCtrl.text = user;
-    _passCtrl.text = pass;
-
+    _hostCtrl.text = sp.getString('router_host') ?? '10.10.10.1';
+    _userCtrl.text = sp.getString('router_user') ?? 'admin';
+    _passCtrl.text = sp.getString('router_pass') ?? '';
     if (_passCtrl.text.isNotEmpty) {
       await _login();
     } else {
@@ -76,44 +73,72 @@ class _NetworkScreenState extends State<NetworkScreen> {
       _msg = '';
     });
 
-    final host = _hostCtrl.text.trim();
-    final user = _userCtrl.text.trim();
-    final pass = _passCtrl.text;
+    try {
+      final host = _hostCtrl.text.trim();
+      final user = _userCtrl.text.trim();
+      final pass = _passCtrl.text;
 
-    final ok = await _mikrotik.connect(
-      host: host,
-      username: user,
-      password: pass,
-    );
+      await _mikrotik.run(host, user, pass, '/ip/hotspot/user/print');
 
-    if (ok) {
-      await _db.saveRouter(host: host, user: user, pass: pass);
-      await _printer.autoConnect();
+      final sp = await SharedPreferences.getInstance();
+      await sp.setString('router_host', host);
+      await sp.setString('router_user', user);
+      await sp.setString('router_pass', pass);
+
+      await PrinterService.autoConnect();
       await _loadCards();
-    }
 
-    if (!mounted) return;
-    setState(() {
-      _connected = ok;
-      _loading = false;
-      _msg = ok ? '' : (ar ? 'تعذر الاتصال' : 'Cannot connect');
-    });
+      if (!mounted) return;
+      setState(() {
+        _connected = true;
+        _loading = false;
+        _msg = '';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _connected = false;
+        _loading = false;
+        _msg = ar ? 'تعذر الاتصال' : 'Cannot connect';
+      });
+    }
   }
 
   Future<void> _loadCards() async {
     if (!mounted) return;
     setState(() => _loading = true);
 
-    await _mikrotik.disableExpiredUsers();
-    final activeUsers = await _mikrotik.getActiveUsers();
-    final allUsers = await _mikrotik.getAllUsers();
+    try {
+      final host = _hostCtrl.text.trim();
+      final user = _userCtrl.text.trim();
+      final pass = _passCtrl.text;
 
-    if (!mounted) return;
-    setState(() {
-      _active = activeUsers;
-      _all = allUsers;
-      _loading = false;
-    });
+      final activeRaw =
+          await _mikrotik.run(host, user, pass, '/ip/hotspot/active/print');
+      final allRaw =
+          await _mikrotik.run(host, user, pass, '/ip/hotspot/user/print');
+
+      final activeList = activeRaw
+          .map((m) => m.map((k, v) => MapEntry(k.toString(), v.toString())))
+          .toList();
+
+      final allList = allRaw
+          .where((m) =>
+              (m['name'] ?? '').toString().isNotEmpty &&
+              (m['name'] ?? '').toString() != 'default-trial')
+          .map((m) => m.map((k, v) => MapEntry(k.toString(), v.toString())))
+          .toList();
+
+      if (!mounted) return;
+      setState(() {
+        _active = activeList;
+        _all = allList;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+    }
   }
 
   Future<void> _create() async {
@@ -121,25 +146,87 @@ class _NetworkScreenState extends State<NetworkScreen> {
     setState(() {
       _loading = true;
       _msg = '';
+      _created = [];
     });
 
-    final cards = await _mikrotik.createCards(profile: _profile, count: _count);
-    if (cards.isNotEmpty) {
-      await _db.saveMonthlySale(profile: _profile, count: cards.length);
-    }
+    try {
+      final host = _hostCtrl.text.trim();
+      final user = _userCtrl.text.trim();
+      final pass = _passCtrl.text;
+      final rnd = Random();
+      final names = <String>[];
 
-    if (!mounted) return;
-    setState(() {
-      _loading = false;
-      if (cards.isNotEmpty) {
-        _created = cards;
-        _msg = ar
-            ? 'تم إنشاء ${cards.length} كارت'
-            : 'Created ${cards.length} cards';
-      } else {
-        _msg = ar ? 'تعذر إنشاء الكارت' : 'Cannot create card';
+      for (int i = 0; i < _count; i++) {
+        names.add('${1000000 + rnd.nextInt(9000000)}');
       }
-    });
+
+      final todayStr = DateTime.now().toIso8601String().substring(0, 10);
+
+      for (final name in names) {
+        final res = await _mikrotik.run(
+          host,
+          user,
+          pass,
+          '/ip/hotspot/user/add',
+          [
+            '=name=$name',
+            '=password=',
+            '=profile=$_profile',
+            '=server=all',
+            '=comment=created:$todayStr',
+          ],
+        );
+        if (res.any((m) => m['__type__'] == '!trap')) {
+          throw Exception('create failed');
+        }
+
+        final check =
+            await _mikrotik.run(host, user, pass, '/ip/hotspot/user/print');
+        final found = check.where((m) => m['name'] == name).toList();
+        if (found.isEmpty) throw Exception('not found');
+
+        final id = found.first['.id'] ?? '';
+        if (id.isNotEmpty) {
+          await _mikrotik.run(
+            host,
+            user,
+            pass,
+            '/ip/hotspot/user/set',
+            [
+              '=.id=$id',
+              '=limit-uptime=${daysForProfile(_profile)}d',
+              '=limit-bytes-total=${bytesFor(_profile)}',
+            ],
+          );
+        }
+
+        final card = NetCard(
+          id: '${DateTime.now().millisecondsSinceEpoch}_$name',
+          username: name,
+          password: '',
+          profile: _profile,
+          date: todayStr,
+        );
+        await DbService.saveNetCard(card);
+      }
+
+      final priceValue = double.tryParse(_profile) ?? 0.0;
+      await DbService.sellNetCard(_count * priceValue);
+      await _loadCards();
+
+      if (!mounted) return;
+      setState(() {
+        _created = names;
+        _loading = false;
+        _msg = ar ? 'تم إنشاء ${names.length} كارت' : 'Created ${names.length} cards';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _msg = ar ? 'تعذر إنشاء الكارت' : 'Cannot create card';
+      });
+    }
   }
 
   Future<void> _print() async {
@@ -150,13 +237,99 @@ class _NetworkScreenState extends State<NetworkScreen> {
       return;
     }
 
-    final ok = await _printer.printCards(_created);
+    if (!PrinterService.isConnected) {
+      if (mounted) {
+        setState(() => _msg = ar ? 'اختر الطابعة أولاً' : 'Choose printer first');
+      }
+      return;
+    }
+
+    for (final num in _created) {
+      await PrinterService.printNetCard(num, _profile, quotaFor(_profile));
+    }
+
     if (!mounted) return;
-    setState(() {
-      _msg = ok
-          ? (ar ? 'تمت الطباعة' : 'Printed')
-          : (ar ? 'اختر الطابعة أولاً' : 'Choose printer first');
-    });
+    setState(() => _msg = ar ? 'تمت الطباعة' : 'Printed');
+  }
+
+  Future<void> _kickActive(Map<String, String> m) async {
+    final id = (m['.id'] ?? '').trim();
+    if (id.isEmpty) return;
+    await _mikrotik.run(
+      _hostCtrl.text.trim(),
+      _userCtrl.text.trim(),
+      _passCtrl.text,
+      '/ip/hotspot/active/remove',
+      ['=.id=$id'],
+    );
+    await _loadCards();
+  }
+
+  Future<void> _kickAllActive() async {
+    for (final m in List>.from(_active)) {
+      final id = (m['.id'] ?? '').trim();
+      if (id.isNotEmpty) {
+        await _mikrotik.run(
+          _hostCtrl.text.trim(),
+          _userCtrl.text.trim(),
+          _passCtrl.text,
+          '/ip/hotspot/active/remove',
+          ['=.id=$id'],
+        );
+      }
+    }
+    await _loadCards();
+  }
+
+  Future<void> _deleteExpiredUsers() async {
+    final host = _hostCtrl.text.trim();
+    final user = _userCtrl.text.trim();
+    final pass = _passCtrl.text;
+
+    final activeNames = _active
+        .map((m) => (m['user'] ?? m['name'] ?? '').trim())
+        .where((n) => n.isNotEmpty)
+        .toSet();
+
+    for (final u in List>.from(_all)) {
+      final name = (u['name'] ?? '').trim();
+      final id = (u['.id'] ?? '').trim();
+      if (name.isEmpty || id.isEmpty || activeNames.contains(name)) continue;
+
+      final uptimeSec = parseTime((u['uptime'] ?? '0s').trim());
+      final limitSec = parseTime((u['limit-uptime'] ?? '').trim());
+      final bytesIn = int.tryParse((u['bytes-in'] ?? '0').trim()) ?? 0;
+      final bytesOut = int.tryParse((u['bytes-out'] ?? '0').trim()) ?? 0;
+      final usedBytes = bytesIn + bytesOut;
+      final limitBytes = int.tryParse((u['limit-bytes-total'] ?? '0').trim()) ?? 0;
+
+      final isExpired = (limitSec > 0 && uptimeSec >= limitSec) ||
+          (limitBytes > 0 && usedBytes >= limitBytes);
+
+      if (isExpired) {
+        await _mikrotik.run(
+          host,
+          user,
+          pass,
+          '/ip/hotspot/user/remove',
+          ['=.id=$id'],
+        );
+      }
+    }
+    await _loadCards();
+  }
+
+  Future<void> _deleteSingleUser(Map<String, String> u) async {
+    final id = (u['.id'] ?? '').trim();
+    if (id.isEmpty) return;
+    await _mikrotik.run(
+      _hostCtrl.text.trim(),
+      _userCtrl.text.trim(),
+      _passCtrl.text,
+      '/ip/hotspot/user/remove',
+      ['=.id=$id'],
+    );
+    await _loadCards();
   }
 
   List> get _filtered {
@@ -177,10 +350,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
       backgroundColor: const Color(0xFFDFF5F2),
       appBar: AppBar(
         backgroundColor: const Color(0xFF0A3D3E),
-        title: const Text(
-          'FAZLAKA - الشبكة',
-          style: TextStyle(color: Colors.white),
-        ),
+        title: const Text('FAZLAKA - الشبكة', style: TextStyle(color: Colors.white)),
         centerTitle: true,
         actions: [
           TextButton(
@@ -217,9 +387,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
               labelText: 'Server IP',
               filled: true,
               fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
             ),
           ),
           const SizedBox(height: 12),
@@ -229,9 +397,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
               labelText: ar ? 'اسم المستخدم' : 'Username',
               filled: true,
               fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
             ),
           ),
           const SizedBox(height: 12),
@@ -242,9 +408,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
               labelText: ar ? 'كلمة السر' : 'Password',
               filled: true,
               fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
             ),
           ),
           const SizedBox(height: 24),
@@ -480,11 +644,15 @@ class _NetworkScreenState extends State<NetworkScreen> {
             height: 52,
             child: ElevatedButton.icon(
               onPressed: () async {
-                await _printer.pickPrinter();
+                await PrinterService.pickAndConnect();
                 if (mounted) setState(() {});
               },
               icon: const Icon(Icons.bluetooth),
-              label: Text(ar ? 'توصيل الطابعة' : 'Connect Printer'),
+              label: Text(
+                PrinterService.printerName == 'غير متصلة'
+                    ? (ar ? 'توصيل الطابعة' : 'Connect Printer')
+                    : PrinterService.printerName,
+              ),
             ),
           ),
           if (_msg.isNotEmpty)
@@ -498,16 +666,16 @@ class _NetworkScreenState extends State<NetworkScreen> {
           if (_created.isNotEmpty) ...[
             const SizedBox(height: 12),
             ..._created.map(
-              (c) => Card(
+              (num) => Card(
                 child: ListTile(
                   title: Text(
-                    c.number,
+                    num,
                     style: const TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  subtitle: Text('Price: ${c.profile}'),
+                  subtitle: Text('Price: $_profile'),
                 ),
               ),
             ),
@@ -531,10 +699,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.orange,
                     ),
-                    onPressed: () async {
-                      await _mikrotik.kickAll();
-                      await _loadCards();
-                    },
+                    onPressed: _kickAllActive,
                     child: Text(
                       ar ? 'اخراج الكل' : 'Kick All',
                       style: const TextStyle(
@@ -551,10 +716,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
                   height: 48,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                    onPressed: () async {
-                      await _mikrotik.deleteExpiredUsers();
-                      await _loadCards();
-                    },
+                    onPressed: _deleteExpiredUsers,
                     child: Text(
                       ar ? 'حذف المنتهية' : 'Delete Expired',
                       style: const TextStyle(
@@ -646,9 +808,6 @@ class _NetworkScreenState extends State<NetworkScreen> {
                   itemBuilder: (_, i) {
                     final m = _filtered[i];
                     final name = m['name'] ?? m['user'] ?? '';
-                    final id = m['.id'] ?? '';
-                    final isDisabled = (m['disabled'] ?? 'false') == 'true';
-
                     if (_showActive) {
                       return Card(
                         child: ListTile(
@@ -658,33 +817,19 @@ class _NetworkScreenState extends State<NetworkScreen> {
                           ),
                           trailing: IconButton(
                             icon: const Icon(Icons.logout, color: Colors.red),
-                            onPressed: () async {
-                              await _mikrotik.kickUser(id);
-                              await _loadCards();
-                            },
+                            onPressed: () => _kickActive(m),
                           ),
                         ),
                       );
                     }
-
                     return Card(
                       child: ListTile(
                         title: Text(name),
-                        subtitle: Text(
-                          '${m['profile'] ?? ''} - ${isDisabled ? (ar ? 'معطل' : 'Disabled') : (ar ? 'شغال' : 'Active')}',
+                        subtitle: Text('باقة: ${m['profile'] ?? '-'}'),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.delete, color: Colors.red),
+                          onPressed: () => _deleteSingleUser(m),
                         ),
-                        trailing: isDisabled
-                            ? IconButton(
-                                icon: const Icon(
-                                  Icons.check_circle,
-                                  color: Colors.green,
-                                ),
-                                onPressed: () async {
-                                  await _mikrotik.enableUser(id);
-                                  await _loadCards();
-                                },
-                              )
-                            : null,
                       ),
                     );
                   },
