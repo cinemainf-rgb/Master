@@ -5,7 +5,7 @@ import '../../services/printer_service.dart';
 import '../../services/db_service.dart';
 import '../../data/models/net_card.dart';
 
-// دوال محلية - مش معتمدة على أي ملف تاني
+// متوافق مع MikroTik 5.18 - مفيش limit-bytes-total في 5.18
 int _daysForProfile(String p) {
   if (p == '20') return 1;
   if (p == '50') return 3;
@@ -22,12 +22,15 @@ String _quotaFor(String p) {
   return '2';
 }
 
-int _bytesFor(String p) {
-  if (p == '20') return 2 * 1024 * 1024 * 1024;
-  if (p == '50') return 5 * 1024 * 1024 * 1024;
-  if (p == '100') return 12 * 1024 * 1024 * 1024;
-  if (p == '200') return 30 * 1024 * 1024 * 1024;
-  return 2 * 1024 * 1024 * 1024;
+// في 5.18 بنقسم الكوتا نصين in / out
+int _bytesInFor(String p) {
+  final totalGB = int.tryParse(_quotaFor(p)) ?? 2;
+  return (totalGB * 1024 * 1024 * 1024) ~/ 2;
+}
+
+int _bytesOutFor(String p) {
+  final totalGB = int.tryParse(_quotaFor(p)) ?? 2;
+  return (totalGB * 1024 * 1024 * 1024) ~/ 2;
 }
 
 int _parseTime(String s) {
@@ -64,10 +67,13 @@ bool isExpiredReal(Map<String, String> u) {
   if (limitTime.isNotEmpty) {
     if (_parseTime(limitTime) > 0 && _parseTime(up) >= _parseTime(limitTime)) return true;
   }
-  final limitBytes = int.tryParse(u['limit-bytes-total'] ?? '0') ?? 0;
+  // 5.18 : in / out منفصلين، مفيش total
+  final limitIn = int.tryParse(u['limit-bytes-in'] ?? '0') ?? 0;
+  final limitOut = int.tryParse(u['limit-bytes-out'] ?? '0') ?? 0;
   final inBytes = int.tryParse(u['bytes-in'] ?? '0') ?? 0;
   final outBytes = int.tryParse(u['bytes-out'] ?? '0') ?? 0;
-  if (limitBytes > 0 && (inBytes + outBytes) >= limitBytes) return true;
+  if (limitIn > 0 && inBytes >= limitIn) return true;
+  if (limitOut > 0 && outBytes >= limitOut) return true;
   return false;
 }
 
@@ -176,8 +182,10 @@ class _NetworkScreenState extends State<NetworkScreen> {
         final id = found.first['.id'] ?? '';
         if (id.isNotEmpty) {
           final d = _daysForProfile(_profile);
-          final b = _bytesFor(_profile);
-          await _mikrotik.run(_host, _user, _pass, '/ip/hotspot/user/set', ['=numbers=$id', '=limit-uptime=${d}d', '=limit-bytes-total=$b']);
+          final bin = _bytesInFor(_profile);
+          final bout = _bytesOutFor(_profile);
+          // 5.18 : بنبعت in و out منفصلين
+          await _mikrotik.run(_host, _user, _pass, '/ip/hotspot/user/set', ['=numbers=$id', '=limit-uptime=${d}d', '=limit-bytes-in=$bin', '=limit-bytes-out=$bout']);
         }
         final card = NetCard(id: id.isNotEmpty ? id : name, username: name, password: '', profile: _profile, date: todayStr);
         await DbService.saveNetCard(card);
