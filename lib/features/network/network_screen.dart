@@ -4,6 +4,22 @@ import 'printer_service.dart';
 import 'db_service.dart';
 import 'net_card.dart';
 
+int daysForProfile(String p) {
+  if (p == '20') return 3;
+  if (p == '50') return 15;
+  if (p == '100') return 30;
+  if (p == '200') return 30;
+  return 30;
+}
+
+String quotaFor(String p) {
+  if (p == '20') return '2';
+  if (p == '50') return '8';
+  if (p == '100') return '20';
+  if (p == '200') return '45';
+  return '2';
+}
+
 class NetworkScreen extends StatefulWidget {
   const NetworkScreen({super.key});
   @override
@@ -12,22 +28,24 @@ class NetworkScreen extends StatefulWidget {
 
 class _NetworkScreenState extends State<NetworkScreen> {
   bool ar = true;
-  int _tab = 0; // 0 = إنشاء، 1 = إدارة
+  int _tab = 0;
 
   final _hostCtrl = TextEditingController(text: '10.10.10.1');
   final _userCtrl = TextEditingController(text: 'admin');
   final _passCtrl = TextEditingController();
 
   bool _connected = false;
-  bool _loading = false;
+  bool _loadingLogin = false;
+  bool _loadingCards = false;
+  bool _printerConnected = false;
   String _msg = '';
 
   String _profile = '20';
   int _count = 1;
   List<NetCard> _created = [];
 
-  List> _active = [];
-  List> _all = [];
+  List<Map<String, String>> _active = [];
+  List<Map<String, String>> _all = [];
   bool _showActive = true;
   String _search = '';
   final _searchCtrl = TextEditingController();
@@ -46,12 +64,13 @@ class _NetworkScreenState extends State<NetworkScreen> {
     _hostCtrl.text = await _db.getRouterHost() ?? '10.10.10.1';
     _userCtrl.text = await _db.getRouterUser() ?? 'admin';
     _passCtrl.text = await _db.getRouterPass() ?? '';
-    if (_passCtrl.text.isNotEmpty) _login();
+    if (!mounted) return;
     setState(() {});
+    if (_passCtrl.text.isNotEmpty) _login();
   }
 
   Future<void> _login() async {
-    setState(() { _loading = true; _msg = ''; });
+    setState(() { _loadingLogin = true; _msg = ''; });
     final ok = await _mikrotik.connect(
       host: _hostCtrl.text.trim(),
       username: _userCtrl.text.trim(),
@@ -63,22 +82,24 @@ class _NetworkScreenState extends State<NetworkScreen> {
         user: _userCtrl.text.trim(),
         pass: _passCtrl.text,
       );
-      await _printer.autoConnect();
+      _printerConnected = await _printer.autoConnect();
       await _loadCards();
     }
-    setState(() { _connected = ok; _loading = false; _msg = ok ? '' : (ar ? 'تعذر الاتصال' : 'Cannot connect'); });
+    if (!mounted) return;
+    setState(() { _connected = ok; _loadingLogin = false; _msg = ok ? '' : (ar ? 'تعذر الاتصال' : 'Cannot connect'); });
   }
 
   Future<void> _loadCards() async {
-    setState(() => _loading = true);
+    setState(() => _loadingCards = true);
     await _mikrotik.disableExpiredUsers();
     _active = await _mikrotik.getActiveUsers();
     _all = await _mikrotik.getAllUsers();
-    setState(() => _loading = false);
+    if (!mounted) return;
+    setState(() => _loadingCards = false);
   }
 
   Future<void> _create() async {
-    setState(() { _loading = true; _msg = ''; });
+    setState(() { _msg = ''; });
     final cards = await _mikrotik.createCards(profile: _profile, count: _count);
     if (cards.isNotEmpty) {
       await _db.saveMonthlySale(profile: _profile, count: cards.length);
@@ -86,7 +107,6 @@ class _NetworkScreenState extends State<NetworkScreen> {
     } else {
       setState(() => _msg = ar ? 'تعذر إنشاء الكارت' : 'Cannot create card');
     }
-    setState(() => _loading = false);
   }
 
   Future<void> _print() async {
@@ -96,9 +116,47 @@ class _NetworkScreenState extends State<NetworkScreen> {
     }
     final ok = await _printer.printCards(_created);
     setState(() => _msg = ok ? (ar ? 'تمت الطباعة' : 'Printed') : (ar ? 'اختر الطابعة أولاً' : 'Choose printer first'));
+    if (ok) setState(() => _printerConnected = true);
   }
 
-  List> get _filtered {
+  Future<bool> _confirm(String title, String content) async {
+    final r = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(title),
+        content: Text(content),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(ar ? 'لا' : 'No')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(ar ? 'نعم' : 'Yes', style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold))),
+        ],
+      ),
+    );
+    return r == true;
+  }
+
+  Future<void> _kickAllWithConfirm() async {
+    final ok = await _confirm(
+      ar ? 'اخراج الكل؟' : 'Kick All?',
+      ar ? 'هتخرج كل المتصلين دلوقتي، متأكد؟' : 'Kick all active users?',
+    );
+    if (!ok) return;
+    await _mikrotik.kickAll();
+    await _loadCards();
+    setState(() => _msg = ar ? 'تم اخراج الكل' : 'Kicked all');
+  }
+
+  Future<void> _deleteExpiredWithConfirm() async {
+    final ok = await _confirm(
+      ar ? 'حذف المنتهية؟' : 'Delete Expired?',
+      ar ? 'هيمسح كل الكروت المنتهية المعطلة، متأكد؟' : 'Delete all expired disabled cards?',
+    );
+    if (!ok) return;
+    await _mikrotik.deleteExpiredUsers();
+    await _loadCards();
+    setState(() => _msg = ar ? 'تم حذف المنتهية' : 'Deleted expired');
+  }
+
+  List<Map<String, String>> get _filtered {
     final list = _showActive ? _active : _all;
     if (_search.trim().isEmpty) return list;
     final q = _search.trim().toLowerCase();
@@ -137,7 +195,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
         const SizedBox(height: 12),
         TextField(controller: _passCtrl, obscureText: true, decoration: InputDecoration(labelText: ar ? 'كلمة السر' : 'Password', filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)))),
         const SizedBox(height: 24),
-        SizedBox(width: double.infinity, height: 52, child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0A3D3E)), onPressed: _loading ? null : _login, child: Text(ar ? 'دخول / CONNECT' : 'Login', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)))),
+        SizedBox(width: double.infinity, height: 52, child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0A3D3E)), onPressed: _loadingLogin ? null : _login, child: Text(ar ? 'دخول / CONNECT' : 'Login', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)))),
         if (_msg.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_msg, style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold))),
       ]),
     );
@@ -165,21 +223,46 @@ class _NetworkScreenState extends State<NetworkScreen> {
           const SizedBox(height: 8),
           Row(children: ['100', '200'].map((p) => Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: GestureDetector(onTap: () => setState(() => _profile = p), child: Container(height: 58, decoration: BoxDecoration(color: _profile == p ? const Color(0xFF0A3D3E) : const Color(0xFFEDEDED), borderRadius: BorderRadius.circular(14)), alignment: Alignment.center, child: Text(p, style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: _profile == p ? Colors.white : Colors.black))))))).toList()),
           const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(color: const Color(0xFFDFF5F2), borderRadius: BorderRadius.circular(12)),
+            child: Text(
+              ar ? '${quotaFor(_profile)} جيجا - ${daysForProfile(_profile)} يوم' : '${quotaFor(_profile)}GB - ${daysForProfile(_profile)} days',
+              style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0A3D3E), fontSize: 16),
+            ),
+          ),
+          const SizedBox(height: 12),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             Text(ar ? 'عدد الكروت' : 'Count', style: const TextStyle(fontSize: 16)),
             Row(children: [IconButton(onPressed: () => setState(() => _count++), icon: const Icon(Icons.add)), Text('$_count', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)), IconButton(onPressed: () { if (_count > 1) setState(() => _count--); }, icon: const Icon(Icons.remove))]),
           ]),
         ])),
         const SizedBox(height: 16),
-        SizedBox(width: double.infinity, height: 52, child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0A3D3E)), onPressed: _loading ? null : _create, child: Text(ar ? 'انشاء' : 'Create', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)))),
+        SizedBox(width: double.infinity, height: 52, child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0A3D3E)), onPressed: _create, child: Text(ar ? 'انشاء' : 'Create', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)))),
         const SizedBox(height: 12),
         SizedBox(width: double.infinity, height: 52, child: OutlinedButton(onPressed: _print, child: Text(ar ? 'طباعة' : 'Print', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)))),
         const SizedBox(height: 12),
-        SizedBox(width: double.infinity, height: 52, child: ElevatedButton.icon(onPressed: () async { await _printer.pickPrinter(); setState(() {}); }, icon: const Icon(Icons.bluetooth), label: Text(ar ? 'توصيل الطابعة' : 'Connect Printer'))),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF0A3D3E))),
+          child: Row(children: [
+            Icon(_printerConnected ? Icons.bluetooth_connected : Icons.bluetooth_disabled, color: _printerConnected ? Colors.green : Colors.grey),
+            const SizedBox(width: 8),
+            Expanded(child: Text(ar ? 'الطابعة: ${_printerConnected ? 'متصل' : 'غير متصل'}' : 'Printer: ${_printerConnected ? 'Connected' : 'Not connected'}', style: const TextStyle(fontWeight: FontWeight.bold))),
+            TextButton(
+              onPressed: () async {
+                final ok = await _printer.pickPrinter();
+                if (!mounted) return;
+                setState(() => _printerConnected = ok);
+              },
+              child: Text(ar ? 'توصيل' : 'Connect'),
+            ),
+          ]),
+        ),
         if (_msg.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_msg, style: const TextStyle(fontWeight: FontWeight.bold))),
         if (_created.isNotEmpty) ...[
           const SizedBox(height: 12),
-          ..._created.map((c) => Card(child: ListTile(title: Text(c.number, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)), subtitle: Text('Price: ${c.profile}')))),
+          ..._created.map((c) => Card(child: ListTile(title: Text(c.number, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)), subtitle: Text('Price: ${c.profile} - ${quotaFor(c.profile)}GB - ${daysForProfile(c.profile)} ${ar ? 'يوم' : 'days'}')))),
         ],
       ]),
     );
@@ -190,9 +273,9 @@ class _NetworkScreenState extends State<NetworkScreen> {
       Padding(
         padding: const EdgeInsets.all(16),
         child: Row(children: [
-          Expanded(child: SizedBox(height: 48, child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange), onPressed: () async { await _mikrotik.kickAll(); await _loadCards(); }, child: Text(ar ? 'اخراج الكل' : 'Kick All', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))))),
+          Expanded(child: SizedBox(height: 48, child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.orange), onPressed: _kickAllWithConfirm, child: Text(ar ? 'اخراج الكل' : 'Kick All', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))))),
           const SizedBox(width: 8),
-          Expanded(child: SizedBox(height: 48, child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.red), onPressed: () async { await _mikrotik.deleteExpiredUsers(); await _loadCards(); }, child: Text(ar ? 'حذف المنتهية' : 'Delete Expired', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))))),
+          Expanded(child: SizedBox(height: 48, child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.red), onPressed: _deleteExpiredWithConfirm, child: Text(ar ? 'حذف المنتهية' : 'Delete Expired', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))))),
         ]),
       ),
       Padding(
@@ -208,8 +291,9 @@ class _NetworkScreenState extends State<NetworkScreen> {
         child: TextField(controller: _searchCtrl, onChanged: (v) => setState(() => _search = v), decoration: InputDecoration(hintText: ar ? 'بحث...' : 'Search...', prefixIcon: const Icon(Icons.search), filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none))),
       ),
       Text(ar ? 'النشط: ${_active.length} | الكروت: ${_all.length}' : 'Active: ${_active.length} | Cards: ${_all.length}'),
+      if (_msg.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_msg, style: const TextStyle(fontWeight: FontWeight.bold))),
       Expanded(
-        child: _loading
+        child: _loadingCards
             ? const Center(child: CircularProgressIndicator())
             : ListView.builder(
                 itemCount: _filtered.length,
@@ -230,6 +314,9 @@ class _NetworkScreenState extends State<NetworkScreen> {
 
   @override
   void dispose() {
+    _hostCtrl.dispose();
+    _userCtrl.dispose();
+    _passCtrl.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
