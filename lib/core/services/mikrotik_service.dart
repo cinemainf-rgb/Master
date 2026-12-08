@@ -53,18 +53,26 @@ class MikrotikService {
       _socket = await Socket.connect(host, 8728, timeout: const Duration(seconds: 5));
       _socket!.listen((d) { _buf.addAll(d); });
       final chalHex = await _loginStep(user);
+      
       List<int> hexToBytes(String hex) {
         final out = <int>[];
         for (int i = 0; i < hex.length; i += 2) out.add(int.parse(hex.substring(i, i + 2), radix: 16));
         return out;
       }
+      
       final respHash = md5.convert([0, ...utf8.encode(pass), ...hexToBytes(chalHex)]).toString();
       await _send(['/login', '=name=$user', '=response=00$respHash']);
+      
       final loginRes = await _readSentence();
-      if (loginRes.any((m) => m['__type__'] == '!trap')) throw Exception('login failed');
+      if (loginRes.any((m) => m['__type__'] == '!trap')) {
+        throw Exception('يوزر أو باسورد الراوتر غلط');
+      }
+      
       await _send([cmd, ...args]);
       final result = await _readAll();
       return result;
+    } catch (e) {
+      rethrow; 
     } finally {
       try { await _socket?.close(); } catch (_) {}
       _socket = null;
@@ -140,5 +148,24 @@ class MikrotikService {
       }
     }
     return null;
+  }
+
+  // 🌟 الدوال الجديدة اللي كانت ناقصة وبتعمل المشكلة
+  Future<List<Map<String, dynamic>>> getActiveUsers(String host, String user, String pass) async {
+    final result = await run(host, user, pass, '/ip/hotspot/active/print');
+    return result;
+  }
+
+  Future<List<Map<String, dynamic>>> getAllUsers(String host, String user, String pass) async {
+    final result = await run(host, user, pass, '/ip/hotspot/user/print');
+    return result;
+  }
+
+  Future<void> kickUser(String host, String user, String pass, String id) async {
+    await run(host, user, pass, '/ip/hotspot/active/remove', ['=numbers=$id']);
+  }
+
+  Future<void> removeUser(String host, String user, String pass, String id) async {
+    await run(host, user, pass, '/ip/hotspot/user/remove', ['=numbers=$id']);
   }
 }
