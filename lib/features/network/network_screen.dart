@@ -133,7 +133,9 @@ class _NetworkScreenState extends State<NetworkScreen> {
         if (found.isEmpty) continue;
         final id = found.first['.id'] ?? '';
         if (id.isNotEmpty) {
-          await _mikrotik.run(_host, _user, _pass, '/ip/hotspot/user/set', ['=numbers=$id', '=limit-uptime=${daysForProfile(_profile)}d', '=limit-bytes-total=${bytesFor(_profile)}']);
+          final d = daysForProfile(_profile);
+          final b = bytesFor(_profile);
+          await _mikrotik.run(_host, _user, _pass, '/ip/hotspot/user/set', ['=numbers=$id', '=limit-uptime=${d}d', '=limit-bytes-total=$b']);
         }
         final card = NetCard(id: id.isNotEmpty ? id : name, username: name, password: '', profile: _profile, date: todayStr);
         await DbService.saveNetCard(card);
@@ -159,7 +161,8 @@ class _NetworkScreenState extends State<NetworkScreen> {
       }
     }
     for (final c in _created) {
-      await PrinterService.printNetCard(c.username, c.profile, quotaFor(c.profile));
+      final q = quotaFor(c.profile);
+      await PrinterService.printNetCard(c.username, c.profile, q);
     }
     setState(() => _msg = ar ? 'تمت الطباعة' : 'Printed');
   }
@@ -265,6 +268,11 @@ class _NetworkScreenState extends State<NetworkScreen> {
   }
 
   Widget _buildCreate() {
+    final qTop = quotaFor(_profile);
+    final dTop = daysForProfile(_profile);
+    final topInfo = ar ? '$qTop جيجا - $dTop يوم' : '$qTop GB - $dTop days';
+    final printerText = ar ? 'الطابعة: ' : 'Printer: ';
+    final printerState = _printerConnected ? (ar ? 'متصل' : 'Connected') : (ar ? 'غير متصل' : 'Not connected');
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(children: [
@@ -276,7 +284,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(color: const Color(0xFFDFF5F2), borderRadius: BorderRadius.circular(12)),
-            child: Text(ar ? "${quotaFor(_profile)} جيجا - ${daysForProfile(_profile)} يوم" : "${quotaFor(_profile)}GB - ${daysForProfile(_profile)} days", style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0A3D3E), fontSize: 16)),
+            child: Text(topInfo, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0A3D3E), fontSize: 16)),
           ),
           const SizedBox(height: 12),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -295,7 +303,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
           child: Row(children: [
             Icon(_printerConnected ? Icons.bluetooth_connected : Icons.bluetooth_disabled, color: _printerConnected ? Colors.green : Colors.grey),
             const SizedBox(width: 8),
-            Expanded(child: Text(ar ? "الطابعة: ${_printerConnected ? 'متصل' : 'غير متصل'}" : "Printer: ${_printerConnected ? 'Connected' : 'Not connected'}", style: const TextStyle(fontWeight: FontWeight.bold))),
+            Expanded(child: Text(printerText + printerState, style: const TextStyle(fontWeight: FontWeight.bold))),
             TextButton(
               onPressed: () async {
                 final ok = await PrinterService.pickAndConnect();
@@ -310,13 +318,25 @@ class _NetworkScreenState extends State<NetworkScreen> {
         if (_msg.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_msg, style: const TextStyle(fontWeight: FontWeight.bold))),
         if (_created.isNotEmpty) ...[
           const SizedBox(height: 12),
-          ..._created.map((c) => Card(child: ListTile(title: Text(c.username, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)), subtitle: Text("Price: ${c.profile} - ${quotaFor(c.profile)}GB - ${daysForProfile(c.profile)} ${ar ? 'يوم' : 'days'}")))),
+          ..._created.map((c) {
+            final q = quotaFor(c.profile);
+            final d = daysForProfile(c.profile);
+            final unit = ar ? 'يوم' : 'days';
+            final sub = 'Price: ' + c.profile + ' - ' + q + 'GB - ' + d.toString() + ' ' + unit;
+            return Card(
+              child: ListTile(
+                title: Text(c.username, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                subtitle: Text(sub),
+              ),
+            );
+          }).toList(),
         ],
       ]),
     );
   }
 
   Widget _buildManage() {
+    final countText = ar ? 'النشط: ' + _active.length.toString() + ' | الكروت: ' + _all.length.toString() : 'Active: ' + _active.length.toString() + ' | Cards: ' + _all.length.toString();
     return Column(children: [
       Padding(
         padding: const EdgeInsets.all(16),
@@ -338,7 +358,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
         padding: const EdgeInsets.all(16),
         child: TextField(controller: _searchCtrl, onChanged: (v) => setState(() => _search = v), decoration: InputDecoration(hintText: ar ? 'بحث...' : 'Search...', prefixIcon: const Icon(Icons.search), filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none))),
       ),
-      Text(ar ? 'النشط: ${_active.length} | الكروت: ${_all.length}' : 'Active: ${_active.length} | Cards: ${_all.length}'),
+      Text(countText),
       if (_msg.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_msg, style: const TextStyle(fontWeight: FontWeight.bold))),
       Expanded(
         child: _loadingCards
@@ -351,9 +371,16 @@ class _NetworkScreenState extends State<NetworkScreen> {
                   final id = m['.id'] ?? '';
                   final isDisabled = (m['disabled'] ?? 'false') == 'true';
                   if (_showActive) {
-                    return Card(child: ListTile(title: Text(name), subtitle: Text('${m['address'] ?? ''} - ${m['uptime'] ?? ''}'), trailing: IconButton(icon: const Icon(Icons.logout, color: Colors.red), onPressed: () async { try { await _mikrotik.run(_host, _user, _pass, '/ip/hotspot/active/remove', ['=numbers=$id']); } catch (_) {} await _loadCards(); })));
+                    final addr = m['address'] ?? '';
+                    final up = m['uptime'] ?? '';
+                    final subActive = addr + ' - ' + up;
+                    return Card(child: ListTile(title: Text(name), subtitle: Text(subActive), trailing: IconButton(icon: const Icon(Icons.logout, color: Colors.red), onPressed: () async { try { await _mikrotik.run(_host, _user, _pass, '/ip/hotspot/active/remove', ['=numbers=$id']); } catch (_) {} await _loadCards(); })));
                   }
-                  return Card(child: ListTile(title: Text(name), subtitle: Text("${m['profile'] ?? ''} - ${isDisabled ? (ar ? 'معطل' : 'Disabled') : (ar ? 'شغال' : 'Active')}"), trailing: isDisabled ? IconButton(icon: const Icon(Icons.check_circle, color: Colors.green), onPressed: () async { try { await _mikrotik.run(_host, _user, _pass, '/ip/hotspot/user/set', ['=numbers=$id', '=disabled=no']); } catch (_) {} await _loadCards(); }) : null));
+                  final prof = m['profile'] ?? '';
+                  String stateTxt = '';
+                  if (isDisabled) { stateTxt = ar ? 'معطل' : 'Disabled'; } else { stateTxt = ar ? 'شغال' : 'Active'; }
+                  final subAll = prof + ' - ' + stateTxt;
+                  return Card(child: ListTile(title: Text(name), subtitle: Text(subAll), trailing: isDisabled ? IconButton(icon: const Icon(Icons.check_circle, color: Colors.green), onPressed: () async { try { await _mikrotik.run(_host, _user, _pass, '/ip/hotspot/user/set', ['=numbers=$id', '=disabled=no']); } catch (_) {} await _loadCards(); }) : null));
                 },
               ),
       ),
