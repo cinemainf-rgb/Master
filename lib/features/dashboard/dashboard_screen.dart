@@ -100,7 +100,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             child: Column(
               children: [
-                // الهيدر
+                // 1. الهيدر (اللوجو + العين + التنبيهات)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: Row(
@@ -108,9 +108,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     children: [
                       Row(
                         children: [
-                          Image.asset('assets/images/logo.png', height: 35), // 🌟 اللوجو
-                          const SizedBox(width: 8),
-                          const Text('Fazlaka', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                          // 🌟 اللوجو في شكل دائري
+                          Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: AppColors.gold, width: 1.5),
+                              boxShadow: [BoxShadow(color: AppColors.gold.withOpacity(0.2), blurRadius: 10)],
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(50),
+                              child: Image.asset('assets/images/logo.png', height: 35, width: 35, fit: BoxFit.cover),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          const Text('Fazlaka', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.primary)),
                         ],
                       ),
                       Row(
@@ -142,7 +154,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
 
-                // كارت الأصول
+                // 2. كارت إجمالي الأصول
                 GestureDetector(
                   onTap: _showAssetsBreakdown,
                   child: Container(
@@ -167,7 +179,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
 
-                // البحث
+                // 3. شريط البحث
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: TextField(
@@ -183,7 +195,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // الأزرار الكبيرة
+                // 4. الأزرار الكبيرة
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(
@@ -198,7 +210,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                // المفضلة
+                // 5. الفئات المفضلة
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16),
                   child: Align(alignment: Alignment.centerRight, child: Text('الفئات المفضلة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary))),
