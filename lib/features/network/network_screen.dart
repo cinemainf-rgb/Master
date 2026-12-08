@@ -276,7 +276,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(color: const Color(0xFFDFF5F2), borderRadius: BorderRadius.circular(12)),
-            child: Text(ar ? '${quotaFor(_profile)} جيجا - ${daysForProfile(_profile)} يوم' : '${quotaFor(_profile)}GB - ${daysForProfile(_profile)} days', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0A3D3E), fontSize: 16)),
+            child: Text(ar ? "${quotaFor(_profile)} جيجا - ${daysForProfile(_profile)} يوم" : "${quotaFor(_profile)}GB - ${daysForProfile(_profile)} days", style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0A3D3E), fontSize: 16)),
           ),
           const SizedBox(height: 12),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -295,7 +295,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
           child: Row(children: [
             Icon(_printerConnected ? Icons.bluetooth_connected : Icons.bluetooth_disabled, color: _printerConnected ? Colors.green : Colors.grey),
             const SizedBox(width: 8),
-            Expanded(child: Text(ar ? 'الطابعة: ${_printerConnected ? 'متصل' : 'غير متصل'}' : 'Printer: ${_printerConnected ? 'Connected' : 'Not connected'}', style: const TextStyle(fontWeight: FontWeight.bold))),
+            Expanded(child: Text(ar ? "الطابعة: ${_printerConnected ? 'متصل' : 'غير متصل'}" : "Printer: ${_printerConnected ? 'Connected' : 'Not connected'}", style: const TextStyle(fontWeight: FontWeight.bold))),
             TextButton(
               onPressed: () async {
                 final ok = await PrinterService.pickAndConnect();
@@ -310,7 +310,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
         if (_msg.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_msg, style: const TextStyle(fontWeight: FontWeight.bold))),
         if (_created.isNotEmpty) ...[
           const SizedBox(height: 12),
-          ..._created.map((c) => Card(child: ListTile(title: Text(c.username, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)), subtitle: Text('Price: ${c.profile} - ${quotaFor(c.profile)}GB - ${daysForProfile(c.profile)} ${ar ? 'يوم' : 'days'}')))),
+          ..._created.map((c) => Card(child: ListTile(title: Text(c.username, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)), subtitle: Text("Price: ${c.profile} - ${quotaFor(c.profile)}GB - ${daysForProfile(c.profile)} ${ar ? 'يوم' : 'days'}")))),
         ],
       ]),
     );
@@ -353,7 +353,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
                   if (_showActive) {
                     return Card(child: ListTile(title: Text(name), subtitle: Text('${m['address'] ?? ''} - ${m['uptime'] ?? ''}'), trailing: IconButton(icon: const Icon(Icons.logout, color: Colors.red), onPressed: () async { try { await _mikrotik.run(_host, _user, _pass, '/ip/hotspot/active/remove', ['=numbers=$id']); } catch (_) {} await _loadCards(); })));
                   }
-                  return Card(child: ListTile(title: Text(name), subtitle: Text('${m['profile'] ?? ''} - ${isDisabled ? (ar ? 'معطل' : 'Disabled') : (ar ? 'شغال' : 'Active')}'), trailing: isDisabled ? IconButton(icon: const Icon(Icons.check_circle, color: Colors.green), onPressed: () async { try { await _mikrotik.run(_host, _user, _pass, '/ip/hotspot/user/set', ['=numbers=$id', '=disabled=no']); } catch (_) {} await _loadCards(); }) : null));
+                  return Card(child: ListTile(title: Text(name), subtitle: Text("${m['profile'] ?? ''} - ${isDisabled ? (ar ? 'معطل' : 'Disabled') : (ar ? 'شغال' : 'Active')}"), trailing: isDisabled ? IconButton(icon: const Icon(Icons.check_circle, color: Colors.green), onPressed: () async { try { await _mikrotik.run(_host, _user, _pass, '/ip/hotspot/user/set', ['=numbers=$id', '=disabled=no']); } catch (_) {} await _loadCards(); }) : null));
                 },
               ),
       ),
