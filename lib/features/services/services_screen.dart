@@ -12,15 +12,6 @@ import '../reports/reports_screen.dart';
 import '../audit/audit_log_screen.dart';
 import '../settings/settings_screen.dart';
 
-class ServiceItem {
-  final String id;
-  final String title;
-  final IconData icon;
-  final Color color;
-  final Widget page;
-  ServiceItem({required this.id, required this.title, required this.icon, required this.color, required this.page});
-}
-
 class ServicesScreen extends StatefulWidget {
   const ServicesScreen({super.key});
   @override
@@ -29,17 +20,17 @@ class ServicesScreen extends StatefulWidget {
 
 class _ServicesScreenState extends State<ServicesScreen> {
   List<String> _favorites = [];
-  final List<ServiceItem> _allServices = [
-    ServiceItem(id: 'sales', title: 'المبيعات', icon: Icons.storefront, color: Colors.green, page: const SalesScreen()),
-    ServiceItem(id: 'wallets', title: 'المحافظ', icon: Icons.account_balance_wallet, color: Colors.purple, page: const WalletsScreen()),
-    ServiceItem(id: 'network', title: 'الشبكة', icon: Icons.wifi, color: Colors.cyan, page: const NetworkScreen()),
-    ServiceItem(id: 'machines', title: 'المكن', icon: Icons.point_of_sale, color: Colors.orange, page: const MachinesScreen()),
-    ServiceItem(id: 'customers', title: 'العملاء', icon: Icons.people, color: Colors.blue, page: const CustomersScreen()),
-    ServiceItem(id: 'inventory', title: 'المخزون', icon: Icons.inventory_2, color: Colors.teal, page: const InventoryScreen()),
-    ServiceItem(id: 'expenses', title: 'المصروفات', icon: Icons.money_off, color: Colors.redAccent, page: const ExpensesScreen()),
-    ServiceItem(id: 'reports', title: 'التقارير', icon: Icons.bar_chart, color: Colors.amber, page: const ReportsScreen()),
-    ServiceItem(id: 'audit', title: 'سجل التعديلات', icon: Icons.history, color: Colors.blueGrey, page: const AuditLogScreen()),
-    ServiceItem(id: 'settings', title: 'الإعدادات', icon: Icons.settings, color: Colors.grey, page: const SettingsScreen()),
+  final List<Map<String, dynamic>> _allServices = [
+    {'id': 'sales', 'title': 'المبيعات', 'icon': Icons.storefront, 'color': Colors.green, 'page': const SalesScreen()},
+    {'id': 'wallets', 'title': 'المحافظ', 'icon': Icons.account_balance_wallet, 'color': Colors.purple, 'page': const WalletsScreen()},
+    {'id': 'network', 'title': 'الشبكة', 'icon': Icons.wifi, 'color': Colors.cyan, 'page': const NetworkScreen()},
+    {'id': 'machines', 'title': 'المكن', 'icon': Icons.point_of_sale, 'color': Colors.orange, 'page': const MachinesScreen()},
+    {'id': 'customers', 'title': 'العملاء', 'icon': Icons.people, 'color': Colors.blue, 'page': const CustomersScreen()},
+    {'id': 'inventory', 'title': 'المخزون', 'icon': Icons.inventory_2, 'color': Colors.teal, 'page': const InventoryScreen()},
+    {'id': 'expenses', 'title': 'المصروفات', 'icon': Icons.money_off, 'color': Colors.redAccent, 'page': const ExpensesScreen()},
+    {'id': 'reports', 'title': 'التقارير', 'icon': Icons.bar_chart, 'color': Colors.amber, 'page': const ReportsScreen()},
+    {'id': 'audit', 'title': 'سجل التعديلات', 'icon': Icons.history, 'color': Colors.blueGrey, 'page': const AuditLogScreen()},
+    {'id': 'settings', 'title': 'الإعدادات', 'icon': Icons.settings, 'color': Colors.grey, 'page': const SettingsScreen()},
   ];
 
   @override
@@ -51,7 +42,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
   Future<void> _loadFavorites() async {
     final sp = await SharedPreferences.getInstance();
     setState(() {
-      _favorites = sp.getStringList('fav_services') ?? ['sales', 'network', 'wallets']; // الافتراضي
+      _favorites = sp.getStringList('fav_services') ?? ['sales', 'network', 'wallets'];
     });
   }
 
@@ -71,39 +62,68 @@ class _ServicesScreenState extends State<ServicesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('كل الخدمات')),
+      appBar: AppBar(
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset('assets/images/logo.png', height: 30),
+            const SizedBox(width: 8),
+            const Text('كل الخدمات'),
+          ],
+        ),
+      ),
       body: GridView.builder(
         padding: const EdgeInsets.all(16),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 0.85),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: 0.85,
+        ),
         itemCount: _allServices.length,
         itemBuilder: (context, index) {
           final service = _allServices[index];
-          final isFav = _favorites.contains(service.id);
+          final isFav = _favorites.contains(service['id']);
 
-          return Container(
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.black12)),
-            child: Stack(
-              children: [
-                InkWell(
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => service.page)),
-                  borderRadius: BorderRadius.circular(16),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      CircleAvatar(backgroundColor: service.color.withOpacity(0.1), child: Icon(service.icon, color: service.color, size: 28)),
-                      const SizedBox(height: 8),
-                      Text(service.title, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 12)),
-                    ],
+          return GestureDetector(
+            onTap: () {
+              Navigator.push(context, MaterialPageRoute(builder: (_) => service['page']));
+            },
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.black12),
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))],
+              ),
+              child: Stack(
+                children: [
+                  Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        CircleAvatar(
+                          backgroundColor: service['color'].withOpacity(0.1),
+                          radius: 24,
+                          child: Icon(service['icon'], color: service['color'], size: 28),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(service['title'], textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 13)),
+                      ],
+                    ),
                   ),
-                ),
-                Positioned(
-                  top: 4, right: 4,
-                  child: IconButton(
-                    icon: Icon(isFav ? Icons.star : Icons.star_border, color: isFav ? Colors.amber : Colors.grey, size: 20),
-                    onPressed: () => _toggleFavorite(service.id),
-                  ),
-                )
-              ],
+                  Positioned(
+                    top: 4, right: 4,
+                    child: GestureDetector(
+                      onTap: () => _toggleFavorite(service['id']),
+                      child: Padding(
+                        padding: const EdgeInsets.all(8.0),
+                        child: Icon(isFav ? Icons.star : Icons.star_border, color: isFav ? Colors.amber : Colors.grey, size: 22),
+                      ),
+                    ),
+                  )
+                ],
+              ),
             ),
           );
         },
