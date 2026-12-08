@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
-import '../../core/services/google_drive_service.dart'; // (تأكد إنك عملت الملف ده من الرد اللي فات)
+import '../../core/services/google_drive_service.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -55,7 +55,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('الإعدادات والمزامنة')),
+      appBar: AppBar(
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset('assets/images/logo.png', height: 30),
+            const SizedBox(width: 8),
+            const Text('الإعدادات والمزامنة'),
+          ],
+        ),
+      ),
       body: _busy ? const Center(child: CircularProgressIndicator(color: AppColors.primary)) : ListView(
         padding: const EdgeInsets.all(16),
         children: [
