@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
-import '../dashboard/dashboard_screen.dart';
+import '../main_nav/main_nav_screen.dart';
 import 'dart:async';
 
 class LockScreen extends StatefulWidget {
@@ -24,7 +24,10 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
   @override
   void initState() {
     super.initState();
+    // أنيميشن الاهتزاز عند الخطأ
     _shakeController = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+    
+    // تحديث الساعة
     _updateTime();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _updateTime());
   }
@@ -47,10 +50,12 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
     try {
       final bool canAuthenticate = await _auth.canCheckBiometrics || await _auth.isDeviceSupported();
       if (!canAuthenticate) return;
+
       final bool didAuthenticate = await _auth.authenticate(
         localizedReason: 'افتح التطبيق باستخدام البصمة',
         options: const AuthenticationOptions(stickyAuth: true, biometricOnly: true),
       );
+
       if (didAuthenticate) _goHome();
     } catch (e) {
       debugPrint("Auth Error: $e");
@@ -64,13 +69,14 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
         _isError = false;
       });
     }
+    
     if (_pin.length == 4) {
       if (_pin == DbService.getAppPin()) {
         HapticFeedback.heavyImpact();
         _goHome();
       } else {
         HapticFeedback.vibrate();
-        _shakeController.forward(from: 0);
+        _shakeController.forward(from: 0); // تشغيل الاهتزاز
         setState(() {
           _pin = "";
           _isError = true;
@@ -84,7 +90,7 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
     if (mounted) {
       Navigator.pushReplacement(
         context, 
-        MaterialPageRoute(builder: (_) => const DashboardScreen())
+        MaterialPageRoute(builder: (_) => const MainNavScreen())
       );
     }
   }
@@ -93,6 +99,7 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
+        // خلفية متدرجة فخمة
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -105,13 +112,17 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const Spacer(),
+              
+              // الساعة
               Text(_time, style: const TextStyle(color: Colors.white, fontSize: 60, fontWeight: FontWeight.w200, letterSpacing: 2)),
               const SizedBox(height: 10),
+
+              // اللوجو الفخم
               Container(
                 margin: const EdgeInsets.only(bottom: 30),
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.05),
+                  color: Colors.white.withOpacity(0.05), // تأثير زجاجي
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white.withOpacity(0.1), width: 1),
                   boxShadow: [BoxShadow(color: AppColors.gold.withOpacity(0.1), blurRadius: 30, spreadRadius: 10)],
@@ -123,8 +134,11 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
                   fit: BoxFit.contain,
                 ),
               ),
+
               Text(_isError ? 'الرقم السري غير صحيح' : 'أدخل الرقم السري', style: TextStyle(color: _isError ? Colors.redAccent : Colors.white70, fontSize: 16)),
               const SizedBox(height: 30),
+              
+              // دوائر الباسورد مع اهتزاز
               AnimatedBuilder(
                 animation: _shakeController,
                 builder: (context, child) {
@@ -151,6 +165,8 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
                 ),
               ),
               const Spacer(),
+              
+              // الكيبورد
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 30),
                 child: Column(
@@ -191,10 +207,12 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
                   ],
                 ),
               ),
+              
+              // زرار البصمة
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 20),
                 child: IconButton(
-                  icon: const Icon(Icons.fingerprint, size: 65, color: AppColors.gold),
+                  icon: const Icon(Icons.fingerprint, size: 65, color: AppColors.goldLight),
                   onPressed: _authenticateBiometrics,
                 ),
               ),
