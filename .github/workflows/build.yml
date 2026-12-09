@@ -31,7 +31,6 @@ jobs:
           flutter create --org com.fazlaka.master --project-name fazlaka_master fazlaka_master
           cp -r lib/* fazlaka_master/lib/
           cp pubspec.yaml fazlaka_master/pubspec.yaml
-          # انقل اللوجو - ده اللي كان ناقص
           if [ -d "assets" ]; then
             cp -r assets fazlaka_master/assets
             echo "✅ Assets copied"
@@ -43,7 +42,6 @@ jobs:
         run: |
           MANIFEST="fazlaka_master/android/app/src/main/AndroidManifest.xml"
           sed -i 's/android:label="[^"]*"/android:label="Fazlaka Master"/' "$MANIFEST"
-          # إضافة الصلاحيات (كاميرا، بصمة، بلوتوث)
           sed -i '/<application/i \    <uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>\n    <uses-permission android:name="android.permission.USE_FINGERPRINT"/>\n    <uses-permission android:name="android.permission.BLUETOOTH"/>\n    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"/>\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>\n    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"/>' "$MANIFEST"
 
       - name: Fix MainActivity (Biometrics Support)
@@ -58,16 +56,16 @@ jobs:
             exit 1
           fi
 
-      - name: Get SHA1
-        run: |
-          keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep SHA1
-
       - name: Build APK
         run: |
           cd fazlaka_master
           flutter pub get
           flutter build apk --release
-          
+
+      - name: Get SHA1
+        run: |
+          keytool -printcert -jarfile fazlaka_master/build/app/outputs/flutter-apk/app-release.apk | grep SHA1
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
