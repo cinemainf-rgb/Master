@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
+import '../auth/lock_screen.dart'; // 🌟 عشان زرار الخروج
 import '../network/network_screen.dart';
 import '../wallets/wallets_screen.dart';
 import '../sales/sales_screen.dart';
@@ -56,7 +57,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _showAssetsBreakdown() {
     final breakdown = DbService.getAssetsBreakdown();
     final fmt = NumberFormat.currency(symbol: 'ج', decimalDigits: 0);
-
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.background,
@@ -75,7 +75,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(e.key, style: const TextStyle(fontSize: 16, color: AppColors.primary)),
-                  Text(fmt.format(e.value), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.gold)),
+                  Text(fmt.format(e.value), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primary)),
                 ],
               ),
             )),
@@ -100,7 +100,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             child: Column(
               children: [
-                // 1. الهيدر (اللوجو + العين + التنبيهات)
+                // الهيدر (اللوجو + الخروج + العين + الجرس)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: Row(
@@ -108,18 +108,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     children: [
                       Row(
                         children: [
-                          // 🌟 اللوجو في شكل دائري
                           Container(
                             padding: const EdgeInsets.all(2),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(color: AppColors.gold, width: 1.5),
-                              boxShadow: [BoxShadow(color: AppColors.gold.withOpacity(0.2), blurRadius: 10)],
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(50),
-                              child: Image.asset('assets/images/logo.png', height: 35, width: 35, fit: BoxFit.cover),
-                            ),
+                            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.primary, width: 1)),
+                            child: ClipRRect(borderRadius: BorderRadius.circular(50), child: Image.asset('assets/images/logo.png', height: 35, width: 35, fit: BoxFit.cover)),
                           ),
                           const SizedBox(width: 12),
                           const Text('Fazlaka', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.primary)),
@@ -127,6 +119,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                       Row(
                         children: [
+                          // 🌟 زرار الخروج
+                          IconButton(
+                            icon: const Icon(Icons.logout, color: AppColors.error),
+                            onPressed: () async {
+                              await DbService.setAppLocked(true);
+                              if (context.mounted) {
+                                Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LockScreen()), (route) => false);
+                              }
+                            },
+                          ),
                           IconButton(icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: AppColors.primary), onPressed: () => setState(() => _hide = !_hide)),
                           Stack(
                             children: [
@@ -140,11 +142,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               if (_alertsCount > 0)
                                 Positioned(
                                   right: 6, top: 6,
-                                  child: Container(
-                                    padding: const EdgeInsets.all(4),
-                                    decoration: const BoxDecoration(color: AppColors.error, shape: BoxShape.circle),
-                                    child: Text('$_alertsCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
-                                  ),
+                                  child: Container(padding: const EdgeInsets.all(4), decoration: const BoxDecoration(color: AppColors.error, shape: BoxShape.circle), child: Text('$_alertsCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold))),
                                 )
                             ],
                           ),
@@ -154,24 +152,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
 
-                // 2. كارت إجمالي الأصول
+                // كارت إجمالي الأصول
                 GestureDetector(
                   onTap: _showAssetsBreakdown,
                   child: Container(
                     margin: const EdgeInsets.all(16),
                     width: double.infinity,
                     padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [BoxShadow(color: AppColors.primary.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
-                    ),
+                    decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 15, offset: const Offset(0, 8))]),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text('إجمالي الأصول', style: TextStyle(color: Colors.white70, fontSize: 16)),
                         const SizedBox(height: 8),
-                        Text(_hide ? '****' : formatter.format(_totalAssets), style: const TextStyle(color: AppColors.gold, fontSize: 36, fontWeight: FontWeight.bold)),
+                        Text(_hide ? '****' : formatter.format(_totalAssets), style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
                         const SizedBox(height: 8),
                         const Text('Fazlaka Master', style: TextStyle(color: Colors.white38, fontSize: 12)),
                       ],
@@ -179,23 +173,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
 
-                // 3. شريط البحث
+                // البحث
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: TextField(
                     decoration: InputDecoration(
-                      hintText: 'ابحث عن منتج / عميل / محفظة...',
-                      hintStyle: const TextStyle(color: Colors.grey),
-                      prefixIcon: const Icon(Icons.search, color: AppColors.primary),
-                      filled: true,
-                      fillColor: Colors.white,
+                      hintText: 'ابحث عن منتج / عميل / محفظة...', hintStyle: const TextStyle(color: Colors.grey),
+                      prefixIcon: const Icon(Icons.search, color: AppColors.primary), filled: true, fillColor: Colors.white,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
                     ),
                   ),
                 ),
                 const SizedBox(height: 16),
 
-                // 4. الأزرار الكبيرة
+                // الأزرار الكبيرة
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(
@@ -210,26 +201,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                // 5. الفئات المفضلة
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16),
-                  child: Align(alignment: Alignment.centerRight, child: Text('الفئات المفضلة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary))),
-                ),
+                // المفضلة
+                const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerRight, child: Text('الفئات المفضلة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary)))),
                 const SizedBox(height: 12),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
+                    shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
                     gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 0.85),
                     itemCount: favoriteServices.length,
                     itemBuilder: (context, index) {
                       final s = favoriteServices[index];
                       return InkWell(
-                        onTap: () async {
-                          await Navigator.push(context, MaterialPageRoute(builder: (_) => s['screen']));
-                          _loadData(); 
-                        },
+                        onTap: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => s['screen'])); _loadData(); },
                         borderRadius: BorderRadius.circular(16),
                         child: Container(
                           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.black12)),
@@ -258,11 +242,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildBigBtn(String title, IconData icon, Color color, VoidCallback onTap) {
     return Expanded(
       child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        onTap: onTap, borderRadius: BorderRadius.circular(16),
         child: Container(
-          height: 90,
-          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
+          height: 90, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
