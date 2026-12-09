@@ -51,7 +51,7 @@ class PrinterService {
     return false;
   }
 
-  // 🌟 دالة طباعة اللوجو كصورة
+  // 🌟 دالة طباعة اللوجو (الحروف سودا والخلفية بيضا)
   static Future<void> _printLogo() async {
     try {
       final ByteData data = await rootBundle.load('assets/images/logo.png');
@@ -72,8 +72,13 @@ class PrinterService {
             if (x + bit < width) {
               final idx = (y * width + x + bit) * 4;
               final r = rgba[idx]; final g = rgba[idx + 1]; final bl = rgba[idx + 2];
+              final alpha = rgba[idx + 3];
               final gray = (r + g + bl) ~/ 3;
-              if (gray < 150) b |= (0x80 >> bit);
+              
+              // عكس الألوان: لو اللون فاتح (حروف بيضا) نطبعه أسود، ولو غامق (خلفية) نسيبه أبيض
+              if (alpha < 50 || gray > 100) {
+                b |= (0x80 >> bit); // حبر أسود
+              }
             }
           }
           mono.add(b);
@@ -93,7 +98,7 @@ class PrinterService {
     }
   }
 
-  // 1. فاتورة الكاشير
+  // فاتورة الكاشير
   static Future<void> printReceipt({required String storeName, required List<Map<String, dynamic>> items, required double total, required String date}) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
@@ -128,18 +133,11 @@ class PrinterService {
     } catch (_) {}
   }
 
-  // 2. إيصال المكنة (اللوجو + اسم المكنة + التفاصيل)
-  static Future<void> printMachineReceipt({
-    required String machineName, 
-    required String service, 
-    required String number, 
-    required double amount, 
-    required double commission,
-    required String paymentMethod,
-  }) async {
+  // إيصال المكنة
+  static Future<void> printMachineReceipt({required String machineName, required String service, required String number, required double amount, required double commission, required String paymentMethod}) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
-      await _printLogo(); // اللوجو فوق
+      await _printLogo();
       
       final total = amount + commission;
       final dateStr = DateTime.now().toString().substring(0, 19);
@@ -149,7 +147,7 @@ class PrinterService {
       bytes.addAll([0x1B, 0x40]);
       bytes.addAll([0x1B, 0x61, 0x01]);
       bytes.addAll([0x1B, 0x45, 0x01]);
-      bytes.addAll(utf8.encode('$machineName\n')); // اسم المكنة تحت اللوجو
+      bytes.addAll(utf8.encode('$machineName\n'));
       bytes.addAll([0x1B, 0x45, 0x00]);
       bytes.addAll(utf8.encode('------------------------------\n'));
       
@@ -172,11 +170,11 @@ class PrinterService {
     } catch (_) {}
   }
 
-  // 3. كارت الشبكة (اللوجو بدل الاسم)
+  // كارت الشبكة
   static Future<void> printNetCard(String number, String profile, String quota) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
-      await _printLogo(); // اللوجو فوق
+      await _printLogo();
       
       final bytes = <int>[];
       bytes.addAll([0x1B, 0x40]);
@@ -186,7 +184,7 @@ class PrinterService {
       bytes.addAll([0x1B, 0x45, 0x00]);
       bytes.addAll(utf8.encode('------------------------------\n'));
       
-      bytes.addAll([0x1D, 0x21, 0x11]); // Font size 2
+      bytes.addAll([0x1D, 0x21, 0x11]); 
       bytes.addAll(utf8.encode('$number\n'));
       bytes.addAll([0x1D, 0x21, 0x00]); 
       
