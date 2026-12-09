@@ -86,6 +86,48 @@ jobs:
             echo "⚠️ No app build file found"
           fi
 
+      - name: Fix Release Signing
+        run: |
+          python3 << 'PY'
+          import pathlib
+          p = pathlib.Path("fazlaka_master/android/app/build.gradle.kts")
+          text = p.read_text()
+          if "keystoreProperties" not in text:
+              text = text.replace(
+                  "android {",
+                  """val keystoreProperties = java.util.Properties()
+          val keystorePropertiesFile = rootProject.file("key.properties")
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
+          }
+
+          android {""",
+                  1
+              )
+          if 'create("release")' not in text:
+              text = text.replace(
+                  "    buildTypes {",
+                  """    signingConfigs {
+              create("release") {
+                  keyAlias = keystoreProperties["keyAlias"] as String
+                  keyPassword = keystoreProperties["keyPassword"] as String
+                  storeFile = file(keystoreProperties["storeFile"] as String)
+                  storePassword = keystoreProperties["storePassword"] as String
+              }
+          }
+
+          buildTypes {""",
+                  1
+              )
+          text = text.replace(
+              'signingConfig = signingConfigs.getByName("debug")',
+              'signingConfig = signingConfigs.getByName("release")'
+          )
+          p.write_text(text)
+          print("✅ Release signing fixed")
+          print(p.read_text())
+          PY
+
       - name: Create Release Keystore
         run: |
           if [ -f "release.keystore" ]; then
