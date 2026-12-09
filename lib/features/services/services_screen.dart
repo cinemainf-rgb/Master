@@ -41,6 +41,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
 
   Future<void> _loadFavorites() async {
     final sp = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _favorites = sp.getStringList('fav_services') ?? ['sales', 'network', 'wallets'];
     });
@@ -87,7 +88,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
 
           return GestureDetector(
             onTap: () {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => service['page']));
+              Navigator.push(context, MaterialPageRoute(builder: (_) => service['page'])).then((_) => _loadFavorites());
             },
             child: Container(
               decoration: BoxDecoration(
@@ -112,14 +113,13 @@ class _ServicesScreenState extends State<ServicesScreen> {
                       ],
                     ),
                   ),
+                  
+                  // 🌟 زرار النجمة (استخدمنا IconButton عشان يبقى سهل)
                   Positioned(
-                    top: 4, right: 4,
-                    child: GestureDetector(
-                      onTap: () => _toggleFavorite(service['id']),
-                      child: Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: Icon(isFav ? Icons.star : Icons.star_border, color: isFav ? Colors.amber : Colors.grey, size: 22),
-                      ),
+                    top: 0, right: 0,
+                    child: IconButton(
+                      icon: Icon(isFav ? Icons.star : Icons.star_border, color: isFav ? Colors.amber : Colors.grey, size: 24),
+                      onPressed: () => _toggleFavorite(service['id']),
                     ),
                   )
                 ],
