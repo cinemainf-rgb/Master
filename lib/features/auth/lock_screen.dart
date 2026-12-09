@@ -3,7 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
-import '../../core/services/language_service.dart'; // 🌟
+import '../../core/services/google_drive_service.dart';
+import '../../core/services/language_service.dart';
 import '../main_nav/main_nav_screen.dart';
 import 'dart:async';
 
@@ -18,6 +19,12 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   bool _isError = false;
   final LocalAuthentication _auth = LocalAuthentication();
   
+  // 🌟 متغيرات استعادة الرقم السري
+  bool _isResettingPin = false;
+  bool _isConfirmingPin = false;
+  String _newPin = "";
+  bool _isLoadingGoogle = false;
+
   late AnimationController _shakeController;
   late Animation<double> _shakeAnimation;
   late Timer _timer;
@@ -51,6 +58,28 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  // 🌟 دالة استعادة الرقم السري
+  void _forgotPin() async {
+    setState(() => _isLoadingGoogle = true);
+    
+    bool verified = await GoogleDriveService.verifyGoogleAccount();
+    
+    if (!mounted) return;
+    setState(() => _isLoadingGoogle = false);
+
+    if (verified) {
+      setState(() {
+        _isResettingPin = true;
+        _isConfirmingPin = false;
+        _newPin = "";
+        _pin = "";
+        _isError = false;
+      });
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر التحقق من حساب جوجل ❌'), backgroundColor: AppColors.error));
+    }
+  }
+
   Future<void> _authenticateBiometrics() async {
     try {
       final bool canAuthenticate = await _auth.canCheckBiometrics || await _auth.isDeviceSupported();
@@ -64,6 +93,46 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   }
 
   void _onKeyPress(String val) {
+    if (_isLoadingGoogle) return;
+
+    // لو إحنا في وضع استعادة الرقم
+    if (_isResettingPin) {
+      if (_pin.length < 4) {
+        HapticFeedback.lightImpact();
+        setState(() { _pin += val; _isError = false; });
+      }
+      
+      if (_pin.length == 4) {
+        if (!_isConfirmingPin) {
+          setState(() {
+            _newPin = _pin;
+            _pin = "";
+            _isConfirmingPin = true;
+          });
+        } else {
+          if (_pin == _newPin) {
+            DbService.setAppPin(_pin).then((_) {
+              HapticFeedback.heavyImpact();
+              setState(() {
+                _isResettingPin = false;
+                _isConfirmingPin = false;
+                _pin = "";
+                _newPin = "";
+              });
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تغيير الرقم السري بنجاح ✅'), backgroundColor: AppColors.success));
+            });
+          } else {
+            HapticFeedback.vibrate();
+            _shakeController.forward(from: 0);
+            setState(() { _pin = ""; _isError = true; });
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الأرقام مش زي بعض، حاول تاني ❌'), backgroundColor: AppColors.error));
+          }
+        }
+      }
+      return;
+    }
+
+    // الوضع العادي
     if (_pin.length < 4) {
       HapticFeedback.lightImpact();
       setState(() { _pin += val; _isError = false; });
@@ -90,13 +159,26 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
     return ValueListenableBuilder<bool>(
       valueListenable: LanguageService.isEnglish,
       builder: (context, isEnglish, child) {
+        String message = '';
+        if (_isLoadingGoogle) {
+          message = isEnglish ? 'Verifying Google Account...' : 'جاري التحقق من جوجل...';
+        } else if (_isResettingPin) {
+          message = _isConfirmingPin 
+              ? (isEnglish ? 'Re-enter new PIN to confirm' : 'أعد إدخال الرقم السري الجديد للتأكيد')
+              : (isEnglish ? 'Enter new PIN' : 'أدخل الرقم السري الجديد');
+        } else if (_isError) {
+          message = isEnglish ? 'Incorrect PIN' : 'الرقم السري غير صحيح';
+        } else {
+          message = isEnglish ? 'Enter PIN' : 'أدخل الرقم السري';
+        }
+
         return Scaffold(
           backgroundColor: AppColors.background,
           body: SafeArea(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // 🌟 زرار اللغة
+                // زرار اللغة
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                   child: Align(
@@ -128,10 +210,12 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                 ),
 
                 Text(
-                  _isError 
-                    ? (isEnglish ? 'Incorrect PIN' : 'الرقم السري غير صحيح') 
-                    : (isEnglish ? 'Enter PIN' : 'أدخل الرقم السري'), 
-                  style: TextStyle(color: _isError ? AppColors.error : AppColors.textLight, fontSize: 15, fontWeight: FontWeight.w500)
+                  message,
+                  style: TextStyle(
+                    color: _isError ? AppColors.error : (_isResettingPin ? AppColors.primary : AppColors.textLight), 
+                    fontSize: 15, 
+                    fontWeight: _isResettingPin ? FontWeight.bold : FontWeight.w500
+                  )
                 ),
                 const SizedBox(height: 30),
                 
@@ -197,7 +281,23 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                 
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 20),
-                  child: IconButton(icon: const Icon(Icons.fingerprint, size: 65, color: AppColors.primary), onPressed: _authenticateBiometrics),
+                  child: Column(
+                    children: [
+                      if (!_isResettingPin && !_isLoadingGoogle)
+                        IconButton(icon: const Icon(Icons.fingerprint, size: 65, color: AppColors.primary), onPressed: _authenticateBiometrics),
+                      
+                      if (_isLoadingGoogle)
+                        const CircularProgressIndicator(color: AppColors.primary),
+                        
+                      TextButton(
+                        onPressed: _isResettingPin || _isLoadingGoogle ? null : _forgotPin,
+                        child: Text(
+                          _isResettingPin ? '' : (isEnglish ? 'Forgot PIN?' : 'نسيت الرقم السري؟'),
+                          style: const TextStyle(color: AppColors.textLight, fontSize: 14, decoration: TextDecoration.underline),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
