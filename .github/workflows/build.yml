@@ -44,6 +44,23 @@ jobs:
             echo "⚠️ google-services.json NOT FOUND"
           fi
 
+      - name: Apply Google Services Plugin
+        run: |
+          SETTINGS="fazlaka_master/android/settings.gradle"
+          APP_BUILD="fazlaka_master/android/app/build.gradle"
+          # Add plugin to settings.gradle
+          if ! grep -q "com.google.gms.google-services" "$SETTINGS"; then
+            sed -i 's/plugins {/plugins {\n    id "com.google.gms.google-services" version "4.4.2" apply false/' "$SETTINGS"
+            echo "✅ Google Services plugin added to settings.gradle"
+          fi
+          # Apply plugin in app/build.gradle
+          if ! grep -q "com.google.gms.google-services" "$APP_BUILD"; then
+            sed -i 's/plugins {/plugins {\n    id "com.google.gms.google-services"/' "$APP_BUILD"
+            echo "✅ Google Services plugin applied in app/build.gradle"
+          fi
+          cat "$SETTINGS"
+          cat "$APP_BUILD"
+
       - name: Create Release Keystore
         run: |
           if [ -f "release.keystore" ]; then
