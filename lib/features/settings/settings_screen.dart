@@ -39,16 +39,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _backup() async {
     setState(() => _busy = true);
-    bool success = await GoogleDriveService.backupData();
+    // 🌟 التعديل هنا: بنستقبل String? بدل bool
+    String? error = await GoogleDriveService.backupData();
     setState(() => _busy = false);
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(success ? 'تم النسخ الاحتياطي ✅' : 'فشل النسخ ❌'), backgroundColor: success ? AppColors.success : AppColors.error));
+    
+    if (mounted) {
+      if (error == null) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم النسخ الاحتياطي ✅'), backgroundColor: AppColors.success));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('فشل: $error'), backgroundColor: AppColors.error, duration: const Duration(seconds: 5)));
+      }
+    }
   }
 
   void _restore() async {
     setState(() => _busy = true);
-    bool success = await GoogleDriveService.restoreData();
+    // 🌟 التعديل هنا: بنستقبل String? بدل bool
+    String? error = await GoogleDriveService.restoreData();
     setState(() => _busy = false);
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(success ? 'تم الاستعادة ✅' : 'فشل الاستعادة ❌'), backgroundColor: success ? AppColors.success : AppColors.error));
+    
+    if (mounted) {
+      if (error == null) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم الاستعادة بنجاح ✅ (أعد تشغيل التطبيق)'), backgroundColor: AppColors.success));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('فشل: $error'), backgroundColor: AppColors.error, duration: const Duration(seconds: 5)));
+      }
+    }
   }
 
   @override
