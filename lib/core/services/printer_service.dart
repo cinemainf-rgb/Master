@@ -276,9 +276,9 @@ class PrinterService {
   }
 
   // ============ كارت الشبكة - Fazlaka Wifi ============
-  // بتشتغل بالطريقتين:
-  // القديمة: printNetCard('7226926', '20', '2 جيجا')
-  // الجديدة: printNetCard('7226926', '20', '2 جيجا', '3 ايام')
+  // مثال: printNetCard('1079477', '20', '2 جيجا', '3 ايام')
+  // مثال: printNetCard('1234567', '30', '5 جيجا', '7 ايام')
+  // لو ناديت عليها بـ 3 حاجات بس الصلاحية هتبقى 3 ايام لوحدها
 
   static Future<void> printNetCard(
     String number,
@@ -289,9 +289,15 @@ class PrinterService {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
       await _printLogo();
+
+      final now = DateTime.now();
+      final dateStr = '${now.day}/${now.month}/${now.year}';
+      final timeStr = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+
       await _printLinesAsImage([
         number,
-        'السعر: $price  |  الباقة: $quota  |  الصلاحية: $validity',
+        'السعر: $price | الصلاحية: $validity | الباقة: $quota',
+        'التاريخ: $dateStr | الوقت: $timeStr',
         'Fazlaka Wifi',
       ]);
       await _cut();
