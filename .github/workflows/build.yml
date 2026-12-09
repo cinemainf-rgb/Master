@@ -46,20 +46,45 @@ jobs:
 
       - name: Apply Google Services Plugin
         run: |
+          SETTINGS_KTS="fazlaka_master/android/settings.gradle.kts"
           SETTINGS="fazlaka_master/android/settings.gradle"
+          APP_KTS="fazlaka_master/android/app/build.gradle.kts"
           APP_BUILD="fazlaka_master/android/app/build.gradle"
-          # Add plugin to settings.gradle
-          if ! grep -q "com.google.gms.google-services" "$SETTINGS"; then
-            sed -i 's/plugins {/plugins {\n    id "com.google.gms.google-services" version "4.4.2" apply false/' "$SETTINGS"
-            echo "✅ Google Services plugin added to settings.gradle"
+          if [ -f "$SETTINGS_KTS" ]; then
+            echo "Found settings.gradle.kts"
+            if ! grep -q "google-services" "$SETTINGS_KTS"; then
+              sed -i 's/plugins {/plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false/' "$SETTINGS_KTS"
+              echo "✅ Added to settings.gradle.kts"
+            fi
+            cat "$SETTINGS_KTS"
+          elif [ -f "$SETTINGS" ]; then
+            echo "Found settings.gradle"
+            if ! grep -q "google-services" "$SETTINGS"; then
+              sed -i 's/plugins {/plugins {\n    id "com.google.gms.google-services" version "4.4.2" apply false/' "$SETTINGS"
+              echo "✅ Added to settings.gradle"
+            fi
+            cat "$SETTINGS"
+          else
+            echo "⚠️ No settings file found"
+            ls -R fazlaka_master/android
           fi
-          # Apply plugin in app/build.gradle
-          if ! grep -q "com.google.gms.google-services" "$APP_BUILD"; then
-            sed -i 's/plugins {/plugins {\n    id "com.google.gms.google-services"/' "$APP_BUILD"
-            echo "✅ Google Services plugin applied in app/build.gradle"
+          if [ -f "$APP_KTS" ]; then
+            echo "Found app/build.gradle.kts"
+            if ! grep -q "google-services" "$APP_KTS"; then
+              sed -i 's/plugins {/plugins {\n    id("com.google.gms.google-services")/' "$APP_KTS"
+              echo "✅ Applied in app/build.gradle.kts"
+            fi
+            cat "$APP_KTS"
+          elif [ -f "$APP_BUILD" ]; then
+            echo "Found app/build.gradle"
+            if ! grep -q "google-services" "$APP_BUILD"; then
+              sed -i 's/plugins {/plugins {\n    id "com.google.gms.google-services"/' "$APP_BUILD"
+              echo "✅ Applied in app/build.gradle"
+            fi
+            cat "$APP_BUILD"
+          else
+            echo "⚠️ No app build file found"
           fi
-          cat "$SETTINGS"
-          cat "$APP_BUILD"
 
       - name: Create Release Keystore
         run: |
