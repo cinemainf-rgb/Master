@@ -15,6 +15,7 @@ class LockScreen extends StatefulWidget {
 class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   String _pin = "";
   bool _isError = false;
+  bool _isEnglish = false; // 🌟 متغير اللغة
   final LocalAuthentication _auth = LocalAuthentication();
   
   late AnimationController _shakeController;
@@ -25,8 +26,6 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    
-    // 🌟 اهتزاز احترافي (3 حركات)
     _shakeController = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
     _shakeAnimation = TweenSequence<double>([
       TweenSequenceItem(tween: Tween(begin: 0.0, end: 10.0), weight: 1),
@@ -34,7 +33,6 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
       TweenSequenceItem(tween: Tween(begin: -10.0, end: 6.0), weight: 2),
       TweenSequenceItem(tween: Tween(begin: 6.0, end: 0.0), weight: 1),
     ]).animate(_shakeController);
-
     _updateTime();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _updateTime());
   }
@@ -57,27 +55,19 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
     try {
       final bool canAuthenticate = await _auth.canCheckBiometrics || await _auth.isDeviceSupported();
       if (!canAuthenticate) return;
-
       final bool didAuthenticate = await _auth.authenticate(
-        localizedReason: 'افتح التطبيق باستخدام البصمة',
+        localizedReason: _isEnglish ? 'Unlock with fingerprint' : 'افتح التطبيق باستخدام البصمة',
         options: const AuthenticationOptions(stickyAuth: true, biometricOnly: true),
       );
-
       if (didAuthenticate) _goHome();
-    } catch (e) {
-      debugPrint("Auth Error: $e");
-    }
+    } catch (e) { debugPrint("Auth Error: $e"); }
   }
 
   void _onKeyPress(String val) {
     if (_pin.length < 4) {
       HapticFeedback.lightImpact();
-      setState(() {
-        _pin += val;
-        _isError = false;
-      });
+      setState(() { _pin += val; _isError = false; });
     }
-    
     if (_pin.length == 4) {
       if (_pin == DbService.getAppPin()) {
         HapticFeedback.heavyImpact();
@@ -85,22 +75,14 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
       } else {
         HapticFeedback.vibrate();
         _shakeController.forward(from: 0); 
-        setState(() {
-          _pin = "";
-          _isError = true;
-        });
+        setState(() { _pin = ""; _isError = true; });
       }
     }
   }
 
   void _goHome() async {
     await DbService.setAppLocked(false);
-    if (mounted) {
-      Navigator.pushReplacement(
-        context, 
-        MaterialPageRoute(builder: (_) => const MainNavScreen())
-      );
-    }
+    if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainNavScreen()));
   }
 
   @override
@@ -111,67 +93,48 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            // 🌟 زرار اللغة
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              child: Align(
+                alignment: Alignment.topRight,
+                child: TextButton(
+                  onPressed: () => setState(() => _isEnglish = !_isEnglish),
+                  child: Text(_isEnglish ? 'عربي' : 'EN', style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 16)),
+                ),
+              ),
+            ),
+
             const Spacer(),
             
-            // 🌟 الساعة (خط رفيع وكبير)
-            Text(
-              _time, 
-              style: const TextStyle(
-                color: AppColors.primary, 
-                fontSize: 72, 
-                fontWeight: FontWeight.w200, // خط نحيف جداً للفخامة
-                letterSpacing: -2,
-              )
-            ),
+            Text(_time, style: const TextStyle(color: AppColors.primary, fontSize: 72, fontWeight: FontWeight.w200, letterSpacing: -2)),
             const SizedBox(height: 40),
 
-            // 🌟 اللوجو (بشكل احترافي)
             Container(
               margin: const EdgeInsets.only(bottom: 20),
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 color: Colors.white,
                 shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.08), // ظل ناعم جداً
-                    blurRadius: 20,
-                    spreadRadius: 2,
-                    offset: const Offset(0, 5),
-                  )
-                ],
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 20, spreadRadius: 2, offset: const Offset(0, 5))],
               ),
-              // لو الصورة خلفيتها غامقة، الـ Container دي هتديها شكل كارت فخم
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(100),
-                child: Image.asset(
-                  'assets/images/logo.png',
-                  width: 90,
-                  height: 90,
-                  fit: BoxFit.cover,
-                ),
+                child: Image.asset('assets/images/logo.png', width: 90, height: 90, fit: BoxFit.cover),
               ),
             ),
 
             Text(
-              _isError ? 'الرقم السري غير صحيح' : 'أدخل الرقم السري', 
-              style: TextStyle(
-                color: _isError ? AppColors.error : AppColors.textLight, 
-                fontSize: 15, 
-                fontWeight: FontWeight.w500
-              )
+              _isError 
+                ? (_isEnglish ? 'Incorrect PIN' : 'الرقم السري غير صحيح') 
+                : (_isEnglish ? 'Enter PIN' : 'أدخل الرقم السري'), 
+              style: TextStyle(color: _isError ? AppColors.error : AppColors.textLight, fontSize: 15, fontWeight: FontWeight.w500)
             ),
             const SizedBox(height: 30),
             
-            // دوائر الباسورد مع الاهتزاز
             AnimatedBuilder(
               animation: _shakeAnimation,
-              builder: (context, child) {
-                return Transform.translate(
-                  offset: Offset(_isError ? _shakeAnimation.value : 0, 0), 
-                  child: child
-                );
-              },
+              builder: (context, child) => Transform.translate(offset: Offset(_isError ? _shakeAnimation.value : 0, 0), child: child),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: List.generate(4, (index) {
@@ -191,7 +154,6 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
             ),
             const Spacer(),
             
-            // 🌟 الكيبورد (أزرار بيضاء بظل خفيف)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 40),
               child: Column(
@@ -207,23 +169,14 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                               if (btn == 'C') setState(() => _pin = "");
                               else if (btn == '<') {
                                 if (_pin.isNotEmpty) setState(() => _pin = _pin.substring(0, _pin.length - 1));
-                              } else {
-                                _onKeyPress(btn);
-                              }
+                              } else { _onKeyPress(btn); }
                             },
                             borderRadius: BorderRadius.circular(50),
                             child: Container(
                               width: 75, height: 75,
                               decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Colors.white,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(0.05), // ظل ناعم
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 4),
-                                  )
-                                ],
+                                shape: BoxShape.circle, color: Colors.white,
+                                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))],
                               ),
                               child: Center(
                                 child: btn == '<' 
@@ -239,13 +192,9 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
               ),
             ),
             
-            // زرار البصمة
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 20),
-              child: IconButton(
-                icon: const Icon(Icons.fingerprint, size: 65, color: AppColors.primary),
-                onPressed: _authenticateBiometrics,
-              ),
+              child: IconButton(icon: const Icon(Icons.fingerprint, size: 65, color: AppColors.primary), onPressed: _authenticateBiometrics),
             ),
           ],
         ),
