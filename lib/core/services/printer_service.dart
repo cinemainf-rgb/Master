@@ -12,7 +12,6 @@ class PrinterService {
   static String get printerName => _printerName;
   static bool get isConnected => _bt != null && _bt!.isConnected;
 
-  // ===== مقاسات نهائية - نفس مساحة القديم =====
   static const double _paperWidth = 384;
   static const double _logoWidth = 280;
   static const double _bodySize = 22;
@@ -24,8 +23,6 @@ class PrinterService {
   static const double _lineGap = 8;
   static const double _padding = 1;
   static const double _logoGap = 1;
-
-  // ============ الاتصال ============
 
   static Future<void> autoConnect() async {
     try {
@@ -75,8 +72,6 @@ class PrinterService {
     return false;
   }
 
-  // ============ طباعة أي صورة ============
-
   static Future<void> _sendBitmap(ui.Image image, {bool invert = false}) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     final byteData = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
@@ -118,8 +113,6 @@ class PrinterService {
     await _bt!.output.allSent;
   }
 
-  // ============ طباعة لوجو + كلام في صورة واحدة - قص الفراغ من كل الجهات ============
-
   static Future<void> _printWithLogo(List<String> lines) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
 
@@ -128,6 +121,8 @@ class PrinterService {
     double logoTop = 0;
     double logoLeft = 0;
     double logoWidth = 0;
+    double drawWidth = 0;
+    double drawHeight = 0;
 
     try {
       final ByteData data = await rootBundle.load('assets/images/logo.png');
@@ -156,11 +151,15 @@ class PrinterService {
         logoLeft = minX.toDouble();
         logoHeight = (maxY - minY).toDouble();
         logoWidth = (maxX - minX).toDouble();
+        // افرد اللوجو المقصوص عشان يملا الورقة - ده اللي كان ناقص
+        final scale = _logoWidth / logoWidth;
+        drawWidth = _logoWidth;
+        drawHeight = logoHeight * scale;
       }
     } catch (_) {}
 
     double totalHeight = _padding;
-    if (logoHeight > 0) totalHeight += logoHeight + _logoGap;
+    if (drawHeight > 0) totalHeight += drawHeight + _logoGap;
 
     final painters = <TextPainter>[];
     for (final line in lines) {
@@ -210,11 +209,11 @@ class PrinterService {
     canvas.drawRect(Rect.fromLTWH(0, 0, _paperWidth, totalHeight), Paint()..color = Colors.white);
 
     double y = _padding;
-    if (logoImg != null && logoHeight > 0 && logoWidth > 0) {
+    if (logoImg != null && drawHeight > 0 && logoWidth > 0) {
       final paint = Paint()..colorFilter = ColorFilter.matrix([-1, 0, 0, 0, 255, 0, -1, 0, 0, 255, 0, 0, -1, 0, 255, 0, 0, 0, 1, 0]);
-      final double x = (_paperWidth - logoWidth) / 2;
-      canvas.drawImageRect(logoImg, Rect.fromLTWH(logoLeft, logoTop, logoWidth, logoHeight), Rect.fromLTWH(x, y, logoWidth, logoHeight), paint);
-      y += logoHeight + _logoGap;
+      final double x = (_paperWidth - drawWidth) / 2;
+      canvas.drawImageRect(logoImg, Rect.fromLTWH(logoLeft, logoTop, logoWidth, logoHeight), Rect.fromLTWH(x, y, drawWidth, drawHeight), paint);
+      y += drawHeight + _logoGap;
     }
 
     for (final p in painters) {
@@ -239,8 +238,6 @@ class PrinterService {
     } catch (_) {}
   }
 
-  // ============ فاتورة الكاشير ============
-
   static Future<void> printReceipt({
     required String storeName,
     required List<Map<String, dynamic>> items,
@@ -263,8 +260,6 @@ class PrinterService {
       await _cut();
     } catch (_) {}
   }
-
-  // ============ إيصال المكنة ============
 
   static Future<void> printMachineReceipt({
     required String machineName,
@@ -294,12 +289,6 @@ class PrinterService {
       await _cut();
     } catch (_) {}
   }
-
-  // ============ كارت الشبكة - باقاتك من الكود الرئيسي ============
-  // 20 = 2 جيجا - 3 ايام
-  // 50 = 8 جيجا - 15 يوم
-  // 100 = 20 جيجا - 30 يوم
-  // 200 = 45 جيجا - 30 يوم
 
   static Future<void> printNetCard(
     String number,
