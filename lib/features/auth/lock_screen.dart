@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
+import '../../core/services/language_service.dart'; // 🌟
 import '../main_nav/main_nav_screen.dart';
 import 'dart:async';
 
@@ -15,7 +16,6 @@ class LockScreen extends StatefulWidget {
 class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   String _pin = "";
   bool _isError = false;
-  bool _isEnglish = false; // 🌟 متغير اللغة
   final LocalAuthentication _auth = LocalAuthentication();
   
   late AnimationController _shakeController;
@@ -56,7 +56,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
       final bool canAuthenticate = await _auth.canCheckBiometrics || await _auth.isDeviceSupported();
       if (!canAuthenticate) return;
       final bool didAuthenticate = await _auth.authenticate(
-        localizedReason: _isEnglish ? 'Unlock with fingerprint' : 'افتح التطبيق باستخدام البصمة',
+        localizedReason: LanguageService.isEnglish.value ? 'Unlock with fingerprint' : 'افتح التطبيق باستخدام البصمة',
         options: const AuthenticationOptions(stickyAuth: true, biometricOnly: true),
       );
       if (didAuthenticate) _goHome();
@@ -87,118 +87,123 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // 🌟 زرار اللغة
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-              child: Align(
-                alignment: Alignment.topRight,
-                child: TextButton(
-                  onPressed: () => setState(() => _isEnglish = !_isEnglish),
-                  child: Text(_isEnglish ? 'عربي' : 'EN', style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 16)),
+    return ValueListenableBuilder<bool>(
+      valueListenable: LanguageService.isEnglish,
+      builder: (context, isEnglish, child) {
+        return Scaffold(
+          backgroundColor: AppColors.background,
+          body: SafeArea(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // 🌟 زرار اللغة
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                  child: Align(
+                    alignment: Alignment.topRight,
+                    child: TextButton(
+                      onPressed: () => LanguageService.toggleLanguage(),
+                      child: Text(isEnglish ? 'عربي' : 'EN', style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 16)),
+                    ),
+                  ),
                 ),
-              ),
-            ),
 
-            const Spacer(),
-            
-            Text(_time, style: const TextStyle(color: AppColors.primary, fontSize: 72, fontWeight: FontWeight.w200, letterSpacing: -2)),
-            const SizedBox(height: 40),
+                const Spacer(),
+                
+                Text(_time, style: const TextStyle(color: AppColors.primary, fontSize: 72, fontWeight: FontWeight.w200, letterSpacing: -2)),
+                const SizedBox(height: 40),
 
-            Container(
-              margin: const EdgeInsets.only(bottom: 20),
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 20, spreadRadius: 2, offset: const Offset(0, 5))],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(100),
-                child: Image.asset('assets/images/logo.png', width: 90, height: 90, fit: BoxFit.cover),
-              ),
-            ),
+                Container(
+                  margin: const EdgeInsets.only(bottom: 20),
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 20, spreadRadius: 2, offset: const Offset(0, 5))],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(100),
+                    child: Image.asset('assets/images/logo.png', width: 90, height: 90, fit: BoxFit.cover),
+                  ),
+                ),
 
-            Text(
-              _isError 
-                ? (_isEnglish ? 'Incorrect PIN' : 'الرقم السري غير صحيح') 
-                : (_isEnglish ? 'Enter PIN' : 'أدخل الرقم السري'), 
-              style: TextStyle(color: _isError ? AppColors.error : AppColors.textLight, fontSize: 15, fontWeight: FontWeight.w500)
-            ),
-            const SizedBox(height: 30),
-            
-            AnimatedBuilder(
-              animation: _shakeAnimation,
-              builder: (context, child) => Transform.translate(offset: Offset(_isError ? _shakeAnimation.value : 0, 0), child: child),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(4, (index) {
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    margin: const EdgeInsets.symmetric(horizontal: 12),
-                    width: index < _pin.length ? 16 : 12, 
-                    height: index < _pin.length ? 16 : 12,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: _isError ? AppColors.error : (index < _pin.length ? AppColors.primary : Colors.transparent),
-                      border: Border.all(color: _isError ? AppColors.error : (index < _pin.length ? AppColors.primary : Colors.grey.shade400), width: 1.5),
-                    ),
-                  );
-                }),
-              ),
-            ),
-            const Spacer(),
-            
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 40),
-              child: Column(
-                children: [
-                  for (var row in [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['C', '0', '<']])
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: row.map((btn) {
-                        return Padding(
-                          padding: const EdgeInsets.all(8.0),
-                          child: InkWell(
-                            onTap: () {
-                              if (btn == 'C') setState(() => _pin = "");
-                              else if (btn == '<') {
-                                if (_pin.isNotEmpty) setState(() => _pin = _pin.substring(0, _pin.length - 1));
-                              } else { _onKeyPress(btn); }
-                            },
-                            borderRadius: BorderRadius.circular(50),
-                            child: Container(
-                              width: 75, height: 75,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle, color: Colors.white,
-                                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))],
+                Text(
+                  _isError 
+                    ? (isEnglish ? 'Incorrect PIN' : 'الرقم السري غير صحيح') 
+                    : (isEnglish ? 'Enter PIN' : 'أدخل الرقم السري'), 
+                  style: TextStyle(color: _isError ? AppColors.error : AppColors.textLight, fontSize: 15, fontWeight: FontWeight.w500)
+                ),
+                const SizedBox(height: 30),
+                
+                AnimatedBuilder(
+                  animation: _shakeAnimation,
+                  builder: (context, child) => Transform.translate(offset: Offset(_isError ? _shakeAnimation.value : 0, 0), child: child),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(4, (index) {
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        margin: const EdgeInsets.symmetric(horizontal: 12),
+                        width: index < _pin.length ? 16 : 12, 
+                        height: index < _pin.length ? 16 : 12,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _isError ? AppColors.error : (index < _pin.length ? AppColors.primary : Colors.transparent),
+                          border: Border.all(color: _isError ? AppColors.error : (index < _pin.length ? AppColors.primary : Colors.grey.shade400), width: 1.5),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+                const Spacer(),
+                
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 40),
+                  child: Column(
+                    children: [
+                      for (var row in [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['C', '0', '<']])
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: row.map((btn) {
+                            return Padding(
+                              padding: const EdgeInsets.all(8.0),
+                              child: InkWell(
+                                onTap: () {
+                                  if (btn == 'C') setState(() => _pin = "");
+                                  else if (btn == '<') {
+                                    if (_pin.isNotEmpty) setState(() => _pin = _pin.substring(0, _pin.length - 1));
+                                  } else { _onKeyPress(btn); }
+                                },
+                                borderRadius: BorderRadius.circular(50),
+                                child: Container(
+                                  width: 75, height: 75,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle, color: Colors.white,
+                                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))],
+                                  ),
+                                  child: Center(
+                                    child: btn == '<' 
+                                        ? const Icon(Icons.backspace_outlined, color: AppColors.primary)
+                                        : Text(btn, style: const TextStyle(color: AppColors.primary, fontSize: 28, fontWeight: FontWeight.w500)),
+                                  ),
+                                ),
                               ),
-                              child: Center(
-                                child: btn == '<' 
-                                    ? const Icon(Icons.backspace_outlined, color: AppColors.primary)
-                                    : Text(btn, style: const TextStyle(color: AppColors.primary, fontSize: 28, fontWeight: FontWeight.w500)),
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                ],
-              ),
+                            );
+                          }).toList(),
+                        ),
+                    ],
+                  ),
+                ),
+                
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: IconButton(icon: const Icon(Icons.fingerprint, size: 65, color: AppColors.primary), onPressed: _authenticateBiometrics),
+                ),
+              ],
             ),
-            
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 20),
-              child: IconButton(icon: const Icon(Icons.fingerprint, size: 65, color: AppColors.primary), onPressed: _authenticateBiometrics),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
