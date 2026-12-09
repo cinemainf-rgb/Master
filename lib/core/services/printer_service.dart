@@ -14,13 +14,13 @@ class PrinterService {
 
   // ===== مقاسات ثابتة متناسقة =====
   static const double _paperWidth = 384;
-  static const double _logoWidth = 150;
-  static const double _titleSize = 24;
-  static const double _bodySize = 21;
-  static const double _numberSize = 36;
-  static const double _footerSize = 18;
-  static const double _lineGap = 6;
-  static const double _padding = 8;
+  static const double _logoWidth = 280;
+  static const double _titleSize = 28;
+  static const double _bodySize = 26;
+  static const double _numberSize = 62;
+  static const double _footerSize = 22;
+  static const double _lineGap = 8;
+  static const double _padding = 6;
 
   // ============ الاتصال ============
 
@@ -275,10 +275,8 @@ class PrinterService {
     } catch (_) {}
   }
 
-  // ============ كارت الشبكة - Fazlaka Wifi ============
-  // مثال: printNetCard('1079477', '20', '2 جيجا', '3 ايام')
-  // مثال: printNetCard('1234567', '30', '5 جيجا', '7 ايام')
-  // لو ناديت عليها بـ 3 حاجات بس الصلاحية هتبقى 3 ايام لوحدها
+  // ============ كارت الشبكة - زي الصورة + التظبيطات ============
+  // مثال: printNetCard('9497919', '20', '2GB', '3 ايام')
 
   static Future<void> printNetCard(
     String number,
