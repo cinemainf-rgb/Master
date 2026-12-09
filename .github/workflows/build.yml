@@ -92,13 +92,15 @@ jobs:
           import pathlib
           p = pathlib.Path("fazlaka_master/android/app/build.gradle.kts")
           text = p.read_text()
+          if "import java.util.Properties" not in text:
+              text = "import java.util.Properties\nimport java.io.FileInputStream\n" + text
           if "keystoreProperties" not in text:
               text = text.replace(
                   "android {",
-                  """val keystoreProperties = java.util.Properties()
+                  """val keystoreProperties = Properties()
           val keystorePropertiesFile = rootProject.file("key.properties")
           if (keystorePropertiesFile.exists()) {
-              keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
+              keystoreProperties.load(FileInputStream(keystorePropertiesFile))
           }
 
           android {""",
