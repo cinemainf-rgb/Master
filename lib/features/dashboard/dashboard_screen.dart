@@ -3,7 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
-import '../auth/lock_screen.dart'; // 🌟 عشان زرار الخروج
+import '../auth/lock_screen.dart'; 
 import '../network/network_screen.dart';
 import '../wallets/wallets_screen.dart';
 import '../sales/sales_screen.dart';
@@ -18,10 +18,12 @@ import '../reports/reports_screen.dart';
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
   @override
-  State<DashboardScreen> createState() => _DashboardScreenState();
+  // 🌟 جعلنا الـ State عام (Public) عشان نقدر ننادي عليه
+  State<DashboardScreen> createState() => DashboardScreenState(); 
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+// 🌟 شيلنا الـ _ من الاسم
+class DashboardScreenState extends State<DashboardScreen> {
   bool _hide = false;
   double _totalAssets = 0.0;
   int _alertsCount = 0;
@@ -42,11 +44,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
-    _loadData();
+    loadData(); // 🌟 نادينا على الدالة الجديدة
   }
 
-  Future<void> _loadData() async {
+  // 🌟 دالة عامة عشان الشريط السفلي ينادي عليها
+  Future<void> loadData() async {
     final sp = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _totalAssets = DbService.getTotalAssets();
       _alertsCount = DbService.getAlerts().length;
@@ -95,12 +99,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       body: SafeArea(
         child: RefreshIndicator(
           color: AppColors.primary,
-          onRefresh: () async => _loadData(),
+          onRefresh: () async => loadData(), // 🌟 استخدمنا الدالة
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             child: Column(
               children: [
-                // الهيدر (اللوجو + الخروج + العين + الجرس)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: Row(
@@ -119,7 +122,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                       Row(
                         children: [
-                          // 🌟 زرار الخروج
                           IconButton(
                             icon: const Icon(Icons.logout, color: AppColors.error),
                             onPressed: () async {
@@ -136,7 +138,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 icon: const Icon(Icons.notifications, color: AppColors.primary, size: 28),
                                 onPressed: () async {
                                   await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
-                                  _loadData();
+                                  loadData();
                                 },
                               ),
                               if (_alertsCount > 0)
@@ -151,8 +153,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ],
                   ),
                 ),
-
-                // كارت إجمالي الأصول
                 GestureDetector(
                   onTap: _showAssetsBreakdown,
                   child: Container(
@@ -172,8 +172,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   ),
                 ),
-
-                // البحث
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: TextField(
@@ -185,23 +183,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-
-                // الأزرار الكبيرة
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(
                     children: [
-                      _buildBigBtn('الشبكة', Icons.wifi, Colors.cyan, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const NetworkScreen())); _loadData(); }),
+                      _buildBigBtn('الشبكة', Icons.wifi, Colors.cyan, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const NetworkScreen())); loadData(); }),
                       const SizedBox(width: 12),
-                      _buildBigBtn('المحافظ', Icons.account_balance_wallet, Colors.deepPurple, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen())); _loadData(); }),
+                      _buildBigBtn('المحافظ', Icons.account_balance_wallet, Colors.deepPurple, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen())); loadData(); }),
                       const SizedBox(width: 12),
-                      _buildBigBtn('المبيعات', Icons.storefront, Colors.green, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesScreen())); _loadData(); }),
+                      _buildBigBtn('المبيعات', Icons.storefront, Colors.green, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesScreen())); loadData(); }),
                     ],
                   ),
                 ),
                 const SizedBox(height: 24),
-
-                // المفضلة
                 const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerRight, child: Text('الفئات المفضلة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary)))),
                 const SizedBox(height: 12),
                 Padding(
@@ -213,7 +207,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     itemBuilder: (context, index) {
                       final s = favoriteServices[index];
                       return InkWell(
-                        onTap: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => s['screen'])); _loadData(); },
+                        onTap: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => s['screen'])); loadData(); },
                         borderRadius: BorderRadius.circular(16),
                         child: Container(
                           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.black12)),
