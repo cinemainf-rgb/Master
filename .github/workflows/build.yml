@@ -38,6 +38,15 @@ jobs:
             echo "⚠️ No assets folder"
           fi
           
+      - name: Create Release Keystore
+        run: |
+          keytool -genkey -v -keystore fazlaka_master/android/app/release.keystore -alias fazlaka -keyalg RSA -keysize 2048 -validity 10000 -storepass Fazlaka123 -keypass Fazlaka123 -dname "CN=Fazlaka, OU=Fazlaka, O=Fazlaka, L=Cairo, ST=Cairo, C=EG"
+          echo "storePassword=Fazlaka123" > fazlaka_master/android/key.properties
+          echo "keyPassword=Fazlaka123" >> fazlaka_master/android/key.properties
+          echo "keyAlias=fazlaka" >> fazlaka_master/android/key.properties
+          echo "storeFile=release.keystore" >> fazlaka_master/android/key.properties
+          echo "✅ Release Keystore Created"
+
       - name: Fix Android Manifest (Permissions & Label)
         run: |
           MANIFEST="fazlaka_master/android/app/src/main/AndroidManifest.xml"
@@ -62,12 +71,18 @@ jobs:
           flutter pub get
           flutter build apk --release
 
-      - name: Get SHA1
+      - name: Get SHA1 - Release Keystore
         run: |
-          keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep SHA1
+          keytool -list -v -keystore fazlaka_master/android/app/release.keystore -alias fazlaka -storepass Fazlaka123 -keypass Fazlaka123 | grep SHA1
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Fazlaka-Master-Foundation
           path: fazlaka_master/build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Upload Keystore - احفظه عندك
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fazlaka-Release-Keystore
+          path: fazlaka_master/android/app/release.keystore
