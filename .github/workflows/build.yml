@@ -37,15 +37,29 @@ jobs:
           else
             echo "⚠️ No assets folder"
           fi
-          
+          if [ -f "google-services.json" ]; then
+            cp google-services.json fazlaka_master/android/app/google-services.json
+            echo "✅ google-services.json copied to fazlaka_master/android/app/google-services.json"
+          else
+            echo "⚠️ google-services.json NOT FOUND in repo root"
+          fi
+          echo "classpath 'com.google.gms:google-services:4.4.2'" >> fazlaka_master/android/build.gradle
+          echo "apply plugin: 'com.google.gms.google-services'" >> fazlaka_master/android/app/build.gradle
+          echo "✅ Google Services Plugin added"
+
       - name: Create Release Keystore
         run: |
-          keytool -genkey -v -keystore fazlaka_master/android/app/release.keystore -alias fazlaka -keyalg RSA -keysize 2048 -validity 10000 -storepass Fazlaka123 -keypass Fazlaka123 -dname "CN=Fazlaka, OU=Fazlaka, O=Fazlaka, L=Cairo, ST=Cairo, C=EG"
+          if [ -f "release.keystore" ]; then
+            cp release.keystore fazlaka_master/android/app/release.keystore
+            echo "✅ Reused existing release.keystore"
+          else
+            keytool -genkey -v -keystore fazlaka_master/android/app/release.keystore -alias fazlaka -keyalg RSA -keysize 2048 -validity 10000 -storepass Fazlaka123 -keypass Fazlaka123 -dname "CN=Fazlaka, OU=Fazlaka, O=Fazlaka, L=Cairo, ST=Cairo, C=EG"
+            echo "✅ New Release Keystore Created"
+          fi
           echo "storePassword=Fazlaka123" > fazlaka_master/android/key.properties
           echo "keyPassword=Fazlaka123" >> fazlaka_master/android/key.properties
           echo "keyAlias=fazlaka" >> fazlaka_master/android/key.properties
           echo "storeFile=release.keystore" >> fazlaka_master/android/key.properties
-          echo "✅ Release Keystore Created"
 
       - name: Fix Android Manifest (Permissions & Label)
         run: |
