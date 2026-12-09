@@ -12,6 +12,16 @@ class PrinterService {
   static String get printerName => _printerName;
   static bool get isConnected => _bt != null && _bt!.isConnected;
 
+  // ===== مقاسات ثابتة متناسقة =====
+  static const double _paperWidth = 384;
+  static const double _logoWidth = 150;
+  static const double _titleSize = 24;
+  static const double _bodySize = 21;
+  static const double _numberSize = 36;
+  static const double _footerSize = 18;
+  static const double _lineGap = 6;
+  static const double _padding = 8;
+
   // ============ الاتصال ============
 
   static Future<void> autoConnect() async {
@@ -62,7 +72,7 @@ class PrinterService {
     return false;
   }
 
-  // ============ قلب الطباعة - طباعة أي صورة ============
+  // ============ طباعة أي صورة ============
 
   static Future<void> _sendBitmap(ui.Image image, {bool invert = false}) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
@@ -84,17 +94,13 @@ class PrinterService {
 
             bool isBlack;
             if (invert) {
-              // للوجو بس: حروفه بيضا وخلفيته سودة
-              // فبنعكسه: الأبيض يبقى حبر أسود، والأسود يبقى ورق أبيض
+              // اللوجو: حروفه بيضا وخلفيته سودة -> بنعكسه
               isBlack = alpha < 50 || gray > 100;
             } else {
-              // للكلام العادي: الأسود يبقى حبر أسود
+              // الكلام: أسود على أبيض
               isBlack = alpha > 50 && gray < 150;
             }
-
-            if (isBlack) {
-              b |= (0x80 >> bit);
-            }
+            if (isBlack) b |= (0x80 >> bit);
           }
         }
         mono.add(b);
@@ -102,8 +108,8 @@ class PrinterService {
     }
 
     final bytes = <int>[];
-    bytes.addAll([0x1B, 0x40]); // Reset
-    bytes.addAll([0x1B, 0x61, 0x01]); // Center
+    bytes.addAll([0x1B, 0x40]);
+    bytes.addAll([0x1B, 0x61, 0x01]);
     bytes.addAll([0x1D, 0x76, 0x30, 0x00, bytesPerRow & 0xFF, 0, h & 0xFF, h >> 8]);
     bytes.addAll(mono);
     bytes.addAll([0x0A]);
@@ -112,14 +118,14 @@ class PrinterService {
     await _bt!.output.allSent;
   }
 
-  // ============ اللوجو - حروفه بيضا وخلفيته سودة فبنعكسه ============
+  // ============ اللوجو ============
 
   static Future<void> _printLogo() async {
     try {
       final ByteData data = await rootBundle.load('assets/images/logo.png');
       final ui.Codec codec = await ui.instantiateImageCodec(
         data.buffer.asUint8List(),
-        targetWidth: 200,
+        targetWidth: _logoWidth.toInt(),
       );
       final ui.FrameInfo fi = await codec.getNextFrame();
       await _sendBitmap(fi.image, invert: true);
@@ -128,71 +134,88 @@ class PrinterService {
     }
   }
 
-  // ============ تحويل أي سطور لصورة وطباعتها ============
-  // دي اللي بتصلح العربي والأرقام والانجليزي
+  // ============ رسم السطور بصورة متناسقة ============
 
   static Future<void> _printLinesAsImage(List<String> lines) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
 
-    const double width = 384; // عرض ورقة 58mm
-    const double padding = 10;
-
-    double totalHeight = padding;
+    double totalHeight = _padding;
     final painters = <TextPainter>[];
 
     for (final line in lines) {
       final isArabic = RegExp(r'[\u0600-\u06FF]').hasMatch(line);
       final isOnlyNumber = RegExp(r'^[0-9]+$').hasMatch(line.trim());
-      final isTitle = line == lines.first && isArabic;
+      final isTitle = line == lines.first;
+      final isFooter = line.toLowerCase().contains('fazlaka');
+      final isDivider = line.startsWith('---');
+
+      double fontSize;
+      FontWeight weight;
+      if (isDivider) {
+        fontSize = _bodySize;
+        weight = FontWeight.normal;
+      } else if (isOnlyNumber) {
+        fontSize = _numberSize;
+        weight = FontWeight.bold;
+      } else if (isTitle) {
+        fontSize = _titleSize;
+        weight = FontWeight.bold;
+      } else if (isFooter) {
+        fontSize = _footerSize;
+        weight = FontWeight.normal;
+      } else {
+        fontSize = _bodySize;
+        weight = FontWeight.normal;
+      }
 
       final painter = TextPainter(
         text: TextSpan(
           text: line,
           style: TextStyle(
             color: Colors.black,
-            fontSize: isOnlyNumber ? 48 : (isTitle ? 30 : 26),
-            fontWeight: (isOnlyNumber || isTitle) ? FontWeight.bold : FontWeight.normal,
+            fontSize: fontSize,
+            fontWeight: weight,
           ),
         ),
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
         textAlign: TextAlign.center,
       );
-      painter.layout(maxWidth: width - padding * 2);
+      painter.layout(maxWidth: _paperWidth - _padding * 2);
       painters.add(painter);
-      totalHeight += painter.height + 8;
+      totalHeight += painter.height + _lineGap;
     }
 
     final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, width, totalHeight));
+    final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, _paperWidth, totalHeight));
     canvas.drawRect(
-      Rect.fromLTWH(0, 0, width, totalHeight),
+      Rect.fromLTWH(0, 0, _paperWidth, totalHeight),
       Paint()..color = Colors.white,
     );
 
-    double y = padding;
+    double y = _padding;
     for (final p in painters) {
-      final double x = (width - p.width) / 2;
+      final double x = (_paperWidth - p.width) / 2;
       p.paint(canvas, Offset(x, y));
-      y += p.height + 8;
+      y += p.height + _lineGap;
     }
 
     final picture = recorder.endRecording();
-    final img = await picture.toImage(width.toInt(), totalHeight.toInt());
-    await _sendBitmap(img); // الكلام من غير عكس
+    final img = await picture.toImage(_paperWidth.toInt(), totalHeight.toInt());
+    await _sendBitmap(img);
   }
 
   static Future<void> _cut() async {
     try {
       final bytes = <int>[];
-      bytes.addAll([0x0A, 0x0A, 0x0A]);
-      bytes.addAll([0x1D, 0x56, 0x00]); // قص
+      bytes.addAll([0x0A, 0x0A]);
+      bytes.addAll([0x1D, 0x56, 0x00]);
       _bt!.output.add(Uint8List.fromList(bytes));
       await _bt!.output.allSent;
       await Future.delayed(const Duration(milliseconds: 800));
     } catch (_) {}
   }
 
-  // ============ فاتورة الكاشير ============
+  // ============ فاتورة الكاشير - Fazlaka Center ============
 
   static Future<void> printReceipt({
     required String storeName,
@@ -203,7 +226,6 @@ class PrinterService {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
       await _printLogo();
-
       final lines = <String>[];
       lines.add(storeName);
       lines.add(date);
@@ -213,14 +235,13 @@ class PrinterService {
       }
       lines.add('------------------------------');
       lines.add('Total: $total');
-      lines.add('Thank You!');
-
+      lines.add('Fazlaka Center');
       await _printLinesAsImage(lines);
       await _cut();
     } catch (_) {}
   }
 
-  // ============ إيصال المكنة ============
+  // ============ إيصال المكنة - Fazlaka Pay ============
 
   static Future<void> printMachineReceipt({
     required String machineName,
@@ -233,7 +254,6 @@ class PrinterService {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
       await _printLogo();
-
       final total = amount + commission;
       final dateStr = DateTime.now().toString().substring(0, 19);
       final txId = DateTime.now().millisecondsSinceEpoch.toString();
@@ -248,25 +268,29 @@ class PrinterService {
         'رقم العميل: $number',
         'الوقت: $dateStr',
         '------------------------------',
-        'Powered by Fazlaka',
+        'Fazlaka Pay',
       ]);
       await _cut();
     } catch (_) {}
   }
 
-  // ============ كارت الشبكة ============
+  // ============ كارت الشبكة - Fazlaka Wifi ============
+  // مثال: printNetCard('7226926', '20', '2 جيجا', '3 ايام')
+  // مثال: printNetCard('1234567', '30', '5 جيجا', '7 ايام')
 
-  static Future<void> printNetCard(String number, String profile, String quota) async {
+  static Future<void> printNetCard(
+    String number,
+    String price,
+    String quota,
+    String validity,
+  ) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
       await _printLogo();
       await _printLinesAsImage([
-        'كارت شبكة',
-        '------------------------------',
         number,
-        'Price: $profile | Quota: ${quota}GB',
-        '------------------------------',
-        'Thank You!',
+        'السعر: $price  |  الباقة: $quota  |  الصلاحية: $validity',
+        'Fazlaka Wifi',
       ]);
       await _cut();
     } catch (_) {}
