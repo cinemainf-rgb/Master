@@ -242,6 +242,7 @@ class PrinterService {
   }
 
   // ============ إيصال المكنة - Fazlaka Pay ============
+  // الترتيب: لوجو فوق - تحته اسم المكنة - بعد كده باقي البيانات
 
   static Future<void> printMachineReceipt({
     required String machineName,
@@ -275,15 +276,16 @@ class PrinterService {
   }
 
   // ============ كارت الشبكة - Fazlaka Wifi ============
-  // مثال: printNetCard('7226926', '20', '2 جيجا', '3 ايام')
-  // مثال: printNetCard('1234567', '30', '5 جيجا', '7 ايام')
+  // بتشتغل بالطريقتين:
+  // القديمة: printNetCard('7226926', '20', '2 جيجا')
+  // الجديدة: printNetCard('7226926', '20', '2 جيجا', '3 ايام')
 
   static Future<void> printNetCard(
     String number,
     String price,
-    String quota,
-    String validity,
-  ) async {
+    String quota, [
+    String validity = '3 ايام',
+  ]) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
       await _printLogo();
