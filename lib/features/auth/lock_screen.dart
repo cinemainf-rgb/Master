@@ -12,22 +12,29 @@ class LockScreen extends StatefulWidget {
   State<LockScreen> createState() => _LockScreenState();
 }
 
-class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateMixin {
+class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   String _pin = "";
   bool _isError = false;
   final LocalAuthentication _auth = LocalAuthentication();
   
   late AnimationController _shakeController;
+  late Animation<double> _shakeAnimation;
   late Timer _timer;
   String _time = "";
 
   @override
   void initState() {
     super.initState();
-    // أنيميشن الاهتزاز عند الخطأ
-    _shakeController = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
     
-    // تحديث الساعة
+    // 🌟 اهتزاز احترافي (3 حركات)
+    _shakeController = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+    _shakeAnimation = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0.0, end: 10.0), weight: 1),
+      TweenSequenceItem(tween: Tween(begin: 10.0, end: -10.0), weight: 2),
+      TweenSequenceItem(tween: Tween(begin: -10.0, end: 6.0), weight: 2),
+      TweenSequenceItem(tween: Tween(begin: 6.0, end: 0.0), weight: 1),
+    ]).animate(_shakeController);
+
     _updateTime();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _updateTime());
   }
@@ -64,6 +71,7 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
 
   void _onKeyPress(String val) {
     if (_pin.length < 4) {
+      HapticFeedback.lightImpact();
       setState(() {
         _pin += val;
         _isError = false;
@@ -76,7 +84,7 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
         _goHome();
       } else {
         HapticFeedback.vibrate();
-        _shakeController.forward(from: 0); // تشغيل الاهتزاز
+        _shakeController.forward(from: 0); 
         setState(() {
           _pin = "";
           _isError = true;
@@ -98,126 +106,148 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        // خلفية متدرجة فخمة
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF0F3D3A), Color(0xFF0A2A27)],
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Spacer(),
-              
-              // الساعة
-              Text(_time, style: const TextStyle(color: Colors.white, fontSize: 60, fontWeight: FontWeight.w200, letterSpacing: 2)),
-              const SizedBox(height: 10),
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Spacer(),
+            
+            // 🌟 الساعة (خط رفيع وكبير)
+            Text(
+              _time, 
+              style: const TextStyle(
+                color: AppColors.primary, 
+                fontSize: 72, 
+                fontWeight: FontWeight.w200, // خط نحيف جداً للفخامة
+                letterSpacing: -2,
+              )
+            ),
+            const SizedBox(height: 40),
 
-              // اللوجو الفخم
-              Container(
-                margin: const EdgeInsets.only(bottom: 30),
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.05), // تأثير زجاجي
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white.withOpacity(0.1), width: 1),
-                  boxShadow: [BoxShadow(color: AppColors.gold.withOpacity(0.1), blurRadius: 30, spreadRadius: 10)],
-                ),
+            // 🌟 اللوجو (بشكل احترافي)
+            Container(
+              margin: const EdgeInsets.only(bottom: 20),
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.08), // ظل ناعم جداً
+                    blurRadius: 20,
+                    spreadRadius: 2,
+                    offset: const Offset(0, 5),
+                  )
+                ],
+              ),
+              // لو الصورة خلفيتها غامقة، الـ Container دي هتديها شكل كارت فخم
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(100),
                 child: Image.asset(
                   'assets/images/logo.png',
-                  width: 100,
-                  height: 100,
-                  fit: BoxFit.contain,
+                  width: 90,
+                  height: 90,
+                  fit: BoxFit.cover,
                 ),
               ),
+            ),
 
-              Text(_isError ? 'الرقم السري غير صحيح' : 'أدخل الرقم السري', style: TextStyle(color: _isError ? Colors.redAccent : Colors.white70, fontSize: 16)),
-              const SizedBox(height: 30),
-              
-              // دوائر الباسورد مع اهتزاز
-              AnimatedBuilder(
-                animation: _shakeController,
-                builder: (context, child) {
-                  final offset = _shakeController.value < 0.5 
-                      ? (_shakeController.value * 4 - 1) * 10 
-                      : (1 - _shakeController.value) * 2 * 10;
-                  return Transform.translate(offset: Offset(_isError ? offset : 0, 0), child: child);
-                },
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(4, (index) {
-                    return AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      margin: const EdgeInsets.symmetric(horizontal: 12),
-                      width: index < _pin.length ? 18 : 14, 
-                      height: index < _pin.length ? 18 : 14,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: _isError ? Colors.redAccent : (index < _pin.length ? AppColors.gold : Colors.transparent),
-                        border: Border.all(color: _isError ? Colors.redAccent : (index < _pin.length ? AppColors.gold : Colors.white38), width: 1.5),
-                      ),
-                    );
-                  }),
-                ),
+            Text(
+              _isError ? 'الرقم السري غير صحيح' : 'أدخل الرقم السري', 
+              style: TextStyle(
+                color: _isError ? AppColors.error : AppColors.textLight, 
+                fontSize: 15, 
+                fontWeight: FontWeight.w500
+              )
+            ),
+            const SizedBox(height: 30),
+            
+            // دوائر الباسورد مع الاهتزاز
+            AnimatedBuilder(
+              animation: _shakeAnimation,
+              builder: (context, child) {
+                return Transform.translate(
+                  offset: Offset(_isError ? _shakeAnimation.value : 0, 0), 
+                  child: child
+                );
+              },
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(4, (index) {
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    margin: const EdgeInsets.symmetric(horizontal: 12),
+                    width: index < _pin.length ? 16 : 12, 
+                    height: index < _pin.length ? 16 : 12,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: _isError ? AppColors.error : (index < _pin.length ? AppColors.primary : Colors.transparent),
+                      border: Border.all(color: _isError ? AppColors.error : (index < _pin.length ? AppColors.primary : Colors.grey.shade400), width: 1.5),
+                    ),
+                  );
+                }),
               ),
-              const Spacer(),
-              
-              // الكيبورد
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 30),
-                child: Column(
-                  children: [
-                    for (var row in [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['C', '0', '<']])
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: row.map((btn) {
-                          return Padding(
-                            padding: const EdgeInsets.all(8.0),
-                            child: InkWell(
-                              onTap: () {
-                                if (btn == 'C') setState(() => _pin = "");
-                                else if (btn == '<') {
-                                  if (_pin.isNotEmpty) setState(() => _pin = _pin.substring(0, _pin.length - 1));
-                                } else {
-                                  _onKeyPress(btn);
-                                }
-                              },
-                              borderRadius: BorderRadius.circular(50),
-                              child: Container(
-                                width: 75, height: 75,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Colors.white.withOpacity(0.1),
-                                  border: Border.all(color: Colors.white.withOpacity(0.05)),
-                                ),
-                                child: Center(
-                                  child: btn == '<' 
-                                      ? const Icon(Icons.backspace_outlined, color: Colors.white)
-                                      : Text(btn, style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w400)),
-                                ),
+            ),
+            const Spacer(),
+            
+            // 🌟 الكيبورد (أزرار بيضاء بظل خفيف)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 40),
+              child: Column(
+                children: [
+                  for (var row in [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['C', '0', '<']])
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: row.map((btn) {
+                        return Padding(
+                          padding: const EdgeInsets.all(8.0),
+                          child: InkWell(
+                            onTap: () {
+                              if (btn == 'C') setState(() => _pin = "");
+                              else if (btn == '<') {
+                                if (_pin.isNotEmpty) setState(() => _pin = _pin.substring(0, _pin.length - 1));
+                              } else {
+                                _onKeyPress(btn);
+                              }
+                            },
+                            borderRadius: BorderRadius.circular(50),
+                            child: Container(
+                              width: 75, height: 75,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.05), // ظل ناعم
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 4),
+                                  )
+                                ],
+                              ),
+                              child: Center(
+                                child: btn == '<' 
+                                    ? const Icon(Icons.backspace_outlined, color: AppColors.primary)
+                                    : Text(btn, style: const TextStyle(color: AppColors.primary, fontSize: 28, fontWeight: FontWeight.w500)),
                               ),
                             ),
-                          );
-                        }).toList(),
-                      ),
-                  ],
-                ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                ],
               ),
-              
-              // زرار البصمة
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 20),
-                child: IconButton(
-                  icon: const Icon(Icons.fingerprint, size: 65, color: AppColors.goldLight),
-                  onPressed: _authenticateBiometrics,
-                ),
+            ),
+            
+            // زرار البصمة
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: IconButton(
+                icon: const Icon(Icons.fingerprint, size: 65, color: AppColors.primary),
+                onPressed: _authenticateBiometrics,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
