@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../dashboard/dashboard_screen.dart';
-import '../services/services_screen.dart'; // هنعمله في الخطوة الجاية
+import '../services/services_screen.dart';
 import '../reports/reports_screen.dart';
-import '../settings/settings_screen.dart'; // أو الحساب
+import '../settings/settings_screen.dart';
 
 class MainNavScreen extends StatefulWidget {
   const MainNavScreen({super.key});
@@ -13,19 +13,23 @@ class MainNavScreen extends StatefulWidget {
 
 class _MainNavScreenState extends State<MainNavScreen> {
   int _currentIndex = 0;
-
-  final List<Widget> _screens = const [
-    DashboardScreen(),
-    ServicesScreen(), // شاشة الخدمات
-    ReportsScreen(),  // التقارير
-    SettingsScreen(), // الحساب والإعدادات
-  ];
+  
+  // 🌟 مفتاح سحري عشان ننادي على الداشبورد ونحدثها
+  final GlobalKey<DashboardScreenState> _dashboardKey = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: IndexedStack(index: _currentIndex, children: _screens),
+      body: IndexedStack(
+        index: _currentIndex, 
+        children: [
+          DashboardScreen(key: _dashboardKey), // 🌟 ربطنا المفتاح هنا
+          const ServicesScreen(),
+          const ReportsScreen(),
+          const SettingsScreen(),
+        ]
+      ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: Colors.white,
@@ -39,7 +43,13 @@ class _MainNavScreenState extends State<MainNavScreen> {
             unselectedItemColor: Colors.grey,
             type: BottomNavigationBarType.fixed,
             elevation: 0,
-            onTap: (index) => setState(() => _currentIndex = index),
+            onTap: (index) {
+              setState(() => _currentIndex = index);
+              // 🌟 لو داس على الرئيسية، نحدث الداتا
+              if (index == 0) {
+                _dashboardKey.currentState?.loadData();
+              }
+            },
             items: const [
               BottomNavigationBarItem(icon: Icon(Icons.home_filled), label: 'الرئيسية'),
               BottomNavigationBarItem(icon: Icon(Icons.grid_view_rounded), label: 'خدمات'),
