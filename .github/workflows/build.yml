@@ -39,13 +39,10 @@ jobs:
           fi
           if [ -f "google-services.json" ]; then
             cp google-services.json fazlaka_master/android/app/google-services.json
-            echo "✅ google-services.json copied to fazlaka_master/android/app/google-services.json"
+            echo "✅ google-services.json copied"
           else
-            echo "⚠️ google-services.json NOT FOUND in repo root"
+            echo "⚠️ google-services.json NOT FOUND"
           fi
-          echo "classpath 'com.google.gms:google-services:4.4.2'" >> fazlaka_master/android/build.gradle
-          echo "apply plugin: 'com.google.gms.google-services'" >> fazlaka_master/android/app/build.gradle
-          echo "✅ Google Services Plugin added"
 
       - name: Create Release Keystore
         run: |
@@ -95,7 +92,7 @@ jobs:
           name: Fazlaka-Master-Foundation
           path: fazlaka_master/build/app/outputs/flutter-apk/app-release.apk
 
-      - name: Upload Keystore - احفظه عندك
+      - name: Upload Keystore
         uses: actions/upload-artifact@v4
         with:
           name: Fazlaka-Release-Keystore
