@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:http/http.dart' as http;
@@ -8,13 +9,27 @@ import 'package:hive_flutter/hive_flutter.dart';
 class GoogleDriveService {
   static final GoogleSignIn _googleSignIn = GoogleSignIn(
     scopes: [drive.DriveApi.driveAppdataScope],
-    // serverClientId: 'حط الكود بتاعك هنا لو حبيت'
+    // 🌟 هنا هتحط الـ Web Client ID (مش الـ Android) عشان تسجيل الدخول يشتغل
+    // مثال: '1234567890-abcdefg.apps.googleusercontent.com'
+    serverClientId: 'حط هنا الـ Web Client ID بتاعك - مش الـ Android',
   );
 
-  static Future<bool> backupData() async {
+  // التحقق من حساب جوجل (يستخدم في شاشة القفل لنسيان الرقم السري)
+  static Future<bool> verifyGoogleAccount() async {
+    try {
+      final account = await _googleSignIn.signIn();
+      return account != null;
+    } catch (e) {
+      debugPrint('Google Auth Error: $e');
+      return false;
+    }
+  }
+
+  // عمل نسخة احتياطية
+  static Future<String?> backupData() async {
     try {
       final account = await _googleSignIn.signInSilently() ?? await _googleSignIn.signIn();
-      if (account == null) return false;
+      if (account == null) return 'تم إلغاء تسجيل الدخول';
 
       final authHeaders = await account.authHeaders;
       final authenticateClient = GoogleAuthClient(authHeaders);
@@ -23,11 +38,18 @@ class GoogleDriveService {
       final prefs = await SharedPreferences.getInstance();
       final Map<String, dynamic> allData = {};
       
+      // حفظ إعدادات البرنامج
       for (var key in prefs.getKeys()) {
         allData['pref_$key'] = prefs.get(key);
       }
 
-      final boxes = ['wallets', 'customers', 'transactions', 'products', 'expenses', 'settings', 'net_cards'];
+      // حفظ كل جداول قاعدة البيانات (Hive)
+      final boxes = [
+        'wallets', 'customers', 'transactions', 'products', 
+        'expenses', 'settings', 'net_cards', 'machines', 
+        'machine_ops', 'audit_logs'
+      ];
+      
       for (var boxName in boxes) {
         if (Hive.isBoxOpen(boxName)) {
           final box = Hive.box(boxName);
@@ -42,29 +64,33 @@ class GoogleDriveService {
       final drive.File file = drive.File()..name = 'fazlaka_backup.json'..parents = ['appDataFolder'];
 
       if (fileList.files != null && fileList.files!.isNotEmpty) {
+        // لو الملف موجود، بنحدثه
         await driveApi.files.update(drive.File(), fileList.files!.first.id!, uploadMedia: drive.Media(Stream.value(fileContent), fileContent.length));
       } else {
+        // لو مش موجود، بنعمله جديد
         await driveApi.files.create(file, uploadMedia: drive.Media(Stream.value(fileContent), fileContent.length));
       }
-      return true;
+      return null; // نجحت
     } catch (e) {
-      return false;
+      debugPrint('Backup Error: $e');
+      return e.toString(); // بيرجع الخطأ عشان يظهر في الشاشة
     }
   }
 
-  static Future<bool> restoreData() async {
+  // استعادة النسخة الاحتياطية
+  static Future<String?> restoreData() async {
     try {
       final account = await _googleSignIn.signInSilently() ?? await _googleSignIn.signIn();
-      if (account == null) return false;
+      if (account == null) return 'تم إلغاء تسجيل الدخول';
 
       final authHeaders = await account.authHeaders;
       final driveApi = drive.DriveApi(GoogleAuthClient(authHeaders));
 
       final fileList = await driveApi.files.list(q: "name='fazlaka_backup.json' and trashed=false", spaces: 'appDataFolder');
-      if (fileList.files == null || fileList.files!.isEmpty) return false;
+      if (fileList.files == null || fileList.files!.isEmpty) return 'مفيش نسخة احتياطية محفوظة';
 
-      final file = await driveApi.files.get(fileList.files!.first.id!, downloadOptions: drive.DownloadOptions.fullMedia) as drive.File;
-      final media = file as drive.Media;
+      // 🌟 التصحيح هنا: إرجاع Media مباشرة
+      final media = await driveApi.files.get(fileList.files!.first.id!, downloadOptions: drive.DownloadOptions.fullMedia) as drive.Media;
       final List<int> dataStore = [];
       await for (var data in media.stream) { dataStore.addAll(data); }
 
@@ -88,9 +114,10 @@ class GoogleDriveService {
           }
         }
       }
-      return true;
+      return null; // نجحت
     } catch (e) {
-      return false;
+      debugPrint('Restore Error: $e');
+      return e.toString();
     }
   }
 }
