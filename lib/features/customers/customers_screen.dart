@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../data/models/customer.dart';
+import '../../data/models/transaction.dart';
 
 class CustomersScreen extends StatefulWidget {
   const CustomersScreen({super.key});
@@ -19,11 +21,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
     _loadData();
   }
 
-  void _loadData() {
-    setState(() {
-      _customers = DbService.getCustomers();
-    });
-  }
+  void _loadData() => setState(() => _customers = DbService.getCustomers());
 
   void _showAddCustomerDialog() {
     final nameCtrl = TextEditingController();
@@ -52,11 +50,12 @@ class _CustomersScreenState extends State<CustomersScreen> {
               final newCustomer = Customer(
                 id: DateTime.now().millisecondsSinceEpoch.toString(),
                 name: nameCtrl.text,
-                totalDebt: double.tryParse(amountCtrl.text) ?? 0,
+                totalDebt: 0,
                 paidAmount: 0,
                 date: DateFormat('yyyy-MM-dd').format(DateTime.now()),
               );
               await DbService.saveCustomer(newCustomer);
+              await DbService.addCustomerDebt(newCustomer, double.tryParse(amountCtrl.text) ?? 0, 'دين افتتاحي');
               _loadData();
               if (context.mounted) Navigator.pop(context);
             },
@@ -95,9 +94,67 @@ class _CustomersScreenState extends State<CustomersScreen> {
     );
   }
 
+  void _showHistory(Customer c) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.background,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (context) {
+        var all = Hive.box('transactions').values.map((e) => Transaction.fromMap(e)).toList();
+        var ops = all.where((t) => t.referenceId == c.id && t.method == 'CUSTOMER').toList().reversed.toList();
+        final fmt = NumberFormat.currency(symbol: 'ج', decimalDigits: 0);
+
+        return Container(
+          height: MediaQuery.of(context).size.height * 0.7,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('سجل حركات: ${c.name}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary)),
+              const SizedBox(height: 16),
+              Expanded(
+                child: ops.isEmpty 
+                  ? const Center(child: Text('لا يوجد حركات مسجلة', style: TextStyle(color: AppColors.textLight)))
+                  : ListView.builder(
+                      itemCount: ops.length,
+                      itemBuilder: (context, i) {
+                        final op = ops[i];
+                        bool isDebt = op.type == 'DEBT_ADD';
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.black12)),
+                          child: Row(
+                            children: [
+                              Icon(isDebt ? Icons.arrow_upward : Icons.arrow_downward, color: isDebt ? AppColors.error : AppColors.success),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(isDebt ? 'أجل (دين)' : 'سداد دفعة', style: TextStyle(color: isDebt ? AppColors.error : AppColors.success, fontWeight: FontWeight.bold)),
+                                    Text(op.date, style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
+                                  ],
+                                ),
+                              ),
+                              Text(fmt.format(op.amount), style: TextStyle(fontWeight: FontWeight.bold, color: isDebt ? AppColors.error : AppColors.success)),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+              ),
+            ],
+          ),
+        );
+      }
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final formatter = NumberFormat.currency(symbol: 'ج', decimalDigits: 0, locale: 'ar_EG');
+    final formatter = NumberFormat.currency(symbol: 'ج', decimalDigits: 0);
     final totalDebts = _customers.fold(0.0, (sum, c) => sum + c.remaining);
 
     return Scaffold(
@@ -120,7 +177,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
               children: [
                 const Text('إجمالي الديون المستحقة', style: TextStyle(color: Colors.white70, fontSize: 16)),
                 const SizedBox(height: 8),
-                Text(formatter.format(totalDebts), style: const TextStyle(color: AppColors.gold, fontSize: 28, fontWeight: FontWeight.bold)),
+                Text(formatter.format(totalDebts), style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold)),
               ],
             ),
           ),
@@ -168,24 +225,28 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                 ),
                               ],
                             ),
-                            if (!isPaid) ...[
-                              const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text('المدفوع: ${formatter.format(c.paidAmount)} / ${formatter.format(c.totalDebt)}', style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.primary)),
+                                    onPressed: () => _showHistory(c),
+                                    icon: const Icon(Icons.history, size: 16, color: AppColors.primary),
+                                    label: const Text('سجل الحركات', style: TextStyle(color: AppColors.primary, fontSize: 12)),
                                   ),
-                                  ElevatedButton(
-                                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: AppColors.primary, minimumSize: const Size(80, 30)),
-                                    onPressed: () => _showPayDialog(c),
-                                    child: const Text('سداد', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                ),
+                                const SizedBox(width: 8),
+                                if (!isPaid)
+                                  Expanded(
+                                    child: ElevatedButton(
+                                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: AppColors.primary),
+                                      onPressed: () => _showPayDialog(c),
+                                      child: const Text('سداد', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                    ),
                                   )
-                                ],
-                              )
-                            ] else ...[
-                              const SizedBox(height: 8),
-                              const Align(alignment: Alignment.centerRight, child: Text('تم السداد بالكامل ✅', style: TextStyle(color: AppColors.success, fontWeight: FontWeight.bold, fontSize: 12))),
-                            ]
+                              ],
+                            )
                           ],
                         ),
                       );
