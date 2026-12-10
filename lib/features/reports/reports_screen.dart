@@ -18,11 +18,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final formatter = NumberFormat.currency(symbol: 'ج', decimalDigits: 0, locale: 'ar_EG');
     final hideText = '****';
 
-    // حساب الأرباح لكل قسم
+    // حساب الأرباح لكل قسم من سجل الحركات
     double posProfit = 0.0;
     double machineProfit = 0.0;
     double netCardProfit = 0.0;
-    double walletProfit = 0.0; // 🌟 ضفنا أرباح المحافظ
+    double walletProfit = 0.0;
 
     if (Hive.isBoxOpen('transactions')) {
       var ops = Hive.box('transactions').values;
@@ -64,19 +64,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
               decoration: BoxDecoration(
                 color: AppColors.primary,
                 borderRadius: BorderRadius.circular(24),
-                boxShadow: [BoxShadow(color: AppColors.primary.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 15, offset: const Offset(0, 8))],
               ),
               child: Column(
                 children: [
                   const Text('صافي الدخل (أرباح - مصروفات)', style: TextStyle(color: Colors.white70, fontSize: 16)),
                   const SizedBox(height: 8),
-                  Text(_hide ? hideText : formatter.format(netIncome), style: const TextStyle(color: AppColors.gold, fontSize: 36, fontWeight: FontWeight.bold)),
+                  Text(_hide ? hideText : formatter.format(netIncome), style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _buildStat('إجمالي الأرباح', totalProfits, AppColors.success, formatter, _hide),
-                      _buildStat('إجمالي المصروفات', expenses, AppColors.error, formatter, _hide),
+                      _buildStat('إجمالي الأرباح', totalProfits, Colors.greenAccent, formatter, _hide),
+                      _buildStat('إجمالي المصروفات', expenses, Colors.redAccent, formatter, _hide),
                     ],
                   )
                 ],
@@ -87,9 +87,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
             // تفصيل الأرباح
             const Text('تفاصيل أرباح الأقسام', style: TextStyle(color: AppColors.primary, fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
-            _buildSectionCard('أرباح المبيعات (الكاشير)', posProfit, Icons.shopping_cart, Colors.green, formatter, _hide),
+            _buildSectionCard('أرباح المبيعات (الكاشير)', posProfit, Icons.storefront, Colors.green, formatter, _hide),
             _buildSectionCard('أرباح المكن (العمولات)', machineProfit, Icons.point_of_sale, Colors.blue, formatter, _hide),
-            _buildSectionCard('أرباح المحافظ (العمولات)', walletProfit, Icons.account_balance_wallet, Colors.purple, formatter, _hide), // 🌟
+            _buildSectionCard('أرباح المحافظ (العمولات)', walletProfit, Icons.account_balance_wallet, Colors.purple, formatter, _hide),
             _buildSectionCard('أرباح كروت الشبكة', netCardProfit, Icons.wifi, Colors.orange, formatter, _hide),
             
             const SizedBox(height: 32),
