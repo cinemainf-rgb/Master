@@ -181,17 +181,23 @@ class DbService {
     await Hive.box(transactionsBox).put(t.id, t.toMap());
   }
 
-  // ===== العملاء =====
+  // ===== العملاء (الديون) =====
   static List<Customer> getCustomers() => Hive.box(customersBox).values.map((e) => Customer.fromMap(e)).toList();
   static Future<void> saveCustomer(Customer customer) async => await Hive.box(customersBox).put(customer.id, customer.toMap());
   
   static Future<void> addCustomerDebt(Customer customer, double amount, String note) async {
     customer.totalDebt += amount;
     await saveCustomer(customer);
+    
+    // 🌟 تسجيل أخذ الدين في السجل
     final t = Transaction(
-      id: DateTime.now().millisecondsSinceEpoch.toString(), type: 'DEBT_ADD',
-      amount: amount, profit: 0, date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
-      method: 'CUSTOMER', referenceId: customer.id,
+      id: DateTime.now().millisecondsSinceEpoch.toString(), 
+      type: 'DEBT_ADD', 
+      amount: amount, 
+      profit: 0, 
+      date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()), 
+      method: 'CUSTOMER', 
+      referenceId: customer.id,
     );
     await Hive.box(transactionsBox).put(t.id, t.toMap());
   }
@@ -204,10 +210,16 @@ class DbService {
       c.paidAmount += amount;
       await saveCustomer(c);
       await setCash(getCash() + amount);
+      
+      // 🌟 تسجيل السداد في السجل
       final t = Transaction(
-        id: DateTime.now().millisecondsSinceEpoch.toString(), type: 'DEBT_PAY',
-        amount: amount, profit: 0, date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
-        method: 'CUSTOMER', referenceId: customerId,
+        id: DateTime.now().millisecondsSinceEpoch.toString(), 
+        type: 'DEBT_PAY', 
+        amount: amount, 
+        profit: 0, 
+        date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()), 
+        method: 'CUSTOMER', 
+        referenceId: customerId,
       );
       await Hive.box(transactionsBox).put(t.id, t.toMap());
     }
@@ -218,9 +230,10 @@ class DbService {
   static Future<void> addExpense(Expense expense) async {
     await Hive.box(expensesBox).put(expense.id, expense.toMap());
     await setCash(getCash() - expense.amount); 
+    
     final t = Transaction(
-      id: DateTime.now().millisecondsSinceEpoch.toString(), type: 'EXPENSE', 
-      amount: expense.amount, profit: 0, 
+      id: DateTime.now().millisecondsSinceEpoch.toString(), 
+      type: 'EXPENSE', amount: expense.amount, profit: 0, 
       date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()), 
       method: 'CASH', referenceId: 'EXPENSE',
     );
@@ -228,35 +241,26 @@ class DbService {
   }
   static double getTotalExpenses() => getExpenses().fold(0.0, (sum, e) => sum + e.amount);
 
-  // ===== المكن (الدفع الإلكتروني) =====
+  // ===== المكن =====
   static List<Machine> getMachines() => Hive.box(machinesBox).values.map((e) => Machine.fromMap(e)).toList();
   static Future<void> saveMachine(Machine machine) async => await Hive.box(machinesBox).put(machine.id, machine.toMap());
   
-  // 🌟 دالة تسجيل عملية المكنة (مع خصم المبلغ الإجمالي وإضافة العمولة وطريقة الدفع)
   static Future<void> addMachineOp(
-    String machineId, 
-    String service, 
-    String number, 
-    double grossAmount, 
-    double commission,
-    String paymentMethod, 
-    String? walletId, 
-    String? customerId
+    String machineId, String service, String number, 
+    double grossAmount, double commission, 
+    String paymentMethod, String? walletId, String? customerId
   ) async {
     final mBox = Hive.box(machinesBox);
     final mMap = mBox.get(machineId);
     
     if (mMap != null) {
       Machine machine = Machine.fromMap(mMap);
-      // المكنة بتتخصم منها التكلفة الإجمالية للخدمة (143)
       machine.balance -= grossAmount; 
-      // العمولة بتتسجل كربح للمكنة
       machine.totalCommission += commission; 
       await saveMachine(machine);
 
       double totalCollected = grossAmount + commission;
 
-      // توزيع الفلوس حسب طريقة الدفع
       if (paymentMethod == 'كاش') {
         await setCash(getCash() + totalCollected); 
       } else if (paymentMethod == 'محفظة' && walletId != null) {
@@ -291,6 +295,7 @@ class DbService {
         method: paymentMethod, referenceId: machineId,
       );
       await Hive.box(transactionsBox).put(t.id, t.toMap());
+
       await addAuditLog('عملية مكنة', 'تم تنفيذ $service بمبلغ $grossAmount وعمولة $commission');
     }
   }
