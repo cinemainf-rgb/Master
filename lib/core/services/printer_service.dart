@@ -13,16 +13,16 @@ class PrinterService {
   static bool get isConnected => _bt != null && _bt!.isConnected;
 
   static const double _paperWidth = 384;
-  static const double _logoWidth = 180; // كان 280 - صغرته
+  static const double _logoWidth = 180;
   static const double _bodySize = 22;
   static const double _numberSize = 62;
   static const double _dateSize = 20;
   static const double _phoneSize = 22;
   static const double _footerSize = 20;
   static const double _titleSize = 28;
-  static const double _lineGap = 0; // كان 8 - خليته 0
-  static const double _padding = 0; // كان 1 - خليته 0
-  static const double _logoGap = 0; // كان 1 - خليته 0
+  static const double _lineGap = 0;
+  static const double _padding = 0;
+  static const double _logoGap = 0;
 
   static Future<void> autoConnect() async {
     try {
@@ -107,7 +107,6 @@ class PrinterService {
     bytes.addAll([0x1B, 0x61, 0x01]);
     bytes.addAll([0x1D, 0x76, 0x30, 0x00, bytesPerRow & 0xFF, 0, h & 0xFF, h >> 8]);
     bytes.addAll(mono);
-    // شيلت الـ 0x0A اللي كان هنا - هو اللي كان بيبعد Fazlaka Wifi
 
     _bt!.output.add(Uint8List.fromList(bytes));
     await _bt!.output.allSent;
@@ -138,9 +137,6 @@ class PrinterService {
         for (int x = 0; x < w; x++) {
           final idx = (y * w + x) * 4;
           final gray = (rgba[idx] + rgba[idx + 1] + rgba[idx + 2]) ~/ 3;
-          // التعديل هنا: اللوجو أبيض على غامق، فبندور على الفاتح مش الغامق
-          // كان: gray < 200 - كان بياخد الخلفية كلها
-          // بقى: gray > 100 - بياخد اللوجو الأبيض بس
           if (rgba[idx + 3] > 50 && gray > 100) {
             if (y < minY) minY = y;
             if (y > maxY) maxY = y;
@@ -232,7 +228,6 @@ class PrinterService {
   static Future<void> _cut() async {
     try {
       final bytes = <int>[];
-      // شيلت الـ 0x0A - هو اللي كان بيبعد Fazlaka Wifi لتحت
       bytes.addAll([0x1D, 0x56, 0x00]);
       _bt!.output.add(Uint8List.fromList(bytes));
       await _bt!.output.allSent;
@@ -264,32 +259,45 @@ class PrinterService {
   }
 
   static Future<void> printMachineReceipt({
-    required String machineName,
     required String service,
     required String number,
     required double amount,
+    double tax = 0,
     required double commission,
-    required String paymentMethod,
+    String? machineName,
+    String? paymentMethod,
   }) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
-      final total = amount + commission;
-      final dateStr = DateTime.now().toString().substring(0, 19);
-      final txId = DateTime.now().millisecondsSinceEpoch.toString();
-      await _printWithLogo([
-        machineName,
-        '------------------------------',
-        'الخدمة: $service',
-        'المبلغ المدفوع: $total ج.م',
-        'طريقة الدفع: $paymentMethod',
-        'رقم العملية: $txId',
-        'رقم العميل: $number',
-        'الوقت: $dateStr',
-        '------------------------------',
-        'Fazlaka Pay',
-      ]);
+      // amount = المبلغ الصافي، tax = الضريبة لو شحن، commission = العمولة
+      // machineName و paymentMethod موجودين في البرنامج بس، مش هيتطبعوا في الوصل
+      final total = amount + tax + commission;
+      final now = DateTime.now();
+      final dateStr = '${now.day}/${now.month}/${now.year} - ${now.hour > 12 ? now.hour - 12 : now.hour == 0 ? 12 : now.hour}:${now.minute.toString().padLeft(2, '0')} ${now.hour >= 12 ? 'م' : 'ص'}';
+      final txId = (now.millisecondsSinceEpoch % 1000000).toString().padLeft(6, '0');
+
+      final lines = <String>[];
+      lines.add('FAZLAKA');
+      lines.add('------------------------------');
+      lines.add('الخدمة: $service');
+      lines.add('الرقم: $number');
+      lines.add('المبلغ الصافي: ${_fmt(amount)} ج');
+      if (tax > 0) lines.add('الضريبة: ${_fmt(tax)} ج');
+      lines.add('العمولة: ${_fmt(commission)} ج');
+      lines.add('الاجمالي: ${_fmt(total)} ج');
+      lines.add('التاريخ: $dateStr');
+      lines.add('رقم العملية: $txId');
+      lines.add('------------------------------');
+      lines.add('Fazlaka Pay');
+
+      await _printWithLogo(lines);
       await _cut();
     } catch (_) {}
+  }
+
+  static String _fmt(double v) {
+    if (v == v.truncateToDouble()) return v.toInt().toString();
+    return v.toStringAsFixed(2);
   }
 
   static Future<void> printNetCard(
@@ -325,8 +333,6 @@ class PrinterService {
       await _printWithLogo([
         '01016620065 - 01141418040',
         number,
-        // عدلت الترتيب: السعر | الباقة | الصلاحية - زي ما طلبت
-        // كان: السعر | الصلاحية | الباقة
         'السعر: $price  |  الباقة: $quotaText  |  الصلاحية: $finalValidity',
         'التاريخ: $dateStr | الوقت: $timeStr',
         'Fazlaka Wifi',
