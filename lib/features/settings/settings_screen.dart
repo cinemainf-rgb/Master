@@ -13,20 +13,66 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _busy = false;
 
   void _changePin() {
-    final pinCtrl = TextEditingController();
+    final oldPinCtrl = TextEditingController();
+    final newPinCtrl = TextEditingController();
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Colors.white,
         title: const Text('تغيير الرقم السري', style: TextStyle(color: AppColors.primary)),
-        content: TextField(controller: pinCtrl, keyboardType: TextInputType.number, maxLength: 4, decoration: const InputDecoration(labelText: 'الرقم الجديد (4 أرقام)')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: oldPinCtrl,
+              keyboardType: TextInputType.number,
+              maxLength: 4,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'الرقم القديم'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: newPinCtrl,
+              keyboardType: TextInputType.number,
+              maxLength: 4,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'الرقم الجديد (4 أرقام)'),
+            ),
+          ],
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
           ElevatedButton(
             onPressed: () async {
-              if (pinCtrl.text.length == 4) {
-                await DbService.setAppPin(pinCtrl.text);
-                if (context.mounted) Navigator.pop(context);
+              final oldPin = oldPinCtrl.text.trim();
+              final newPin = newPinCtrl.text.trim();
+
+              if (oldPin.length != 4) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اكتب الرقم القديم صح (4 أرقام)'), backgroundColor: AppColors.error));
+                return;
+              }
+              if (newPin.length != 4) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الرقم الجديد لازم 4 أرقام'), backgroundColor: AppColors.error));
+                return;
+              }
+              if (oldPin == newPin) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الرقم الجديد زي القديم'), backgroundColor: AppColors.error));
+                return;
+              }
+
+              // التحقق من القديم - getAppPin مش Future، من غير await
+              final savedPin = DbService.getAppPin();
+              if (savedPin != oldPin) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الرقم القديم غلط'), backgroundColor: AppColors.error));
+                }
+                return;
+              }
+
+              await DbService.setAppPin(newPin);
+              if (context.mounted) Navigator.pop(context);
+              if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تغيير الرقم السري ✅')));
               }
             },
@@ -39,10 +85,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _backup() async {
     setState(() => _busy = true);
-    // 🌟 التعديل هنا: بنستقبل String? بدل bool
     String? error = await GoogleDriveService.backupData();
     setState(() => _busy = false);
-    
+
     if (mounted) {
       if (error == null) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم النسخ الاحتياطي ✅'), backgroundColor: AppColors.success));
@@ -54,10 +99,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _restore() async {
     setState(() => _busy = true);
-    // 🌟 التعديل هنا: بنستقبل String? بدل bool
     String? error = await GoogleDriveService.restoreData();
     setState(() => _busy = false);
-    
+
     if (mounted) {
       if (error == null) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم الاستعادة بنجاح ✅ (أعد تشغيل التطبيق)'), backgroundColor: AppColors.success));
