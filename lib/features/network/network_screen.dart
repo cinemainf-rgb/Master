@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 import 'dart:math';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:audioplayers/audioplayers.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/mikrotik_service.dart';
 import '../../core/services/printer_service.dart';
@@ -17,7 +21,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
   bool _isConnected = false;
   bool _isLoading = false;
   String _connectionMsg = '';
-  
+
   final _hostCtrl = TextEditingController(text: '10.10.10.1');
   final _userCtrl = TextEditingController(text: 'admin');
   final _passCtrl = TextEditingController();
@@ -29,7 +33,6 @@ class _NetworkScreenState extends State<NetworkScreen> {
   String _msg = '';
   bool _busy = false;
 
-  // باقة مخصوص
   bool _isCustom = false;
   final _customPriceCtrl = TextEditingController();
   final _customQuotaCtrl = TextEditingController();
@@ -41,10 +44,161 @@ class _NetworkScreenState extends State<NetworkScreen> {
   List<Map<String, dynamic>> _activeUsers = [];
   List<Map<String, dynamic>> _allUsers = [];
 
+  // ===== الاضافات الـ 9 =====
+  String _searchQuery = '';
+  String _healthText = 'حرارة: -- | CPU: --';
+  Timer? _routerTimer;
+  bool _wasDisconnected = false;
+  final _player = AudioPlayer();
+
   @override
   void initState() {
     super.initState();
     _loadSavedCredentials();
+  }
+
+  @override
+  void dispose() {
+    _routerTimer?.cancel();
+    _player.dispose();
+    super.dispose();
+  }
+
+  // 23 - صوت لما الكارت يتعمل
+  Future<void> _playCardSound() async {
+    try { await _player.play(AssetSource('sounds/success.mp3')); } catch (_) {}
+  }
+
+  // 15 - حرارة الراوتر والـ CPU
+  Future<void> _fetchHealth() async {
+    if (!_isConnected) return;
+    try {
+      final res = await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/system/resource/print');
+      final cpu = res.isNotEmpty ? '${res.first['cpu-load'] ?? '--'}%' : '--';
+      String temp = '--';
+      try {
+        final h = await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/system/health/print');
+        for (final x in h) {
+          if ('${x['name'] ?? ''}'.toLowerCase().contains('temp')) temp = '${x['value']}°';
+        }
+      } catch (_) {}
+      if (mounted) setState(() => _healthText = 'حرارة: $temp | CPU: $cpu');
+    } catch (_) {}
+  }
+
+  // 17 - تنبيه لو الراوتر فصل
+  void _startRouterWatch() {
+    _routerTimer?.cancel();
+    _routerTimer = Timer.periodic(const Duration(seconds: 30), (_) async {
+      if (!_isConnected || !mounted) return;
+      try {
+        await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/system/resource/print');
+        _wasDisconnected = false;
+      } catch (_) {
+        if (!_wasDisconnected && mounted) {
+          _wasDisconnected = true;
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الراوتر فصل! اتأكد من النت والكهربا'), backgroundColor: Colors.red, duration: Duration(seconds: 5)));
+        }
+      }
+    });
+  }
+
+  // 1 - فاضل كام جيجا وكام يوم
+  Map<String, dynamic> _cardRemaining(Map<String, dynamic> u) {
+    final limitBytes = double.tryParse('${u['limit-bytes-total'] ?? 0}') ?? 0;
+    final bytesOut = double.tryParse('${u['bytes-out'] ?? 0}') ?? 0;
+    final bytesIn = double.tryParse('${u['bytes-in'] ?? 0}') ?? 0;
+    final used = bytesIn + bytesOut;
+    final remainingGB = limitBytes > 0 ? (limitBytes - used) / 1073741824 : 0.0;
+    final limitUptime = _parseUptime('${u['limit-uptime'] ?? ''}');
+    final uptime = _parseUptime('${u['uptime'] ?? ''}');
+    final remainingDays = limitUptime > 0 ? ((limitUptime - uptime) / 86400).ceil() : 0;
+    return {'remainingGB': remainingGB < 0 ? 0.0 : remainingGB, 'usedGB': used / 1073741824, 'remainingDays': remainingDays < 0 ? 0 : remainingDays};
+  }
+
+  int _parseUptime(String s) {
+    if (s.isEmpty) return 0;
+    int total = 0;
+    for (final m in RegExp(r'(\d+)([dhms])').allMatches(s)) {
+      final v = int.parse(m.group(1)!);
+      if (m.group(2) == 'd') total += v * 86400;
+      if (m.group(2) == 'h') total += v * 3600;
+      if (m.group(2) == 'm') total += v * 60;
+      if (m.group(2) == 's') total += v;
+    }
+    return total;
+  }
+
+  // 9 - رسالة واتساب جاهزة
+  Future<void> _shareCardWhatsApp({required String number, required String price, required String quota, required String validity}) async {
+    final msg = 'Fazlaka Wifi\nرقم الكارت: $number\nالسعر: $price\nالباقة: $quota\nالصلاحية: $validity\n\nللتفعيل: افتح الواي فاي واكتب الرقم بس';
+    try {
+      await Share.share(msg);
+    } catch (_) {
+      final uri = Uri.parse('https://wa.me/?text=${Uri.encodeComponent(msg)}');
+      if (await canLaunchUrl(uri)) await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  void _showCardDetails(Map<String, dynamic> u) {
+    final name = '${u['name'] ?? ''}';
+    final r = _cardRemaining(u);
+    final price = name.isNotEmpty ? _priceForCard(u) : '';
+    showDialog(context: context, builder: (_) => AlertDialog(
+      title: Text('كارت $name'),
+      content: Text('فاضل: ${(r['remainingGB'] as double).toStringAsFixed(2)} GB\nفاضل: ${r['remainingDays']} يوم\nاستهلك: ${(r['usedGB'] as double).toStringAsFixed(2)} GB'),
+      actions: [
+        TextButton(onPressed: () { Navigator.pop(context); _shareCardWhatsApp(number: name, price: price, quota: '${_quotaForCard(u)}GB', validity: '${_daysForCard(u)} يوم'); }, child: const Text('ابعت واتساب')),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('تمام')),
+      ],
+    ));
+  }
+
+  String _priceForCard(Map<String, dynamic> u) {
+    final p = '${u['profile'] ?? ''}';
+    if (p == '20' || p == '50' || p == '100' || p == '200') return p;
+    return '';
+  }
+  String _quotaForCard(Map<String, dynamic> u) {
+    final limit = double.tryParse('${u['limit-bytes-total'] ?? 0}') ?? 0;
+    if (limit > 0) return (limit / 1073741824).toStringAsFixed(0);
+    return '';
+  }
+  int _daysForCard(Map<String, dynamic> u) {
+    final up = _parseUptime('${u['limit-uptime'] ?? ''}');
+    return up > 0 ? (up / 86400).ceil() : 0;
+  }
+
+  // 12 - فصل الكل
+  Future<void> _disconnectAll() async {
+    final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(
+      title: const Text('فصل الكل؟'),
+      content: const Text('هتفصل كل المتصلين دلوقتي'),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('لا')), TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('اه افصل'))],
+    ));
+    if (ok != true) return;
+    for (final u in List.of(_activeUsers)) {
+      final id = u['.id']?.toString() ?? '';
+      if (id.isNotEmpty) {
+        try { await MikrotikService().kickUser(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, id); } catch (_) {}
+      }
+    }
+    _fetchData();
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم فصل الكل')));
+  }
+
+  // 16 - إعادة تشغيل الراوتر
+  Future<void> _rebootRouter() async {
+    final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(
+      title: const Text('إعادة تشغيل الراوتر؟'),
+      content: const Text('الراوتر هيفصل دقيقتين ويرجع'),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('لا')), TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('اه'))],
+    ));
+    if (ok != true) return;
+    try {
+      await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/system/reboot');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('جارى إعادة التشغيل...')));
+    } catch (_) {}
   }
 
   Future<void> _loadSavedCredentials() async {
@@ -55,7 +209,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
     if (_passCtrl.text.isNotEmpty) {
       _doLogin();
     } else {
-      setState(() {}); 
+      setState(() {});
     }
   }
 
@@ -74,7 +228,9 @@ class _NetworkScreenState extends State<NetworkScreen> {
         await sp.remove('router_pass');
       }
       setState(() { _isConnected = true; _isLoading = false; _connectionMsg = ''; });
-      _fetchData(); 
+      _fetchData();
+      _fetchHealth();
+      _startRouterWatch();
       PrinterService.autoConnect().then((_) => setState((){}));
     } catch (e) {
       final sp = await SharedPreferences.getInstance();
@@ -84,6 +240,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
   }
 
   Future<void> _logout() async {
+    _routerTimer?.cancel();
     final sp = await SharedPreferences.getInstance();
     await sp.remove('router_pass');
     setState(() {
@@ -104,6 +261,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
         _activeUsers = active;
         _allUsers = all;
       });
+      _fetchHealth();
     } catch (e) {
       debugPrint('Fetch error: $e');
     }
@@ -143,11 +301,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
           TextField(controller: _passCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'كلمة السر (Password)')),
           Row(
             children: [
-              Checkbox(
-                value: _rememberMe, 
-                activeColor: AppColors.primary,
-                onChanged: (v) => setState(() => _rememberMe = v ?? true)
-              ),
+              Checkbox(value: _rememberMe, activeColor: AppColors.primary, onChanged: (v) => setState(() => _rememberMe = v ?? true)),
               const Text('تذكر كلمة المرور', style: TextStyle(color: AppColors.primary)),
             ],
           ),
@@ -173,6 +327,21 @@ class _NetworkScreenState extends State<NetworkScreen> {
       length: 3,
       child: Column(
         children: [
+          // 15 + 12 + 16 - شريط الصحة وفصل الكل وريستارت
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                const Icon(Icons.thermostat, size: 20, color: AppColors.primary),
+                const SizedBox(width: 6),
+                Expanded(child: Text(_healthText, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold))),
+                IconButton(icon: const Icon(Icons.refresh, size: 20), onPressed: _fetchHealth, tooltip: 'تحديث الصحة'),
+                IconButton(icon: const Icon(Icons.power_off, color: Colors.red), onPressed: _disconnectAll, tooltip: 'فصل الكل - 12'),
+                IconButton(icon: const Icon(Icons.restart_alt, color: Colors.orange), onPressed: _rebootRouter, tooltip: 'ريستارت الراوتر - 16'),
+              ],
+            ),
+          ),
           const TabBar(
             labelColor: AppColors.primary,
             unselectedLabelColor: AppColors.textLight,
@@ -184,7 +353,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
             ],
           ),
           Expanded(
-            child: _isLoading 
+            child: _isLoading
               ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
               : TabBarView(
                   children: [
@@ -199,6 +368,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
     );
   }
 
+  // 11 - المتصلين: استهلك كام وفاضل كام
   Widget _buildActiveTab() {
     if (_activeUsers.isEmpty) return const Center(child: Text('لا يوجد متصلين حالياً'));
     return ListView.builder(
@@ -206,13 +376,19 @@ class _NetworkScreenState extends State<NetworkScreen> {
       itemCount: _activeUsers.length,
       itemBuilder: (c, i) {
         final u = _activeUsers[i];
+        final name = '${u['user'] ?? u['name'] ?? 'Unknown'}';
+        // لاقي الكارت بتاعه في كل الكروت عشان نجيب فاضل كام
+        final match = _allUsers.where((x) => '${x['name']}' == name).toList();
+        final rem = match.isNotEmpty ? _cardRemaining(match.first) : {'remainingGB': 0.0, 'usedGB': 0.0};
+        final usedGB = (double.tryParse('${u['bytes-out'] ?? 0}') ?? 0) / 1073741824;
         return Card(
           color: Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: ListTile(
             leading: const Icon(Icons.wifi, color: AppColors.success),
-            title: Text(u['user'] ?? u['name'] ?? 'Unknown', style: const TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: Text('IP: ${u['address']} | وقت: ${u['uptime']}'),
+            title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text('IP: ${u['address']} | وقت: ${u['uptime']}\nاستهلك: ${usedGB.toStringAsFixed(2)}GB | فاضل: ${(rem['remainingGB'] as double).toStringAsFixed(2)}GB'),
+            isThreeLine: true,
             trailing: IconButton(
               icon: const Icon(Icons.logout, color: AppColors.error),
               onPressed: () async {
@@ -229,12 +405,23 @@ class _NetworkScreenState extends State<NetworkScreen> {
     );
   }
 
+  // 6 + 1 - بحث برقم الكارت + فاضل كام
   Widget _buildAllCardsTab() {
+    final filtered = _searchQuery.isEmpty
+        ? _allUsers
+        : _allUsers.where((u) => '${u['name'] ?? ''}'.contains(_searchQuery.trim())).toList();
     if (_allUsers.isEmpty) return const Center(child: Text('لا يوجد كروت'));
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: TextField(
+            decoration: const InputDecoration(hintText: 'ابحث برقم الكارت...', prefixIcon: Icon(Icons.search), border: OutlineInputBorder()),
+            onChanged: (v) => setState(() => _searchQuery = v),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
@@ -245,24 +432,30 @@ class _NetworkScreenState extends State<NetworkScreen> {
             ),
           ),
         ),
+        const SizedBox(height: 8),
         Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: _allUsers.length,
-            itemBuilder: (c, i) {
-              final u = _allUsers[i];
-              final isDis = (u['disabled'] ?? 'false') == 'true';
-              return Card(
-                color: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                child: ListTile(
-                  leading: Icon(Icons.card_membership, color: isDis ? AppColors.error : AppColors.primary),
-                  title: Text(u['name'] ?? ''),
-                  subtitle: Text(isDis ? 'منتهي / معطل' : 'شغال', style: TextStyle(color: isDis ? AppColors.error : AppColors.success)),
+          child: filtered.isEmpty
+              ? const Center(child: Text('مفيش كارت بالرقم ده'))
+              : ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: filtered.length,
+                  itemBuilder: (c, i) {
+                    final u = filtered[i];
+                    final isDis = (u['disabled'] ?? 'false') == 'true';
+                    final r = _cardRemaining(u);
+                    return Card(
+                      color: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      child: ListTile(
+                        leading: Icon(Icons.card_membership, color: isDis ? AppColors.error : AppColors.primary),
+                        title: Text(u['name'] ?? ''),
+                        subtitle: Text('${isDis ? 'منتهي / معطل' : 'شغال'} | فاضل: ${(r['remainingGB'] as double).toStringAsFixed(2)}GB | ${r['remainingDays']} يوم', style: TextStyle(color: isDis ? AppColors.error : AppColors.success)),
+                        trailing: IconButton(icon: const Icon(Icons.share, color: AppColors.primary), onPressed: () => _showCardDetails(u)),
+                        onTap: () => _showCardDetails(u),
+                      ),
+                    );
+                  },
                 ),
-              );
-            },
-          ),
         ),
       ],
     );
@@ -379,7 +572,8 @@ class _NetworkScreenState extends State<NetworkScreen> {
                         const Text('01016620065 - 01141418040', style: TextStyle(color: AppColors.textLight)),
                         const Text('------------------------------', style: TextStyle(color: AppColors.textLight)),
                         Text(c, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: AppColors.primary)),
-                        Text('Price: $_lastPrice | Quota: ${_lastQuota}GB', style: const TextStyle(color: AppColors.textLight)),
+                        // عربي زي الطباعة
+                        Text('السعر: $_lastPrice  |  الباقة: ${_lastQuota}GB  |  الصلاحية: $_lastDays يوم', style: const TextStyle(color: AppColors.textLight)),
                       ],
                     ),
                   )),
@@ -400,15 +594,8 @@ class _NetworkScreenState extends State<NetworkScreen> {
         title: const Text('شبكة المايكروتيك'),
         actions: [
           if (_isConnected) ...[
-            IconButton(
-              icon: const Icon(Icons.logout, color: AppColors.error), 
-              onPressed: _logout,
-              tooltip: 'خروج',
-            ),
-            IconButton(
-              icon: const Icon(Icons.refresh, color: AppColors.primary), 
-              onPressed: _fetchData
-            ),
+            IconButton(icon: const Icon(Icons.logout, color: AppColors.error), onPressed: _logout, tooltip: 'خروج'),
+            IconButton(icon: const Icon(Icons.refresh, color: AppColors.primary), onPressed: _fetchData),
           ]
         ],
       ),
@@ -427,7 +614,6 @@ class _NetworkScreenState extends State<NetworkScreen> {
   }
 
   Future<void> _create() async {
-    // تحديد القيم - ثابتة أو مخصوصة
     String effProfile;
     String effPrice;
     String effQuota;
@@ -457,23 +643,23 @@ class _NetworkScreenState extends State<NetworkScreen> {
       final rnd = Random();
       final names = <String>[];
       for (int i = 0; i < _count; i++) {
-        names.add('${1000000 + rnd.nextInt(9000000)}'); 
+        names.add('${1000000 + rnd.nextInt(9000000)}');
       }
       final todayStr = DateTime.now().toIso8601String().substring(0, 10);
-      
+
       for (final name in names) {
         final res = await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/add', ['=name=$name', '=password=', '=profile=$effProfile', '=server=all', '=comment=created:$todayStr']);
         if (res.any((m) => m['__type__'] == '!trap')) throw Exception('create failed');
-        
+
         final check = await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/print');
         final found = check.where((m) => m['name'] == name).toList();
         if (found.isEmpty) throw Exception('not found');
-        
+
         final id = found.first['.id']?.toString() ?? '';
         if (id.isNotEmpty) {
           await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/set', ['=numbers=$id', '=limit-uptime=${effDays}d', '=limit-bytes-total=$effBytes']);
         }
-        
+
         final card = NetCard(
           id: DateTime.now().millisecondsSinceEpoch.toString() + name,
           username: name,
@@ -483,10 +669,11 @@ class _NetworkScreenState extends State<NetworkScreen> {
         );
         await DbService.saveNetCard(card);
       }
-      
+
       await DbService.sellNetCard(double.parse(effPrice) * _count);
-      
+
       setState(() { _created = names; _msg = 'تم إنشاء $_count كارت بنجاح'; _lastPrice = effPrice; _lastQuota = effQuota; _lastDays = effDays.toString(); });
+      _playCardSound(); // 23 - صوت
       _fetchData();
     } catch (_) {
       setState(() => _msg = 'تعذر إنشاء الكارت، تأكد من اتصال الراوتر');
