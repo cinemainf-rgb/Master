@@ -44,9 +44,8 @@ class _NetworkScreenState extends State<NetworkScreen> {
   List<Map<String, dynamic>> _activeUsers = [];
   List<Map<String, dynamic>> _allUsers = [];
 
-  // ===== الاضافات الـ 9 =====
   String _searchQuery = '';
-  String _healthText = 'حرارة: -- | CPU: --';
+  String _healthText = 'CPU: --';
   Timer? _routerTimer;
   bool _wasDisconnected = false;
   final _player = AudioPlayer();
@@ -69,7 +68,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
     try { await _player.play(AssetSource('sounds/success.mp3')); } catch (_) {}
   }
 
-  // 15 - حرارة الراوتر والـ CPU
+  // 15 - حرارة الراوتر والـ CPU - لو مفيش حرارة اظهر CPU بس
   Future<void> _fetchHealth() async {
     if (!_isConnected) return;
     try {
@@ -82,7 +81,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
           if ('${x['name'] ?? ''}'.toLowerCase().contains('temp')) temp = '${x['value']}°';
         }
       } catch (_) {}
-      if (mounted) setState(() => _healthText = 'حرارة: $temp | CPU: $cpu');
+      if (mounted) setState(() => _healthText = temp == '--' ? 'CPU: $cpu' : 'حرارة: $temp | CPU: $cpu');
     } catch (_) {}
   }
 
@@ -325,20 +324,56 @@ class _NetworkScreenState extends State<NetworkScreen> {
   Widget _buildMainView() {
     return DefaultTabController(
       length: 3,
+      initialIndex: 2,
       child: Column(
         children: [
-          // 15 + 12 + 16 - شريط الصحة وفصل الكل وريستارت
           Container(
             color: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
+            child: Column(
               children: [
-                const Icon(Icons.thermostat, size: 20, color: AppColors.primary),
-                const SizedBox(width: 6),
-                Expanded(child: Text(_healthText, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold))),
-                IconButton(icon: const Icon(Icons.refresh, size: 20), onPressed: _fetchHealth, tooltip: 'تحديث الصحة'),
-                IconButton(icon: const Icon(Icons.power_off, color: Colors.red), onPressed: _disconnectAll, tooltip: 'فصل الكل - 12'),
-                IconButton(icon: const Icon(Icons.restart_alt, color: Colors.orange), onPressed: _rebootRouter, tooltip: 'ريستارت الراوتر - 16'),
+                Row(
+                  children: [
+                    const Icon(Icons.thermostat, size: 20, color: AppColors.primary),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(_healthText, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold))),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(20)),
+                      child: Text('متصل: ${_activeUsers.length}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _fetchHealth,
+                        icon: const Icon(Icons.refresh, size: 18),
+                        label: const Text('تحديث', style: TextStyle(fontSize: 12)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(foregroundColor: Colors.red, side: const BorderSide(color: Colors.red)),
+                        onPressed: _disconnectAll,
+                        icon: const Icon(Icons.power_off, size: 18),
+                        label: const Text('فصل الكل', style: TextStyle(fontSize: 12)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(foregroundColor: Colors.orange, side: const BorderSide(color: Colors.orange)),
+                        onPressed: _rebootRouter,
+                        icon: const Icon(Icons.restart_alt, size: 18),
+                        label: const Text('ريستارت', style: TextStyle(fontSize: 12)),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -368,7 +403,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
     );
   }
 
-  // 11 - المتصلين: استهلك كام وفاضل كام
+  // 11 - المتصلين: استهلك كام وفاضل كام - الاستهلاك من الكارت نفسه
   Widget _buildActiveTab() {
     if (_activeUsers.isEmpty) return const Center(child: Text('لا يوجد متصلين حالياً'));
     return ListView.builder(
@@ -377,10 +412,9 @@ class _NetworkScreenState extends State<NetworkScreen> {
       itemBuilder: (c, i) {
         final u = _activeUsers[i];
         final name = '${u['user'] ?? u['name'] ?? 'Unknown'}';
-        // لاقي الكارت بتاعه في كل الكروت عشان نجيب فاضل كام
         final match = _allUsers.where((x) => '${x['name']}' == name).toList();
         final rem = match.isNotEmpty ? _cardRemaining(match.first) : {'remainingGB': 0.0, 'usedGB': 0.0};
-        final usedGB = (double.tryParse('${u['bytes-out'] ?? 0}') ?? 0) / 1073741824;
+        final usedGB = rem['usedGB'] as double;
         return Card(
           color: Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -572,7 +606,6 @@ class _NetworkScreenState extends State<NetworkScreen> {
                         const Text('01016620065 - 01141418040', style: TextStyle(color: AppColors.textLight)),
                         const Text('------------------------------', style: TextStyle(color: AppColors.textLight)),
                         Text(c, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: AppColors.primary)),
-                        // عربي زي الطباعة
                         Text('السعر: $_lastPrice  |  الباقة: ${_lastQuota}GB  |  الصلاحية: $_lastDays يوم', style: const TextStyle(color: AppColors.textLight)),
                       ],
                     ),
@@ -673,7 +706,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
       await DbService.sellNetCard(double.parse(effPrice) * _count);
 
       setState(() { _created = names; _msg = 'تم إنشاء $_count كارت بنجاح'; _lastPrice = effPrice; _lastQuota = effQuota; _lastDays = effDays.toString(); });
-      _playCardSound(); // 23 - صوت
+      _playCardSound();
       _fetchData();
     } catch (_) {
       setState(() => _msg = 'تعذر إنشاء الكارت، تأكد من اتصال الراوتر');
