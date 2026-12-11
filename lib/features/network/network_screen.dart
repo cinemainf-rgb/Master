@@ -21,13 +21,22 @@ class _NetworkScreenState extends State<NetworkScreen> {
   final _hostCtrl = TextEditingController(text: '10.10.10.1');
   final _userCtrl = TextEditingController(text: 'admin');
   final _passCtrl = TextEditingController();
-  bool _rememberMe = true; // 🌟 متغير حفظ الباسورد
+  bool _rememberMe = true;
 
   String _profile = '20';
   int _count = 1;
   List<String> _created = [];
   String _msg = '';
   bool _busy = false;
+
+  // باقة مخصوص
+  bool _isCustom = false;
+  final _customPriceCtrl = TextEditingController();
+  final _customQuotaCtrl = TextEditingController();
+  final _customDaysCtrl = TextEditingController();
+  String _lastPrice = '20';
+  String _lastQuota = '2';
+  String _lastDays = '3';
 
   List<Map<String, dynamic>> _activeUsers = [];
   List<Map<String, dynamic>> _allUsers = [];
@@ -43,7 +52,6 @@ class _NetworkScreenState extends State<NetworkScreen> {
     _hostCtrl.text = sp.getString('router_host') ?? '10.10.10.1';
     _userCtrl.text = sp.getString('router_user') ?? 'admin';
     _passCtrl.text = sp.getString('router_pass') ?? '';
-    
     if (_passCtrl.text.isNotEmpty) {
       _doLogin();
     } else {
@@ -55,8 +63,6 @@ class _NetworkScreenState extends State<NetworkScreen> {
     setState(() { _isLoading = true; _connectionMsg = 'جاري الاتصال بالراوتر...'; });
     try {
       await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/print');
-      
-      // 🌟 منطق حفظ الباسورد
       final sp = await SharedPreferences.getInstance();
       if (_rememberMe) {
         await sp.setString('router_host', _hostCtrl.text.trim());
@@ -67,22 +73,22 @@ class _NetworkScreenState extends State<NetworkScreen> {
         await sp.remove('router_user');
         await sp.remove('router_pass');
       }
-
       setState(() { _isConnected = true; _isLoading = false; _connectionMsg = ''; });
-      
       _fetchData(); 
       PrinterService.autoConnect().then((_) => setState((){}));
-
     } catch (e) {
+      final sp = await SharedPreferences.getInstance();
+      await sp.remove('router_pass');
       setState(() { _isLoading = false; _connectionMsg = 'تعذر الاتصال، تأكد من الـ IP والباسورد'; });
     }
   }
 
-  // 🌟 دالة تسجيل الخروج
-  void _logout() {
+  Future<void> _logout() async {
+    final sp = await SharedPreferences.getInstance();
+    await sp.remove('router_pass');
     setState(() {
       _isConnected = false;
-      _passCtrl.clear(); // بيمسح الباسورد من الشاشة للأمان
+      _passCtrl.clear();
       _activeUsers.clear();
       _allUsers.clear();
     });
@@ -135,8 +141,6 @@ class _NetworkScreenState extends State<NetworkScreen> {
           TextField(controller: _userCtrl, decoration: const InputDecoration(labelText: 'اسم المستخدم (User)')),
           const SizedBox(height: 16),
           TextField(controller: _passCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'كلمة السر (Password)')),
-          
-          // 🌟 التشيك بوكس بتاع حفظ الباسورد
           Row(
             children: [
               Checkbox(
@@ -147,7 +151,6 @@ class _NetworkScreenState extends State<NetworkScreen> {
               const Text('تذكر كلمة المرور', style: TextStyle(color: AppColors.primary)),
             ],
           ),
-          
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity, height: 52,
@@ -280,20 +283,43 @@ class _NetworkScreenState extends State<NetworkScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: ['20', '50', '100', '200'].map((p) => GestureDetector(
-                    onTap: () => setState(() => _profile = p),
+                    onTap: () => setState(() { _profile = p; _isCustom = false; }),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                       decoration: BoxDecoration(
-                        color: _profile == p ? AppColors.primary : AppColors.background,
+                        color: !_isCustom && _profile == p ? AppColors.primary : AppColors.background,
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Text(p, style: TextStyle(color: _profile == p ? Colors.white : AppColors.primary, fontWeight: FontWeight.bold, fontSize: 18)),
+                      child: Text(p, style: TextStyle(color: !_isCustom && _profile == p ? Colors.white : AppColors.primary, fontWeight: FontWeight.bold, fontSize: 18)),
                     ),
                   )).toList(),
                 ),
-                const SizedBox(height: 8),
-                Text('${quotaFor(_profile)} جيجا - ${daysForProfile(_profile)} يوم', style: const TextStyle(color: AppColors.textLight, fontSize: 14)),
-                const SizedBox(height: 24),
+                const SizedBox(height: 12),
+                GestureDetector(
+                  onTap: () => setState(() => _isCustom = !_isCustom),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(
+                      color: _isCustom ? AppColors.primary : AppColors.background,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.primary),
+                    ),
+                    child: Text('باقة مخصوص', textAlign: TextAlign.center, style: TextStyle(color: _isCustom ? Colors.white : AppColors.primary, fontWeight: FontWeight.bold, fontSize: 16)),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                if (_isCustom) ...[
+                  TextField(controller: _customPriceCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'السعر')),
+                  const SizedBox(height: 12),
+                  TextField(controller: _customQuotaCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الجيجا')),
+                  const SizedBox(height: 12),
+                  TextField(controller: _customDaysCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الأيام')),
+                  const SizedBox(height: 12),
+                ] else ...[
+                  Text('${quotaFor(_profile)} جيجا - ${daysForProfile(_profile)} يوم', style: const TextStyle(color: AppColors.textLight, fontSize: 14)),
+                  const SizedBox(height: 12),
+                ],
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -336,7 +362,6 @@ class _NetworkScreenState extends State<NetworkScreen> {
           ),
           const SizedBox(height: 12),
           if (_msg.isNotEmpty) Text(_msg, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
-          
           if (_created.isNotEmpty) ...[
             const SizedBox(height: 16),
             Container(
@@ -354,7 +379,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
                         const Text('01016620065 - 01141418040', style: TextStyle(color: AppColors.textLight)),
                         const Text('------------------------------', style: TextStyle(color: AppColors.textLight)),
                         Text(c, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: AppColors.primary)),
-                        Text('Price: $_profile | Quota: ${quotaFor(_profile)}GB', style: const TextStyle(color: AppColors.textLight)),
+                        Text('Price: $_lastPrice | Quota: ${_lastQuota}GB', style: const TextStyle(color: AppColors.textLight)),
                       ],
                     ),
                   )),
@@ -375,13 +400,11 @@ class _NetworkScreenState extends State<NetworkScreen> {
         title: const Text('شبكة المايكروتيك'),
         actions: [
           if (_isConnected) ...[
-            // 🌟 زرار الخروج
             IconButton(
               icon: const Icon(Icons.logout, color: AppColors.error), 
               onPressed: _logout,
               tooltip: 'خروج',
             ),
-            // زرار التحديث
             IconButton(
               icon: const Icon(Icons.refresh, color: AppColors.primary), 
               onPressed: _fetchData
@@ -404,6 +427,31 @@ class _NetworkScreenState extends State<NetworkScreen> {
   }
 
   Future<void> _create() async {
+    // تحديد القيم - ثابتة أو مخصوصة
+    String effProfile;
+    String effPrice;
+    String effQuota;
+    int effDays;
+    String effBytes;
+
+    if (_isCustom) {
+      if (_customPriceCtrl.text.trim().isEmpty || _customQuotaCtrl.text.trim().isEmpty || _customDaysCtrl.text.trim().isEmpty) {
+        setState(() => _msg = 'اكتب السعر والجيجا والأيام');
+        return;
+      }
+      effProfile = 'custom';
+      effPrice = _customPriceCtrl.text.trim();
+      effQuota = _customQuotaCtrl.text.trim();
+      effDays = int.tryParse(_customDaysCtrl.text.trim()) ?? 30;
+      effBytes = (double.parse(effQuota) * 1024 * 1024 * 1024).toInt().toString();
+    } else {
+      effProfile = _profile;
+      effPrice = _profile;
+      effQuota = quotaFor(_profile);
+      effDays = daysForProfile(_profile);
+      effBytes = bytesFor(_profile);
+    }
+
     setState(() { _busy = true; _msg = ''; _created = []; });
     try {
       final rnd = Random();
@@ -414,7 +462,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
       final todayStr = DateTime.now().toIso8601String().substring(0, 10);
       
       for (final name in names) {
-        final res = await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/add', ['=name=$name', '=password=', '=profile=$_profile', '=server=all', '=comment=created:$todayStr']);
+        final res = await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/add', ['=name=$name', '=password=', '=profile=$effProfile', '=server=all', '=comment=created:$todayStr']);
         if (res.any((m) => m['__type__'] == '!trap')) throw Exception('create failed');
         
         final check = await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/print');
@@ -423,22 +471,22 @@ class _NetworkScreenState extends State<NetworkScreen> {
         
         final id = found.first['.id']?.toString() ?? '';
         if (id.isNotEmpty) {
-          await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/set', ['=numbers=$id', '=limit-uptime=${daysForProfile(_profile)}d', '=limit-bytes-total=${bytesFor(_profile)}']);
+          await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/set', ['=numbers=$id', '=limit-uptime=${effDays}d', '=limit-bytes-total=$effBytes']);
         }
         
         final card = NetCard(
           id: DateTime.now().millisecondsSinceEpoch.toString() + name,
           username: name,
           password: '',
-          profile: _profile,
+          profile: effProfile,
           date: todayStr,
         );
         await DbService.saveNetCard(card);
       }
       
-      await DbService.sellNetCard((_count * double.parse(_profile)));
+      await DbService.sellNetCard(double.parse(effPrice) * _count);
       
-      setState(() { _created = names; _msg = 'تم إنشاء $_count كارت بنجاح'; });
+      setState(() { _created = names; _msg = 'تم إنشاء $_count كارت بنجاح'; _lastPrice = effPrice; _lastQuota = effQuota; _lastDays = effDays.toString(); });
       _fetchData();
     } catch (_) {
       setState(() => _msg = 'تعذر إنشاء الكارت، تأكد من اتصال الراوتر');
@@ -452,7 +500,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
       return;
     }
     for (final num in _created) {
-      await PrinterService.printNetCard(num, _profile, quotaFor(_profile));
+      await PrinterService.printNetCard(num, _lastPrice, _lastQuota, '${_lastDays} يوم');
     }
     setState(() => _msg = 'تمت الطباعة');
   }
