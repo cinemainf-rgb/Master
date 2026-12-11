@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:mobile_scanner/mobile_scanner.dart'; // 🌟 مكتبة الباركود
+import 'package:mobile_scanner/mobile_scanner.dart'; // 🌟 ضفنا مكتبة الكاميرا
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../data/models/product.dart';
@@ -35,7 +35,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
     
     if (mounted) {
       HapticFeedback.heavyImpact();
-      Navigator.pop(context, true); // true عشان نحدث الشاشة اللي فاتت
+      Navigator.pop(context, true); 
     }
   }
 
@@ -152,13 +152,13 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
       body: MobileScanner(
         controller: controller,
         onDetect: (BarcodeCapture capture) {
-          if (_isScanned) return; // عشان ميمسحش كذا مرة في نفس اللحظة
+          if (_isScanned) return; 
           final List<Barcode> barcodes = capture.barcodes;
           for (final barcode in barcodes) {
             if (barcode.rawValue != null) {
               _isScanned = true;
               HapticFeedback.mediumImpact();
-              Navigator.pop(context, barcode.rawValue); // بيرجع للشاشة اللي فاتت بالكود
+              Navigator.pop(context, barcode.rawValue); 
               break;
             }
           }
