@@ -13,16 +13,16 @@ class PrinterService {
   static bool get isConnected => _bt != null && _bt!.isConnected;
 
   static const double _paperWidth = 384;
-  static const double _logoWidth = 280;
+  static const double _logoWidth = 180; // كان 280 - صغرته
   static const double _bodySize = 22;
   static const double _numberSize = 62;
   static const double _dateSize = 20;
   static const double _phoneSize = 22;
   static const double _footerSize = 20;
   static const double _titleSize = 28;
-  static const double _lineGap = 8;
-  static const double _padding = 1;
-  static const double _logoGap = 1;
+  static const double _lineGap = 0; // كان 8 - خليته 0
+  static const double _padding = 0; // كان 1 - خليته 0
+  static const double _logoGap = 0; // كان 1 - خليته 0
 
   static Future<void> autoConnect() async {
     try {
@@ -107,7 +107,7 @@ class PrinterService {
     bytes.addAll([0x1B, 0x61, 0x01]);
     bytes.addAll([0x1D, 0x76, 0x30, 0x00, bytesPerRow & 0xFF, 0, h & 0xFF, h >> 8]);
     bytes.addAll(mono);
-    bytes.addAll([0x0A]);
+    // شيلت الـ 0x0A اللي كان هنا - هو اللي كان بيبعد Fazlaka Wifi
 
     _bt!.output.add(Uint8List.fromList(bytes));
     await _bt!.output.allSent;
@@ -138,7 +138,10 @@ class PrinterService {
         for (int x = 0; x < w; x++) {
           final idx = (y * w + x) * 4;
           final gray = (rgba[idx] + rgba[idx + 1] + rgba[idx + 2]) ~/ 3;
-          if (rgba[idx + 3] > 50 && gray < 200) {
+          // التعديل هنا: اللوجو أبيض على غامق، فبندور على الفاتح مش الغامق
+          // كان: gray < 200 - كان بياخد الخلفية كلها
+          // بقى: gray > 100 - بياخد اللوجو الأبيض بس
+          if (rgba[idx + 3] > 50 && gray > 100) {
             if (y < minY) minY = y;
             if (y > maxY) maxY = y;
             if (x < minX) minX = x;
@@ -151,7 +154,6 @@ class PrinterService {
         logoLeft = minX.toDouble();
         logoHeight = (maxY - minY).toDouble();
         logoWidth = (maxX - minX).toDouble();
-        // افرد اللوجو المقصوص عشان يملا الورقة - ده اللي كان ناقص
         final scale = _logoWidth / logoWidth;
         drawWidth = _logoWidth;
         drawHeight = logoHeight * scale;
@@ -230,7 +232,7 @@ class PrinterService {
   static Future<void> _cut() async {
     try {
       final bytes = <int>[];
-      bytes.addAll([0x0A]);
+      // شيلت الـ 0x0A - هو اللي كان بيبعد Fazlaka Wifi لتحت
       bytes.addAll([0x1D, 0x56, 0x00]);
       _bt!.output.add(Uint8List.fromList(bytes));
       await _bt!.output.allSent;
@@ -323,7 +325,9 @@ class PrinterService {
       await _printWithLogo([
         '01016620065 - 01141418040',
         number,
-        'السعر: $price | الصلاحية: $finalValidity | الباقة: $quotaText',
+        // عدلت الترتيب: السعر | الباقة | الصلاحية - زي ما طلبت
+        // كان: السعر | الصلاحية | الباقة
+        'السعر: $price  |  الباقة: $quotaText  |  الصلاحية: $finalValidity',
         'التاريخ: $dateStr | الوقت: $timeStr',
         'Fazlaka Wifi',
       ]);
