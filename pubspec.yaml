@@ -24,6 +24,7 @@ dependencies:
   audioplayers: ^6.1.0
   share_plus: ^10.1.2
   url_launcher: ^6.2.6
+  flutter_sms_inbox: ^1.0.1
 
 dev_dependencies:
   flutter_test:
