@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
+import '../../core/services/sms_inbox_reader.dart';
 import '../../data/models/wallet.dart';
 import '../../data/models/transaction.dart';
 
@@ -432,7 +433,21 @@ class _WalletsScreenState extends State<WalletsScreen> {
     final fmt = NumberFormat.currency(symbol: 'ج', decimalDigits: 0);
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('المحافظ')),
+      appBar: AppBar(
+        title: const Text('المحافظ'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.sync),
+            onPressed: () async {
+              final res = await SmsInboxReader.syncLatest();
+              _loadData();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res)));
+              }
+            },
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(backgroundColor: AppColors.primary, onPressed: _addWallet, child: const Icon(Icons.add, color: Colors.white)),
       body: _wallets.isEmpty
           ? const Center(child: Text('لا يوجد محافظ مضافة', style: TextStyle(color: AppColors.textLight)))
