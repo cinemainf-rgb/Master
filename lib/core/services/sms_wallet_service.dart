@@ -1,84 +1,110 @@
-import 'package:flutter_sms_inbox/flutter_sms_inbox.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:hive_flutter/hive_flutter.dart';
-
-enum SmsWalletType { vf, ip }
-enum SmsDirection { incoming, outgoing }
+enum SmsWalletType { vf, ip, unknown }
 
 class ParsedSms {
   final SmsWalletType type;
-  final SmsDirection direction;
+  final bool isIn;
   final double amount;
   final double fee;
-  final double? balanceFromSms;
-  final String operationId;
-  final String? walletPhone;
+  final String phone;
+  final String opId;
   final String raw;
-  final DateTime date;
-  ParsedSms({required this.type, required this.direction, required this.amount, required this.fee, required this.operationId, required this.raw, required this.date, this.balanceFromSms, this.walletPhone});
+
+  ParsedSms({
+    required this.type,
+    required this.isIn,
+    required this.amount,
+    required this.fee,
+    required this.phone,
+    required this.opId,
+    required this.raw,
+  });
 }
 
 class SmsWalletService {
-  static const String _processedBox = 'sms_processed_ids';
-  static Future<bool> ensurePermission() async {
-    var s = await Permission.sms.status;
-    if (!s.isGranted) s = await Permission.sms.request();
-    return s.isGranted;
+  static ParsedSms? parse(String body, String sender) {
+    final s = sender.toLowerCase();
+    final b = body;
+
+    // IP
+    if (s.contains('ip') || b.contains('IP')) {
+      return _parseIp(b);
+    }
+
+    // VF
+    if (s.contains('vf') || s.contains('cash') || b.contains('Cash')) {
+      return _parseVf(b);
+    }
+
+    return null;
   }
-  static Future<List<ParsedSms>> fetchNewSms() async {
-    final ok = await ensurePermission();
-    if (!ok) return [];
-    final query = SmsQuery();
-    final messages = await query.querySms(kinds: [SmsQueryKind.inbox], count: 100);
-    final processed = await Hive.openBox<String>(_processedBox);
-    final List<ParsedSms> out = [];
-    for (final m in messages) {
-      final parsed = parseSms(m.body ?? '', m.date ?? DateTime.now());
-      if (parsed == null) continue;
-      if (processed.containsKey(parsed.operationId)) continue;
-      out.add(parsed);
+
+  static ParsedSms? _parseVf(String b) {
+    // وارد: تم استلام مبلغ
+    final inReg = RegExp(r'استلام.*?(\d+(?:\.\d+)?)\s*جنيه.*?من رقم\s*(01\d{9})');
+    final inMatch = inReg.firstMatch(b);
+    if (inMatch != null) {
+      return ParsedSms(
+        type: SmsWalletType.vf,
+        isIn: true,
+        amount: double.tryParse(inMatch.group(1) ?? '0') ?? 0,
+        fee: 0,
+        phone: inMatch.group(2) ?? '',
+        opId: 'VF-${DateTime.now().millisecondsSinceEpoch}',
+        raw: b,
+      );
     }
-    return out;
-  }
-  static Future<void> markProcessed(String operationId) async {
-    final box = await Hive.openBox<String>(_processedBox);
-    await box.put(operationId, DateTime.now().toIso8601String());
-  }
-  static ParsedSms? parseSms(String body, DateTime date) {
-    final b = body.replaceAll('\n', ' ');
-    if (b.contains('تم استلام مبلغ')) {
-      final amt = _num(b, r'تم استلام مبلغ\s*([\d,.]+)');
-      final bal = _num(b, r'رصيدك الحالي:\s*([\d,.]+)');
-      final op = _str(b, r'رقم العملية:\s*(\d+)');
-      final phone = _str(b, r'على رقم محفظتك\s*(01\d{9})');
-      if (amt != null && op != null) return ParsedSms(type: SmsWalletType.vf, direction: SmsDirection.incoming, amount: amt, fee: 0, balanceFromSms: bal, operationId: 'VF-$op', walletPhone: phone, raw: body, date: date);
+
+    // صادر: تم تحويل مبلغ
+    final outReg = RegExp(r'تحويل.*?(\d+(?:\.\d+)?)\s*جنيه.*?لرقم\s*(01\d{9})');
+    final outMatch = outReg.firstMatch(b);
+    if (outMatch != null) {
+      return ParsedSms(
+        type: SmsWalletType.vf,
+        isIn: false,
+        amount: double.tryParse(outMatch.group(1) ?? '0') ?? 0,
+        fee: 0,
+        phone: outMatch.group(2) ?? '',
+        opId: 'VF-${DateTime.now().millisecondsSinceEpoch}',
+        raw: b,
+      );
     }
-    if (b.contains('تم تحويل') && b.contains('مصاريف الخدمة')) {
-      final amt = _num(b, r'تم تحويل\s*([\d,.]+)');
-      final fee = _num(b, r'مصاريف الخدمة\s*([\d,.]+)') ?? 0;
-      final bal = _num(b, r'الحالي\s*([\d,.]+)');
-      final op = _str(b, r'رقم العملية\s*:\s*(\d+)');
-      if (amt != null && op != null) return ParsedSms(type: SmsWalletType.vf, direction: SmsDirection.outgoing, amount: amt, fee: fee, balanceFromSms: bal, operationId: 'VF-$op', raw: body, date: date);
-    }
-    if (b.contains('تم إضافة تحويل لحظي')) {
-      final amt = _num(b, r'بمبلغ\s*([\d,.]+)');
-      final op = _str(b, r'رقم مرجعي\s*(\d+)');
-      if (amt != null && op != null) return ParsedSms(type: SmsWalletType.ip, direction: SmsDirection.incoming, amount: amt, fee: 0, operationId: 'IP-$op', raw: body, date: date);
-    }
-    if (b.contains('تم تنفيذ تحويل لحظي')) {
-      final amt = _num(b, r'بمبلغ\s*([\d,.]+)');
-      final op = _str(b, r'رقم مرجعي\s*(\d+)');
-      if (amt != null && op != null) return ParsedSms(type: SmsWalletType.ip, direction: SmsDirection.outgoing, amount: amt, fee: 0, operationId: 'IP-$op', raw: body, date: date);
+
+    // لو الصيغة مختلفة، رجع المبلغ بس من اول رقم جنيه
+    final anyReg = RegExp(r'(\d+(?:\.\d+)?)\s*جنيه');
+    final anyMatch = anyReg.firstMatch(b);
+    final phoneReg = RegExp(r'(01\d{9})');
+    final phoneMatch = phoneReg.firstMatch(b);
+    if (anyMatch != null) {
+      final isIn = b.contains('استلام') || b.contains('وصل') || b.contains('تم ايداع');
+      return ParsedSms(
+        type: SmsWalletType.vf,
+        isIn: isIn,
+        amount: double.tryParse(anyMatch.group(1) ?? '0') ?? 0,
+        fee: 0,
+        phone: phoneMatch?.group(1) ?? '',
+        opId: 'VF-${DateTime.now().millisecondsSinceEpoch}',
+        raw: b,
+      );
     }
     return null;
   }
-  static double? _num(String text, String pattern) {
-    final m = RegExp(pattern).firstMatch(text);
-    if (m == null) return null;
-    return double.tryParse(m.group(1)!.replaceAll(',', ''));
-  }
-  static String? _str(String text, String pattern) {
-    final m = RegExp(pattern).firstMatch(text);
-    return m?.group(1)?.trim();
+
+  static ParsedSms? _parseIp(String b) {
+    final inReg = RegExp(r'استلام.*?(\d+(?:\.\d+)?)\s*جنيه.*?من\s*(.+?)\s');
+    final inMatch = inReg.firstMatch(b);
+    final anyReg = RegExp(r'(\d+(?:\.\d+)?)\s*جنيه');
+    final anyMatch = anyReg.firstMatch(b);
+    if (anyMatch == null) return null;
+
+    final isIn = b.contains('استلام') || b.contains('وصل') || b.contains('تم ايداع');
+    return ParsedSms(
+      type: SmsWalletType.ip,
+      isIn: isIn,
+      amount: double.tryParse(anyMatch.group(1) ?? '0') ?? 0,
+      fee: 0,
+      phone: inMatch?.group(2) ?? 'IP',
+      opId: 'IP-${DateTime.now().millisecondsSinceEpoch}',
+      raw: b,
+    );
   }
 }
