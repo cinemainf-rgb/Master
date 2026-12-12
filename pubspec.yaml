@@ -24,7 +24,7 @@ dependencies:
   share_plus: ^7.2.1
   url_launcher: ^6.1.14
   intl: ^0.18.1
-  flutter_sms_inbox: ^0.4.1
+  flutter_sms_inbox: ^1.0.0
 
 dev_dependencies:
   flutter_test:
