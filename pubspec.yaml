@@ -34,5 +34,5 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/logo.png
-    - assets/success.mp3
+    - assets/images/
+    - assets/sounds/
