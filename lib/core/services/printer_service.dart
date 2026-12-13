@@ -20,9 +20,9 @@ class PrinterService {
   static const double _phoneSize = 22;
   static const double _footerSize = 20;
   static const double _titleSize = 28;
-  static const double _lineGap = 0;
-  static const double _padding = 0;
-  static const double _logoGap = 0;
+  static const double _lineGap = 6;
+  static const double _padding = 24;
+  static const double _logoGap = 8;
 
   static Future<void> autoConnect() async {
     try {
@@ -156,7 +156,7 @@ class PrinterService {
       }
     } catch (_) {}
 
-    double totalHeight = _padding;
+    double totalHeight = _padding * 2;
     if (drawHeight > 0) totalHeight += drawHeight + _logoGap;
 
     final painters = <TextPainter>[];
@@ -228,6 +228,7 @@ class PrinterService {
   static Future<void> _cut() async {
     try {
       final bytes = <int>[];
+      bytes.addAll([0x1B, 0x64, 0x04]);
       bytes.addAll([0x1D, 0x56, 0x00]);
       _bt!.output.add(Uint8List.fromList(bytes));
       await _bt!.output.allSent;
@@ -269,8 +270,6 @@ class PrinterService {
   }) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     try {
-      // amount = المبلغ الصافي، tax = الضريبة لو شحن، commission = العمولة
-      // machineName و paymentMethod موجودين في البرنامج بس، مش هيتطبعوا في الوصل
       final total = amount + tax + commission;
       final now = DateTime.now();
       final dateStr = '${now.day}/${now.month}/${now.year} - ${now.hour > 12 ? now.hour - 12 : now.hour == 0 ? 12 : now.hour}:${now.minute.toString().padLeft(2, '0')} ${now.hour >= 12 ? 'م' : 'ص'}';
