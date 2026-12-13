@@ -8,6 +8,7 @@ import 'package:permission_handler/permission_handler.dart';
 class PrinterService {
   static BluetoothConnection? _bt;
   static String _printerName = 'غير متصلة';
+  static bool _isPrinting = false;
 
   static String get printerName => _printerName;
   static bool get isConnected => _bt != null && _bt!.isConnected;
@@ -114,129 +115,133 @@ class PrinterService {
 
   static Future<void> _printWithLogo(List<String> lines) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
-
-    ui.Image? logoImg;
-    double logoHeight = 0;
-    double logoTop = 0;
-    double logoLeft = 0;
-    double logoWidth = 0;
-    double drawWidth = 0;
-    double drawHeight = 0;
-
+    if (_isPrinting) return;
+    _isPrinting = true;
     try {
-      final ByteData data = await rootBundle.load('assets/images/logo.png');
-      final ui.Codec codec = await ui.instantiateImageCodec(data.buffer.asUint8List(), targetWidth: _logoWidth.toInt());
-      final ui.FrameInfo fi = await codec.getNextFrame();
-      logoImg = fi.image;
-      final byteData = await logoImg.toByteData(format: ui.ImageByteFormat.rawRgba);
-      final rgba = byteData!.buffer.asUint8List();
-      final w = logoImg.width;
-      final h = logoImg.height;
-      int minY = h, maxY = 0, minX = w, maxX = 0;
-      for (int y = 0; y < h; y++) {
-        for (int x = 0; x < w; x++) {
-          final idx = (y * w + x) * 4;
-          final gray = (rgba[idx] + rgba[idx + 1] + rgba[idx + 2]) ~/ 3;
-          if (rgba[idx + 3] > 50 && gray > 100) {
-            if (y < minY) minY = y;
-            if (y > maxY) maxY = y;
-            if (x < minX) minX = x;
-            if (x > maxX) maxX = x;
+      ui.Image? logoImg;
+      double logoHeight = 0;
+      double logoTop = 0;
+      double logoLeft = 0;
+      double logoWidth = 0;
+      double drawWidth = 0;
+      double drawHeight = 0;
+
+      try {
+        final ByteData data = await rootBundle.load('assets/images/logo.png');
+        final ui.Codec codec = await ui.instantiateImageCodec(data.buffer.asUint8List(), targetWidth: _logoWidth.toInt());
+        final ui.FrameInfo fi = await codec.getNextFrame();
+        logoImg = fi.image;
+        final byteData = await logoImg.toByteData(format: ui.ImageByteFormat.rawRgba);
+        final rgba = byteData!.buffer.asUint8List();
+        final w = logoImg.width;
+        final h = logoImg.height;
+        int minY = h, maxY = 0, minX = w, maxX = 0;
+        for (int y = 0; y < h; y++) {
+          for (int x = 0; x < w; x++) {
+            final idx = (y * w + x) * 4;
+            final gray = (rgba[idx] + rgba[idx + 1] + rgba[idx + 2]) ~/ 3;
+            if (rgba[idx + 3] > 50 && gray > 100) {
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+            }
           }
         }
-      }
-      if (maxY > minY && maxX > minX) {
-        logoTop = minY.toDouble();
-        logoLeft = minX.toDouble();
-        logoHeight = (maxY - minY).toDouble();
-        logoWidth = (maxX - minX).toDouble();
-        final scale = _logoWidth / logoWidth;
-        drawWidth = _logoWidth;
-        drawHeight = logoHeight * scale;
-      }
-    } catch (_) {}
+        if (maxY > minY && maxX > minX) {
+          logoTop = minY.toDouble();
+          logoLeft = minX.toDouble();
+          logoHeight = (maxY - minY).toDouble();
+          logoWidth = (maxX - minX).toDouble();
+          final scale = _logoWidth / logoWidth;
+          drawWidth = _logoWidth;
+          drawHeight = logoHeight * scale;
+        }
+      } catch (_) {}
 
-    double totalHeight = _padding * 2;
-    if (drawHeight > 0) totalHeight += drawHeight + _logoGap;
+      double totalHeight = _padding * 2;
+      if (drawHeight > 0) totalHeight += drawHeight + _logoGap;
 
-    final painters = <TextPainter>[];
-    for (final line in lines) {
-      final isArabic = RegExp(r'[\u0600-\u06FF]').hasMatch(line);
-      final isOnlyNumber = RegExp(r'^[0-9]+$').hasMatch(line.trim());
-      final isTitle = line == lines.first;
-      final isFooter = line.toLowerCase().contains('fazlaka');
-      final isDivider = line.startsWith('---');
+      final painters = <TextPainter>[];
+      for (final line in lines) {
+        final isArabic = RegExp(r'[\u0600-\u06FF]').hasMatch(line);
+        final isOnlyNumber = RegExp(r'^[0-9]+$').hasMatch(line.trim());
+        final isTitle = line == lines.first;
+        final isFooter = line.toLowerCase().contains('fazlaka');
+        final isDivider = line.startsWith('---');
 
-      double fontSize;
-      FontWeight weight;
-      if (line.contains('التاريخ')) {
-        fontSize = _dateSize;
-        weight = FontWeight.normal;
-      } else if (line.contains('010')) {
-        fontSize = _phoneSize;
-        weight = FontWeight.normal;
-      } else if (isDivider) {
-        fontSize = _bodySize;
-        weight = FontWeight.normal;
-      } else if (isOnlyNumber) {
-        fontSize = _numberSize;
-        weight = FontWeight.bold;
-      } else if (isTitle) {
-        fontSize = _titleSize;
-        weight = FontWeight.bold;
-      } else if (isFooter) {
-        fontSize = _footerSize;
-        weight = FontWeight.normal;
-      } else {
-        fontSize = _bodySize;
-        weight = FontWeight.normal;
+        double fontSize;
+        FontWeight weight;
+        if (line.contains('التاريخ')) {
+          fontSize = _dateSize;
+          weight = FontWeight.normal;
+        } else if (line.contains('010')) {
+          fontSize = _phoneSize;
+          weight = FontWeight.normal;
+        } else if (isDivider) {
+          fontSize = _bodySize;
+          weight = FontWeight.normal;
+        } else if (isOnlyNumber) {
+          fontSize = _numberSize;
+          weight = FontWeight.bold;
+        } else if (isTitle) {
+          fontSize = _titleSize;
+          weight = FontWeight.bold;
+        } else if (isFooter) {
+          fontSize = _footerSize;
+          weight = FontWeight.normal;
+        } else {
+          fontSize = _bodySize;
+          weight = FontWeight.normal;
+        }
+
+        if (line.contains('|')) {
+          fontSize = 16;
+        }
+        if (line.contains('01016620065') && line.contains('01141418040')) {
+          fontSize = 16;
+        }
+
+        final painter = TextPainter(
+          text: TextSpan(text: line, style: TextStyle(color: Colors.black, fontSize: fontSize, fontWeight: weight)),
+          textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
+          textAlign: TextAlign.center,
+        );
+        painter.layout(maxWidth: _paperWidth - _padding * 2);
+        painters.add(painter);
+        totalHeight += painter.height + _lineGap;
       }
 
-      // السطور الطويلة بس، صغر خطها عشان تدخل في الورقة من غير تقسيم
-      if (line.contains('|')) {
-        fontSize = 16;
-      }
-      if (line.contains('01016620065') && line.contains('01141418040')) {
-        fontSize = 16;
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, _paperWidth, totalHeight));
+      canvas.drawRect(Rect.fromLTWH(0, 0, _paperWidth, totalHeight), Paint()..color = Colors.white);
+
+      double y = _padding;
+      if (logoImg != null && drawHeight > 0 && logoWidth > 0) {
+        final paint = Paint()..colorFilter = ColorFilter.matrix([-1, 0, 0, 0, 255, 0, -1, 0, 0, 255, 0, 0, -1, 0, 255, 0, 0, 0, 1, 0]);
+        final double x = (_paperWidth - drawWidth) / 2;
+        canvas.drawImageRect(logoImg, Rect.fromLTWH(logoLeft, logoTop, logoWidth, logoHeight), Rect.fromLTWH(x, y, drawWidth, drawHeight), paint);
+        y += drawHeight + _logoGap;
       }
 
-      final painter = TextPainter(
-        text: TextSpan(text: line, style: TextStyle(color: Colors.black, fontSize: fontSize, fontWeight: weight)),
-        textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
-        textAlign: TextAlign.center,
-      );
-      painter.layout(maxWidth: _paperWidth - _padding * 2);
-      painters.add(painter);
-      totalHeight += painter.height + _lineGap;
+      for (final p in painters) {
+        final double x = (_paperWidth - p.width) / 2;
+        p.paint(canvas, Offset(x, y));
+        y += p.height + _lineGap;
+      }
+
+      final picture = recorder.endRecording();
+      final img = await picture.toImage(_paperWidth.toInt(), totalHeight.ceil());
+      await _sendBitmap(img);
+    } finally {
+      _isPrinting = false;
     }
-
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, _paperWidth, totalHeight));
-    canvas.drawRect(Rect.fromLTWH(0, 0, _paperWidth, totalHeight), Paint()..color = Colors.white);
-
-    double y = _padding;
-    if (logoImg != null && drawHeight > 0 && logoWidth > 0) {
-      final paint = Paint()..colorFilter = ColorFilter.matrix([-1, 0, 0, 0, 255, 0, -1, 0, 0, 255, 0, 0, -1, 0, 255, 0, 0, 0, 1, 0]);
-      final double x = (_paperWidth - drawWidth) / 2;
-      canvas.drawImageRect(logoImg, Rect.fromLTWH(logoLeft, logoTop, logoWidth, logoHeight), Rect.fromLTWH(x, y, drawWidth, drawHeight), paint);
-      y += drawHeight + _logoGap;
-    }
-
-    for (final p in painters) {
-      final double x = (_paperWidth - p.width) / 2;
-      p.paint(canvas, Offset(x, y));
-      y += p.height + _lineGap;
-    }
-
-    final picture = recorder.endRecording();
-    final img = await picture.toImage(_paperWidth.toInt(), totalHeight.toInt());
-    await _sendBitmap(img);
   }
 
   static Future<void> _cut() async {
     try {
       final bytes = <int>[];
-      bytes.addAll([0x1B, 0x64, 0x0C]);
+      bytes.addAll([0x1B, 0x64, 0x05]);
       bytes.addAll([0x1D, 0x56, 0x00]);
       _bt!.output.add(Uint8List.fromList(bytes));
       await _bt!.output.allSent;
