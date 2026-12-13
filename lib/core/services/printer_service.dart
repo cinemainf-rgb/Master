@@ -20,9 +20,9 @@ class PrinterService {
   static const double _phoneSize = 22;
   static const double _footerSize = 20;
   static const double _titleSize = 28;
-  static const double _lineGap = 6;
-  static const double _padding = 24;
-  static const double _logoGap = 8;
+  static const double _lineGap = 2;
+  static const double _padding = 10;
+  static const double _logoGap = 2;
 
   static Future<void> autoConnect() async {
     try {
@@ -228,7 +228,7 @@ class PrinterService {
   static Future<void> _cut() async {
     try {
       final bytes = <int>[];
-      bytes.addAll([0x1B, 0x64, 0x04]);
+      bytes.addAll([0x1B, 0x64, 0x02]);
       bytes.addAll([0x1D, 0x56, 0x00]);
       _bt!.output.add(Uint8List.fromList(bytes));
       await _bt!.output.allSent;
