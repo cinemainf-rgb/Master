@@ -49,14 +49,14 @@ class DbService {
   static String getAppPin() => Hive.box(settingsBox).get('app_pin', defaultValue: '1234');
   static Future<void> setAppPin(String pin) async => await Hive.box(settingsBox).put('app_pin', pin);
 
-  // ===== البحث - توحيد الحروف =====
+  // ===== البحث =====
   static String _norm(String s) {
     return s.toLowerCase().replaceAll('أ', 'ا').replaceAll('إ', 'ا').replaceAll('آ', 'ا').replaceAll('ة', 'ه').replaceAll('ى', 'ي').trim();
   }
 
-  static bool _match(String value, String query) {
-    if (query.isEmpty) return true;
-    return _norm(value).contains(_norm(query)) || value.contains(query);
+  static bool _match(String value, String q) {
+    if (q.trim().isEmpty) return true;
+    return _norm(value).contains(_norm(q));
   }
 
   // ===== المحافظ =====
@@ -222,7 +222,7 @@ class DbService {
 
   static List<Customer> searchCustomers(String q) {
     if (q.trim().isEmpty) return getCustomers();
-    return getCustomers().where((c) => _match(c.name, q) || _match(c.phone, q)).toList();
+    return getCustomers().where((c) => _match(c.name, q)).toList();
   }
   
   static Future<void> addCustomerDebt(Customer customer, double amount, String note) async {
@@ -281,7 +281,7 @@ class DbService {
 
   static List<Expense> searchExpenses(String q) {
     if (q.trim().isEmpty) return getExpenses();
-    return getExpenses().where((e) => _match(e.title, q) || _match(e.note ?? '', q)).toList();
+    return getExpenses().where((e) => _match(e.title, q)).toList();
   }
 
   // ===== المكن =====
@@ -300,7 +300,7 @@ class DbService {
   static List<MachineOp> getMachineOps() => Hive.box(machineOpsBox).values.map((e) => MachineOp.fromMap(e)).toList();
   static List<MachineOp> searchMachineOps(String q) {
     if (q.trim().isEmpty) return getMachineOps();
-    return getMachineOps().where((o) => _match(o.service, q) || _match(o.number, q)).toList();
+    return getMachineOps().where((o) => _match(o.service, q) || _match(o.machineId, q)).toList();
   }
   
   static Future<void> addMachineOp(
@@ -375,7 +375,7 @@ class DbService {
 
   static List<NetCard> searchNetCards(String q) {
     if (q.trim().isEmpty) return getNetCards();
-    return getNetCards().where((c) => _match(c.code, q) || _match(c.price.toString(), q)).toList();
+    return getNetCards().where((c) => _match(c.username, q) || _match(c.profile, q)).toList();
   }
   
   static Future<void> sellNetCard(double price) async {
@@ -437,7 +437,6 @@ class DbService {
   static Future<void> closeMonth() async {
     await Hive.box(transactionsBox).clear();
     await Hive.box(expensesBox).clear();
-    // تصفير ليمت المحافظ مع الشهر الجديد
     final wBox = Hive.box(walletsBox);
     for (final key in wBox.keys) {
       final m = wBox.get(key);
