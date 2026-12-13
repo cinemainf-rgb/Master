@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/google_drive_service.dart';
-import '../../core/services/language_service.dart';
 import '../main_nav/main_nav_screen.dart';
 
 class LockScreen extends StatefulWidget {
@@ -202,109 +201,123 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
 
     return Scaffold(
       backgroundColor: navy,
-      body: SafeArea(
-        child: Container(
-          width: double.infinity,
-          height: double.infinity,
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF0A1A38), Color(0xFF0E2448), Color(0xFF0A1A38)],
-            ),
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF0A1A38), Color(0xFF0E2448), Color(0xFF0A1A38)],
           ),
-          child: Column(
-            children: [
-              const SizedBox(height: 12),
-              Container(
-                width: 140,
-                height: 140,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: gold, width: 2),
-                  boxShadow: [BoxShadow(color: gold.withOpacity(0.45), blurRadius: 22, spreadRadius: 1)],
-                ),
-                child: ClipOval(
-                  child: Image.asset('assets/images/logo_gold.png', width: 140, height: 140, fit: BoxFit.cover),
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Fazlaka',
-                style: TextStyle(
-                  color: goldLight,
-                  fontSize: 58,
-                  height: 0.9,
-                  fontWeight: FontWeight.w600,
-                  fontStyle: FontStyle.italic,
-                  shadows: [Shadow(color: Color(0xFFD4AF37), blurRadius: 18)],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(message, style: TextStyle(color: _isError ? Colors.redAccent : goldLight, fontSize: 19, letterSpacing: 1.2)),
-              const SizedBox(height: 12),
-              AnimatedBuilder(
-                animation: _shakeAnimation,
-                builder: (context, child) => Transform.translate(offset: Offset(_isError ? _shakeAnimation.value : 0, 0), child: child),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(4, (index) {
-                    return Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 8),
-                      width: 11,
-                      height: 11,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: gold,
-                        border: Border.all(color: _isError ? Colors.redAccent : gold, width: 0.8),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 150,
+                    height: 150,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: gold, width: 2),
+                      boxShadow: [BoxShadow(color: gold.withOpacity(0.45), blurRadius: 22, spreadRadius: 1)],
+                    ),
+                    child: ClipOval(
+                      child: Transform.scale(
+                        scale: 1.65,
+                        child: Image.asset('assets/images/logo_gold.png', width: 150, height: 150, fit: BoxFit.cover),
                       ),
-                    );
-                  }),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Directionality(
-                textDirection: TextDirection.ltr,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 34),
-                  child: Column(
-                    children: [
-                      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                        _goldButton('1', onTap: () => _onKeyPress('1')),
-                        _goldButton('2', onTap: () => _onKeyPress('2')),
-                        _goldButton('3', onTap: () => _onKeyPress('3')),
-                      ]),
-                      const SizedBox(height: 10),
-                      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                        _goldButton('4', onTap: () => _onKeyPress('4')),
-                        _goldButton('5', onTap: () => _onKeyPress('5')),
-                        _goldButton('6', onTap: () => _onKeyPress('6')),
-                      ]),
-                      const SizedBox(height: 10),
-                      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                        _goldButton('7', onTap: () => _onKeyPress('7')),
-                        _goldButton('8', onTap: () => _onKeyPress('8')),
-                        _goldButton('9', onTap: () => _onKeyPress('9')),
-                      ]),
-                      const SizedBox(height: 10),
-                      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                        _goldButton('Clear', onTap: () => setState(() => _pin = ""), fontSize: 16),
-                        _goldButton('0', onTap: () => _onKeyPress('0')),
-                        _goldButton('', isIcon: true, onTap: () { if (_pin.isNotEmpty) setState(() => _pin = _pin.substring(0, _pin.length - 1)); }),
-                      ]),
-                    ],
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Fazlaka',
+                    style: TextStyle(
+                      color: goldLight,
+                      fontSize: 56,
+                      height: 0.9,
+                      fontWeight: FontWeight.w600,
+                      fontStyle: FontStyle.italic,
+                      shadows: [Shadow(color: Color(0xFFD4AF37), blurRadius: 18)],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(message, style: TextStyle(color: _isError ? Colors.redAccent : goldLight, fontSize: 19, letterSpacing: 1.2)),
+                  const SizedBox(height: 14),
+                  AnimatedBuilder(
+                    animation: _shakeAnimation,
+                    builder: (context, child) => Transform.translate(offset: Offset(_isError ? _shakeAnimation.value : 0, 0), child: child),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: List.generate(4, (index) {
+                        final filled = index < _pin.length;
+                        return Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 8),
+                          width: 11,
+                          height: 11,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _isError ? Colors.redAccent : (filled ? gold : Colors.transparent),
+                            border: Border.all(color: _isError ? Colors.redAccent : gold, width: 0.8),
+                          ),
+                        );
+                      }),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 34),
+                      child: Column(
+                        children: [
+                          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                            _goldButton('1', onTap: () => _onKeyPress('1')),
+                            _goldButton('2', onTap: () => _onKeyPress('2')),
+                            _goldButton('3', onTap: () => _onKeyPress('3')),
+                          ]),
+                          const SizedBox(height: 10),
+                          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                            _goldButton('4', onTap: () => _onKeyPress('4')),
+                            _goldButton('5', onTap: () => _onKeyPress('5')),
+                            _goldButton('6', onTap: () => _onKeyPress('6')),
+                          ]),
+                          const SizedBox(height: 10),
+                          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                            _goldButton('7', onTap: () => _onKeyPress('7')),
+                            _goldButton('8', onTap: () => _onKeyPress('8')),
+                            _goldButton('9', onTap: () => _onKeyPress('9')),
+                          ]),
+                          const SizedBox(height: 10),
+                          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                            _goldButton('Clear', onTap: () => setState(() => _pin = ""), fontSize: 16),
+                            _goldButton('0', onTap: () => _onKeyPress('0')),
+                            _goldButton('', isIcon: true, onTap: () { if (_pin.isNotEmpty) setState(() => _pin = _pin.substring(0, _pin.length - 1)); }),
+                          ]),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  if (!_isResettingPin && !_isLoadingGoogle)
+                    InkWell(
+                      onTap: _authenticateBiometrics,
+                      child: const Icon(Icons.fingerprint, size: 48, color: goldLight),
+                    ),
+                  if (_isLoadingGoogle) const CircularProgressIndicator(color: gold),
+                  const SizedBox(height: 10),
+                  if (!_isResettingPin && !_isLoadingGoogle)
+                    TextButton(
+                      onPressed: _forgotPin,
+                      child: const Text('Forgot PIN?', style: TextStyle(color: goldLight, fontSize: 14)),
+                    ),
+                  const SizedBox(height: 10),
+                ],
               ),
-              const Spacer(),
-              if (!_isResettingPin && !_isLoadingGoogle)
-                InkWell(
-                  onTap: _authenticateBiometrics,
-                  child: const Icon(Icons.fingerprint, size: 48, color: goldLight),
-                ),
-              if (_isLoadingGoogle) const CircularProgressIndicator(color: gold),
-              const SizedBox(height: 20),
-            ],
+            ),
           ),
         ),
       ),
