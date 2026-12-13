@@ -192,6 +192,14 @@ class PrinterService {
         weight = FontWeight.normal;
       }
 
+      // السطور الطويلة بس، صغر خطها عشان تدخل في الورقة من غير تقسيم
+      if (line.contains('|')) {
+        fontSize = 16;
+      }
+      if (line.contains('01016620065') && line.contains('01141418040')) {
+        fontSize = 16;
+      }
+
       final painter = TextPainter(
         text: TextSpan(text: line, style: TextStyle(color: Colors.black, fontSize: fontSize, fontWeight: weight)),
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
@@ -228,7 +236,7 @@ class PrinterService {
   static Future<void> _cut() async {
     try {
       final bytes = <int>[];
-      bytes.addAll([0x1B, 0x64, 0x02]);
+      bytes.addAll([0x1B, 0x64, 0x0C]);
       bytes.addAll([0x1D, 0x56, 0x00]);
       _bt!.output.add(Uint8List.fromList(bytes));
       await _bt!.output.allSent;
