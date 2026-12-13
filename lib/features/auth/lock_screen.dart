@@ -2,286 +2,233 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import '../../core/services/db_service.dart';
-import '../../core/services/google_drive_service.dart';
-import '../../core/services/language_service.dart';
-import '../main_nav/main_nav_screen.dart';
 
 class LockScreen extends StatefulWidget {
-  const LockScreen({super.key});
+  final VoidCallback onUnlock;
+  const LockScreen({super.key, required this.onUnlock});
+
   @override
   State<LockScreen> createState() => _LockScreenState();
 }
 
-class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
-  String _pin = "";
-  bool _isError = false;
-  final LocalAuthentication _auth = LocalAuthentication();
+class _LockScreenState extends State<LockScreen> {
+  static const navy = Color(0xFF0A1A38);
+  static const gold = Color(0xFFD4AF37);
+  static const goldLight = Color(0xFFFFF2B0);
+  static const goldDark = Color(0xFF8A6D1B);
 
-  bool _isResettingPin = false;
-  bool _isConfirmingPin = false;
-  String _newPin = "";
-  bool _isLoadingGoogle = false;
+  final _pin = <String>[];
+  bool _wrong = false;
+  bool _busy = false;
 
-  late AnimationController _shakeController;
-  late Animation<double> _shakeAnimation;
-
-  static const Color navy = Color(0xFF0A1628);
-  static const Color gold = Color(0xFFD4AF37);
-  static const Color goldLight = Color(0xFFF0D98C);
-  static const Color goldDark = Color(0xFFB8912A);
-
-  @override
-  void initState() {
-    super.initState();
-    _shakeController = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
-    _shakeAnimation = TweenSequence<double>([
-      TweenSequenceItem(tween: Tween(begin: 0.0, end: 10.0), weight: 1),
-      TweenSequenceItem(tween: Tween(begin: 10.0, end: -10.0), weight: 2),
-      TweenSequenceItem(tween: Tween(begin: -10.0, end: 6.0), weight: 2),
-      TweenSequenceItem(tween: Tween(begin: 6.0, end: 0.0), weight: 1),
-    ]).animate(_shakeController);
-  }
-
-  @override
-  void dispose() {
-    _shakeController.dispose();
-    super.dispose();
-  }
-
-  void _forgotPin() async {
-    setState(() => _isLoadingGoogle = true);
-    bool verified = await GoogleDriveService.verifyGoogleAccount();
+  Future<void> _tryUnlock(String pin) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final ok = await DbService.instance.checkPin(pin);
     if (!mounted) return;
-    setState(() => _isLoadingGoogle = false);
-    if (verified) {
-      setState(() {
-        _isResettingPin = true;
-        _isConfirmingPin = false;
-        _newPin = "";
-        _pin = "";
-        _isError = false;
-      });
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر التحقق من حساب جوجل ❌'), backgroundColor: Colors.red));
-    }
-  }
-
-  Future<void> _authenticateBiometrics() async {
-    try {
-      final bool canAuthenticate = await _auth.canCheckBiometrics || await _auth.isDeviceSupported();
-      if (!canAuthenticate) return;
-      final bool didAuthenticate = await _auth.authenticate(
-        localizedReason: LanguageService.isEnglish.value ? 'Unlock with fingerprint' : 'افتح التطبيق باستخدام البصمة',
-        options: const AuthenticationOptions(stickyAuth: true, biometricOnly: true),
-      );
-      if (didAuthenticate) _goHome();
-    } catch (e) { debugPrint("Auth Error: $e"); }
-  }
-
-  void _onKeyPress(String val) {
-    if (_isLoadingGoogle) return;
-    if (_isResettingPin) {
-      if (_pin.length < 4) {
-        HapticFeedback.lightImpact();
-        setState(() { _pin += val; _isError = false; });
-      }
-      if (_pin.length == 4) {
-        if (!_isConfirmingPin) {
-          setState(() { _newPin = _pin; _pin = ""; _isConfirmingPin = true; });
-        } else {
-          if (_pin == _newPin) {
-            DbService.setAppPin(_pin).then((_) {
-              HapticFeedback.heavyImpact();
-              setState(() { _isResettingPin = false; _isConfirmingPin = false; _pin = ""; _newPin = ""; });
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تغيير الرقم السري بنجاح ✅'), backgroundColor: Colors.green));
-            });
-          } else {
-            HapticFeedback.vibrate();
-            _shakeController.forward(from: 0);
-            setState(() { _pin = ""; _isError = true; });
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الأرقام مش زي بعض، حاول تاني ❌'), backgroundColor: Colors.red));
-          }
-        }
-      }
-      return;
-    }
-    if (_pin.length < 4) {
+    if (ok) {
       HapticFeedback.lightImpact();
-      setState(() { _pin += val; _isError = false; });
+      widget.onUnlock();
+    } else {
+      HapticFeedback.heavyImpact();
+      setState(() { _wrong = true; _pin.clear(); });
+      await Future.delayed(const Duration(milliseconds: 500));
+      if (mounted) setState(() => _wrong = false);
     }
-    if (_pin.length == 4) {
-      if (_pin == DbService.getAppPin()) {
-        HapticFeedback.heavyImpact();
-        _goHome();
-      } else {
-        HapticFeedback.vibrate();
-        _shakeController.forward(from: 0);
-        setState(() { _pin = ""; _isError = true; });
-      }
-    }
+    if (mounted) setState(() => _busy = false);
   }
 
-  void _goHome() async {
-    await DbService.setAppLocked(false);
-    if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainNavScreen()));
+  void _onKey(String v) {
+    if (_pin.length >= 4) return;
+    setState(() => _pin.add(v));
+    if (_pin.length == 4) _tryUnlock(_pin.join());
   }
 
-  Widget _goldButton(String label, {bool isIcon = false, VoidCallback? onTap}) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(100),
-      child: Container(
-        width: 72,
-        height: 72,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFF5D67A), gold, goldDark],
+  void _onDelete() {
+    if (_pin.isNotEmpty) setState(() => _pin.removeLast());
+  }
+
+  void _onClear() => setState(() => _pin.clear());
+
+  Future<void> _fingerprint() async {
+    try {
+      final auth = LocalAuthentication();
+      final ok = await auth.authenticate(localizedReason: 'افتح ببصمتك', biometricOnly: true);
+      if (ok && mounted) widget.onUnlock();
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: navy,
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF0A1A38), Color(0xFF0E2448), Color(0xFF0A1A38)],
           ),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.35), blurRadius: 10, offset: const Offset(0, 4))],
-          border: Border.all(color: goldLight.withOpacity(0.8), width: 1.5),
         ),
-        child: Center(
-          child: isIcon
-              ? const Icon(Icons.backspace_outlined, color: navy, size: 26)
-              : Text(label, style: const TextStyle(color: navy, fontSize: 28, fontWeight: FontWeight.bold)),
+        child: SafeArea(
+          child: Column(
+            children: [
+              const SizedBox(height: 18),
+
+              // العملة اللي فوق - logo_gold.png بتاعك
+              Container(
+                width: 108, height: 108,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  boxShadow: [BoxShadow(color: gold.withOpacity(0.45), blurRadius: 22, spreadRadius: 1)],
+                  border: Border.all(color: gold, width: 2),
+                ),
+                child: ClipOval(
+                  child: Image.asset('assets/images/logo_gold.png', width: 108, height: 108, fit: BoxFit.cover),
+                ),
+              ),
+
+              const SizedBox(height: 14),
+
+              // Fazlaka
+              const Text(
+                'Fazlaka',
+                style: TextStyle(
+                  color: goldLight,
+                  fontSize: 58,
+                  height: 0.9,
+                  fontWeight: FontWeight.w600,
+                  fontStyle: FontStyle.italic,
+                  shadows: [Shadow(color: Color(0xFFD4AF37), blurRadius: 18)],
+                ),
+              ),
+
+              const SizedBox(height: 10),
+              const Text('Enter PIN', style: TextStyle(color: goldLight, fontSize: 19, letterSpacing: 1.2)),
+              const SizedBox(height: 14),
+
+              // 4 نقط
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(4, (i) {
+                  final filled = i < _pin.length;
+                  return Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 8),
+                    width: 11, height: 11,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: filled ? gold : gold.withOpacity(0.3),
+                      border: Border.all(color: _wrong ? Colors.redAccent : gold, width: 0.8),
+                      boxShadow: filled ? [const BoxShadow(color: gold, blurRadius: 8)] : null,
+                    ),
+                  );
+                }),
+              ),
+
+              const SizedBox(height: 26),
+
+              // الكيباد - عملات دهبي
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 46),
+                child: Column(
+                  children: [
+                    _row(['1', '2', '3']),
+                    const SizedBox(height: 16),
+                    _row(['4', '5', '6']),
+                    const SizedBox(height: 16),
+                    _row(['7', '8', '9']),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        _coinBtn('Clear', onTap: _onClear, fontSize: 16),
+                        _coinBtn('0', onTap: () => _onKey('0')),
+                        _coinBtn('⌫', onTap: _onDelete, fontSize: 24),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+
+              const Spacer(),
+
+              // البصمة
+              GestureDetector(
+                onTap: _fingerprint,
+                child: const Icon(Icons.fingerprint, color: goldLight, size: 48),
+              ),
+              const SizedBox(height: 22),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: LanguageService.isEnglish,
-      builder: (context, isEnglish, child) {
-        String message = '';
-        if (_isLoadingGoogle) {
-          message = isEnglish ? 'Verifying...' : 'جاري التحقق...';
-        } else if (_isResettingPin) {
-          message = _isConfirmingPin
-              ? (isEnglish ? 'Confirm new PIN' : 'أعد إدخال الرقم الجديد')
-              : (isEnglish ? 'Enter new PIN' : 'أدخل الرقم الجديد');
-        } else if (_isError) {
-          message = isEnglish ? 'Incorrect PIN' : 'الرقم غير صحيح';
-        } else {
-          message = isEnglish ? 'Enter PIN' : 'أدخل الرقم السري';
-        }
+  Widget _row(List<String> nums) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: nums.map((n) => _coinBtn(n, onTap: () => _onKey(n))).toList(),
+    );
+  }
 
-        return Scaffold(
-          backgroundColor: navy,
-          body: SafeArea(
-            child: Container(
+  // زرار العملة الدهبي - رقم دهبي زي اللوجو
+  Widget _coinBtn(String label, {required VoidCallback onTap, double fontSize = 30}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 78, height: 78,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const RadialGradient(
+            center: Alignment(-0.35, -0.45),
+            radius: 1.15,
+            colors: [Color(0xFFFFF2B0), Color(0xFFD4AF37), Color(0xFFA67C00), Color(0xFF8A6D1B)],
+            stops: [0.0, 0.45, 0.8, 1.0],
+          ),
+          border: Border.all(color: Color(0xFFFFF2B0), width: 2),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withOpacity(0.5), blurRadius: 12, offset: Offset(0, 6)),
+            BoxShadow(color: gold.withOpacity(0.35), blurRadius: 14),
+          ],
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // حلقة ورق الغار - دايرتين
+            Container(
+              width: 66, height: 66,
               decoration: BoxDecoration(
-                border: Border.all(color: gold.withOpacity(0.5), width: 1),
+                shape: BoxShape.circle,
+                border: Border.all(color: goldDark.withOpacity(0.55), width: 1.2),
               ),
-              margin: const EdgeInsets.all(10),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Align(
-                    alignment: Alignment.topRight,
-                    child: TextButton(
-                      onPressed: () => LanguageService.toggleLanguage(),
-                      child: Text(isEnglish ? 'عربي' : 'EN', style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 14)),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: gold, width: 2),
-                      boxShadow: [BoxShadow(color: gold.withOpacity(0.3), blurRadius: 20, spreadRadius: 2)],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(100),
-                      child: Image.asset('assets/images/logo.png', width: 88, height: 88, fit: BoxFit.cover),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  const Text('Fazlaka', style: TextStyle(color: gold, fontSize: 42, fontWeight: FontWeight.bold, letterSpacing: 1)),
-                  const SizedBox(height: 4),
-                  const Text('services shop', style: TextStyle(color: goldLight, fontSize: 14, letterSpacing: 6)),
-                  const SizedBox(height: 22),
-                  Text(message, style: TextStyle(color: _isError ? Colors.redAccent : goldLight, fontSize: 16, fontWeight: FontWeight.w500)),
-                  const SizedBox(height: 14),
-                  AnimatedBuilder(
-                    animation: _shakeAnimation,
-                    builder: (context, child) => Transform.translate(offset: Offset(_isError ? _shakeAnimation.value : 0, 0), child: child),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(4, (index) {
-                        return AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          margin: const EdgeInsets.symmetric(horizontal: 9),
-                          width: 13,
-                          height: 13,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: index < _pin.length ? gold : Colors.transparent,
-                            border: Border.all(color: gold, width: 1.5),
-                          ),
-                        );
-                      }),
-                    ),
-                  ),
-                  const SizedBox(height: 28),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 32),
-                    child: Column(
-                      children: [
-                        Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                          _goldButton('1', onTap: () => _onKeyPress('1')),
-                          _goldButton('2', onTap: () => _onKeyPress('2')),
-                          _goldButton('3', onTap: () => _onKeyPress('3')),
-                        ]),
-                        const SizedBox(height: 14),
-                        Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                          _goldButton('4', onTap: () => _onKeyPress('4')),
-                          _goldButton('5', onTap: () => _onKeyPress('5')),
-                          _goldButton('6', onTap: () => _onKeyPress('6')),
-                        ]),
-                        const SizedBox(height: 14),
-                        Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                          _goldButton('7', onTap: () => _onKeyPress('7')),
-                          _goldButton('8', onTap: () => _onKeyPress('8')),
-                          _goldButton('9', onTap: () => _onKeyPress('9')),
-                        ]),
-                        const SizedBox(height: 14),
-                        Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                          _goldButton('Clear', onTap: () => setState(() => _pin = "")),
-                          _goldButton('0', onTap: () => _onKeyPress('0')),
-                          _goldButton('', isIcon: true, onTap: () { if (_pin.isNotEmpty) setState(() => _pin = _pin.substring(0, _pin.length - 1)); }),
-                        ]),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  if (!_isResettingPin && !_isLoadingGoogle)
-                    InkWell(
-                      onTap: _authenticateBiometrics,
-                      child: Column(
-                        children: const [
-                          Icon(Icons.fingerprint, size: 52, color: gold),
-                          SizedBox(height: 6),
-                          Text('Touch with Fingerprint', style: TextStyle(color: goldLight, fontSize: 12)),
-                        ],
-                      ),
-                    ),
-                  if (_isLoadingGoogle) const CircularProgressIndicator(color: gold),
-                  TextButton(
-                    onPressed: _isResettingPin || _isLoadingGoogle ? null : _forgotPin,
-                    child: Text(_isResettingPin ? '' : (isEnglish ? 'Forgot PIN?' : 'نسيت الرقم السري؟'), style: const TextStyle(color: Colors.white54, fontSize: 13, decoration: TextDecoration.underline)),
-                  ),
+            ),
+            Container(
+              width: 60, height: 60,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: goldDark.withOpacity(0.3), width: 0.8),
+              ),
+            ),
+            // الرقم دهبي زي اللوجو - محفور بظل
+            Text(
+              label,
+              style: TextStyle(
+                color: goldLight,
+                fontSize: fontSize,
+                fontWeight: FontWeight.bold,
+                shadows: const [
+                  Shadow(color: Color(0xFF8A6D1B), blurRadius: 2, offset: Offset(0, 2)),
+                  Shadow(color: Color(0xFF6B5200), blurRadius: 5, offset: Offset(0, 1)),
+                  Shadow(color: Colors.white, blurRadius: 1, offset: Offset(0, -1)),
                 ],
               ),
             ),
-          ),
-        );
-      },
+          ],
+        ),
+      ),
     );
   }
 }
