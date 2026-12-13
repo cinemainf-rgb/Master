@@ -71,7 +71,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
       final bool canAuthenticate = await _auth.canCheckBiometrics || await _auth.isDeviceSupported();
       if (!canAuthenticate) return;
       final bool didAuthenticate = await _auth.authenticate(
-        localizedReason: LanguageService.isEnglish.value ? 'Unlock with fingerprint' : 'افتح التطبيق باستخدام البصمة',
+        localizedReason: 'Unlock with fingerprint',
         options: const AuthenticationOptions(stickyAuth: true, biometricOnly: true),
       );
       if (didAuthenticate) _goHome();
@@ -131,8 +131,8 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
       onTap: onTap,
       borderRadius: BorderRadius.circular(100),
       child: Container(
-        width: 78,
-        height: 78,
+        width: 74,
+        height: 74,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           gradient: const RadialGradient(
@@ -156,34 +156,29 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
           alignment: Alignment.center,
           children: [
             Container(
-              width: 66,
-              height: 66,
+              width: 62,
+              height: 62,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(color: goldDark.withOpacity(0.55), width: 1.2),
               ),
             ),
             Container(
-              width: 60,
-              height: 60,
+              width: 56,
+              height: 56,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(color: goldDark.withOpacity(0.3), width: 0.8),
               ),
             ),
             isIcon
-                ? const Icon(Icons.backspace_outlined, color: Color(0xFFFFF2B0), size: 24)
+                ? const Icon(Icons.backspace_outlined, color: navy, size: 24)
                 : Text(
                     label,
                     style: TextStyle(
-                      color: goldLight,
+                      color: navy,
                       fontSize: fontSize,
                       fontWeight: FontWeight.bold,
-                      shadows: const [
-                        Shadow(color: Color(0xFF8A6D1B), blurRadius: 2, offset: Offset(0, 2)),
-                        Shadow(color: Color(0xFF6B5200), blurRadius: 5, offset: Offset(0, 1)),
-                        Shadow(color: Colors.white, blurRadius: 1, offset: Offset(0, -1)),
-                      ],
                     ),
                   ),
           ],
@@ -194,141 +189,125 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: LanguageService.isEnglish,
-      builder: (context, isEnglish, child) {
-        String message = '';
-        if (_isLoadingGoogle) {
-          message = isEnglish ? 'Verifying...' : 'جاري التحقق...';
-        } else if (_isResettingPin) {
-          message = _isConfirmingPin
-              ? (isEnglish ? 'Confirm new PIN' : 'أعد إدخال الرقم الجديد')
-              : (isEnglish ? 'Enter new PIN' : 'أدخل الرقم الجديد');
-        } else if (_isError) {
-          message = isEnglish ? 'Incorrect PIN' : 'الرقم غير صحيح';
-        } else {
-          message = isEnglish ? 'Enter PIN' : 'أدخل الرقم السري';
-        }
+    String message = '';
+    if (_isLoadingGoogle) {
+      message = 'Verifying...';
+    } else if (_isResettingPin) {
+      message = _isConfirmingPin ? 'Confirm new PIN' : 'Enter new PIN';
+    } else if (_isError) {
+      message = 'Incorrect PIN';
+    } else {
+      message = 'Enter PIN';
+    }
 
-        return Scaffold(
-          backgroundColor: navy,
-          body: SafeArea(
-            child: Container(
-              width: double.infinity,
-              height: double.infinity,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFF0A1A38), Color(0xFF0E2448), Color(0xFF0A1A38)],
-                ),
-              ),
-              child: Column(
-                children: [
-                  Align(
-                    alignment: Alignment.topRight,
-                    child: TextButton(
-                      onPressed: () => LanguageService.toggleLanguage(),
-                      child: Text(isEnglish ? 'عربي' : 'EN', style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 14)),
-                    ),
-                  ),
-                  Container(
-                    width: 108,
-                    height: 108,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: gold, width: 2),
-                      boxShadow: [BoxShadow(color: gold.withOpacity(0.45), blurRadius: 22, spreadRadius: 1)],
-                    ),
-                    child: ClipOval(
-                      child: Image.asset('assets/images/logo_gold.png', width: 108, height: 108, fit: BoxFit.cover),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  const Text(
-                    'Fazlaka',
-                    style: TextStyle(
-                      color: goldLight,
-                      fontSize: 58,
-                      height: 0.9,
-                      fontWeight: FontWeight.w600,
-                      fontStyle: FontStyle.italic,
-                      shadows: [Shadow(color: Color(0xFFD4AF37), blurRadius: 18)],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(message, style: TextStyle(color: _isError ? Colors.redAccent : goldLight, fontSize: 19, letterSpacing: 1.2)),
-                  const SizedBox(height: 14),
-                  AnimatedBuilder(
-                    animation: _shakeAnimation,
-                    builder: (context, child) => Transform.translate(offset: Offset(_isError ? _shakeAnimation.value : 0, 0), child: child),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(4, (index) {
-                        return AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          margin: const EdgeInsets.symmetric(horizontal: 8),
-                          width: 11,
-                          height: 11,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: index < _pin.length ? gold : gold.withOpacity(0.3),
-                            border: Border.all(color: _isError ? Colors.redAccent : gold, width: 0.8),
-                            boxShadow: index < _pin.length ? [const BoxShadow(color: gold, blurRadius: 8)] : null,
-                          ),
-                        );
-                      }),
-                    ),
-                  ),
-                  const SizedBox(height: 26),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 46),
-                    child: Column(
-                      children: [
-                        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                          _goldButton('1', onTap: () => _onKeyPress('1')),
-                          _goldButton('2', onTap: () => _onKeyPress('2')),
-                          _goldButton('3', onTap: () => _onKeyPress('3')),
-                        ]),
-                        const SizedBox(height: 16),
-                        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                          _goldButton('4', onTap: () => _onKeyPress('4')),
-                          _goldButton('5', onTap: () => _onKeyPress('5')),
-                          _goldButton('6', onTap: () => _onKeyPress('6')),
-                        ]),
-                        const SizedBox(height: 16),
-                        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                          _goldButton('7', onTap: () => _onKeyPress('7')),
-                          _goldButton('8', onTap: () => _onKeyPress('8')),
-                          _goldButton('9', onTap: () => _onKeyPress('9')),
-                        ]),
-                        const SizedBox(height: 16),
-                        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                          _goldButton('Clear', onTap: () => setState(() => _pin = ""), fontSize: 16),
-                          _goldButton('0', onTap: () => _onKeyPress('0')),
-                          _goldButton('', isIcon: true, onTap: () { if (_pin.isNotEmpty) setState(() => _pin = _pin.substring(0, _pin.length - 1)); }),
-                        ]),
-                      ],
-                    ),
-                  ),
-                  const Spacer(),
-                  if (!_isResettingPin && !_isLoadingGoogle)
-                    InkWell(
-                      onTap: _authenticateBiometrics,
-                      child: const Icon(Icons.fingerprint, size: 48, color: goldLight),
-                    ),
-                  if (_isLoadingGoogle) const CircularProgressIndicator(color: gold),
-                  TextButton(
-                    onPressed: _isResettingPin || _isLoadingGoogle ? null : _forgotPin,
-                    child: Text(_isResettingPin ? '' : (isEnglish ? 'Forgot PIN?' : 'نسيت الرقم السري؟'), style: const TextStyle(color: Colors.white54, fontSize: 13, decoration: TextDecoration.underline)),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-              ),
+    return Scaffold(
+      backgroundColor: navy,
+      body: SafeArea(
+        child: Container(
+          width: double.infinity,
+          height: double.infinity,
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF0A1A38), Color(0xFF0E2448), Color(0xFF0A1A38)],
             ),
           ),
-        );
-      },
+          child: Column(
+            children: [
+              const SizedBox(height: 12),
+              Container(
+                width: 140,
+                height: 140,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: gold, width: 2),
+                  boxShadow: [BoxShadow(color: gold.withOpacity(0.45), blurRadius: 22, spreadRadius: 1)],
+                ),
+                child: ClipOval(
+                  child: Image.asset('assets/images/logo_gold.png', width: 140, height: 140, fit: BoxFit.cover),
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Fazlaka',
+                style: TextStyle(
+                  color: goldLight,
+                  fontSize: 58,
+                  height: 0.9,
+                  fontWeight: FontWeight.w600,
+                  fontStyle: FontStyle.italic,
+                  shadows: [Shadow(color: Color(0xFFD4AF37), blurRadius: 18)],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(message, style: TextStyle(color: _isError ? Colors.redAccent : goldLight, fontSize: 19, letterSpacing: 1.2)),
+              const SizedBox(height: 12),
+              AnimatedBuilder(
+                animation: _shakeAnimation,
+                builder: (context, child) => Transform.translate(offset: Offset(_isError ? _shakeAnimation.value : 0, 0), child: child),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(4, (index) {
+                    return Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 8),
+                      width: 11,
+                      height: 11,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: gold,
+                        border: Border.all(color: _isError ? Colors.redAccent : gold, width: 0.8),
+                      ),
+                    );
+                  }),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 34),
+                  child: Column(
+                    children: [
+                      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                        _goldButton('1', onTap: () => _onKeyPress('1')),
+                        _goldButton('2', onTap: () => _onKeyPress('2')),
+                        _goldButton('3', onTap: () => _onKeyPress('3')),
+                      ]),
+                      const SizedBox(height: 10),
+                      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                        _goldButton('4', onTap: () => _onKeyPress('4')),
+                        _goldButton('5', onTap: () => _onKeyPress('5')),
+                        _goldButton('6', onTap: () => _onKeyPress('6')),
+                      ]),
+                      const SizedBox(height: 10),
+                      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                        _goldButton('7', onTap: () => _onKeyPress('7')),
+                        _goldButton('8', onTap: () => _onKeyPress('8')),
+                        _goldButton('9', onTap: () => _onKeyPress('9')),
+                      ]),
+                      const SizedBox(height: 10),
+                      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                        _goldButton('Clear', onTap: () => setState(() => _pin = ""), fontSize: 16),
+                        _goldButton('0', onTap: () => _onKeyPress('0')),
+                        _goldButton('', isIcon: true, onTap: () { if (_pin.isNotEmpty) setState(() => _pin = _pin.substring(0, _pin.length - 1)); }),
+                      ]),
+                    ],
+                  ),
+                ),
+              ),
+              const Spacer(),
+              if (!_isResettingPin && !_isLoadingGoogle)
+                InkWell(
+                  onTap: _authenticateBiometrics,
+                  child: const Icon(Icons.fingerprint, size: 48, color: goldLight),
+                ),
+              if (_isLoadingGoogle) const CircularProgressIndicator(color: gold),
+              const SizedBox(height: 20),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
