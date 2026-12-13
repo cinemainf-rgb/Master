@@ -31,7 +31,10 @@ class _LockScreenState extends State<LockScreen> {
       widget.onUnlock();
     } else {
       HapticFeedback.heavyImpact();
-      setState(() { _wrong = true; _pin.clear(); });
+      setState(() {
+        _wrong = true;
+        _pin.clear();
+      });
       await Future.delayed(const Duration(milliseconds: 500));
       if (mounted) setState(() => _wrong = false);
     }
@@ -53,7 +56,15 @@ class _LockScreenState extends State<LockScreen> {
   Future<void> _fingerprint() async {
     try {
       final auth = LocalAuthentication();
-      final ok = await auth.authenticate(localizedReason: 'افتح ببصمتك', biometricOnly: true);
+      final canCheck = await auth.canCheckBiometrics;
+      if (!canCheck) return;
+      final ok = await auth.authenticate(
+        localizedReason: 'افتح ببصمتك',
+        options: const AuthenticationOptions(
+          biometricOnly: true,
+          stickyAuth: true,
+        ),
+      );
       if (ok && mounted) widget.onUnlock();
     } catch (_) {}
   }
@@ -76,23 +87,26 @@ class _LockScreenState extends State<LockScreen> {
           child: Column(
             children: [
               const SizedBox(height: 18),
-
-              // العملة اللي فوق - logo_gold.png بتاعك
               Container(
-                width: 108, height: 108,
+                width: 108,
+                height: 108,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  boxShadow: [BoxShadow(color: gold.withOpacity(0.45), blurRadius: 22, spreadRadius: 1)],
+                  boxShadow: [
+                    BoxShadow(color: gold.withOpacity(0.45), blurRadius: 22, spreadRadius: 1),
+                  ],
                   border: Border.all(color: gold, width: 2),
                 ),
                 child: ClipOval(
-                  child: Image.asset('assets/images/logo_gold.png', width: 108, height: 108, fit: BoxFit.cover),
+                  child: Image.asset(
+                    'assets/images/logo_gold.png',
+                    width: 108,
+                    height: 108,
+                    fit: BoxFit.cover,
+                  ),
                 ),
               ),
-
               const SizedBox(height: 14),
-
-              // Fazlaka
               const Text(
                 'Fazlaka',
                 style: TextStyle(
@@ -104,32 +118,32 @@ class _LockScreenState extends State<LockScreen> {
                   shadows: [Shadow(color: Color(0xFFD4AF37), blurRadius: 18)],
                 ),
               ),
-
               const SizedBox(height: 10),
-              const Text('Enter PIN', style: TextStyle(color: goldLight, fontSize: 19, letterSpacing: 1.2)),
+              const Text(
+                'Enter PIN',
+                style: TextStyle(color: goldLight, fontSize: 19, letterSpacing: 1.2),
+              ),
               const SizedBox(height: 14),
-
-              // 4 نقط
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: List.generate(4, (i) {
                   final filled = i < _pin.length;
                   return Container(
                     margin: const EdgeInsets.symmetric(horizontal: 8),
-                    width: 11, height: 11,
+                    width: 11,
+                    height: 11,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: filled ? gold : gold.withOpacity(0.3),
                       border: Border.all(color: _wrong ? Colors.redAccent : gold, width: 0.8),
-                      boxShadow: filled ? [const BoxShadow(color: gold, blurRadius: 8)] : null,
+                      boxShadow: filled
+                          ? [const BoxShadow(color: gold, blurRadius: 8)]
+                          : null,
                     ),
                   );
                 }),
               ),
-
               const SizedBox(height: 26),
-
-              // الكيباد - عملات دهبي
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 46),
                 child: Column(
@@ -151,10 +165,7 @@ class _LockScreenState extends State<LockScreen> {
                   ],
                 ),
               ),
-
               const Spacer(),
-
-              // البصمة
               GestureDetector(
                 onTap: _fingerprint,
                 child: const Icon(Icons.fingerprint, color: goldLight, size: 48),
@@ -174,18 +185,23 @@ class _LockScreenState extends State<LockScreen> {
     );
   }
 
-  // زرار العملة الدهبي - رقم دهبي زي اللوجو
   Widget _coinBtn(String label, {required VoidCallback onTap, double fontSize = 30}) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 78, height: 78,
+        width: 78,
+        height: 78,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           gradient: const RadialGradient(
             center: Alignment(-0.35, -0.45),
             radius: 1.15,
-            colors: [Color(0xFFFFF2B0), Color(0xFFD4AF37), Color(0xFFA67C00), Color(0xFF8A6D1B)],
+            colors: [
+              Color(0xFFFFF2B0),
+              Color(0xFFD4AF37),
+              Color(0xFFA67C00),
+              Color(0xFF8A6D1B),
+            ],
             stops: [0.0, 0.45, 0.8, 1.0],
           ),
           border: Border.all(color: Color(0xFFFFF2B0), width: 2),
@@ -197,22 +213,22 @@ class _LockScreenState extends State<LockScreen> {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            // حلقة ورق الغار - دايرتين
             Container(
-              width: 66, height: 66,
+              width: 66,
+              height: 66,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(color: goldDark.withOpacity(0.55), width: 1.2),
               ),
             ),
             Container(
-              width: 60, height: 60,
+              width: 60,
+              height: 60,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(color: goldDark.withOpacity(0.3), width: 0.8),
               ),
             ),
-            // الرقم دهبي زي اللوجو - محفور بظل
             Text(
               label,
               style: TextStyle(
