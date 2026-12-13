@@ -241,7 +241,7 @@ class PrinterService {
   static Future<void> _cut() async {
     try {
       final bytes = <int>[];
-      bytes.addAll([0x1B, 0x64, 0x05]);
+      bytes.addAll([0x1B, 0x64, 0x03]);
       bytes.addAll([0x1D, 0x56, 0x00]);
       _bt!.output.add(Uint8List.fromList(bytes));
       await _bt!.output.allSent;
