@@ -1,36 +1,187 @@
-name: Build APK
+name: Build Fazlaka Master APK
 
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
 
+concurrency:
+  group: build-fazlaka
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      
+      - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2.21.0
+          
+      - uses: subosito/flutter-action@v2.21.0
         with:
+          flutter-version: '3.35.0'
           channel: 'stable'
+          cache: true
+          
+      - name: Create app and Copy code
+        run: |
+          flutter create --org com.fazlaka.master --project-name fazlaka_master fazlaka_master
+          cp -r lib/* fazlaka_master/lib/
+          cp pubspec.yaml fazlaka_master/pubspec.yaml
+          if [ -d "assets" ]; then
+            cp -r assets fazlaka_master/assets
+            echo "✅ Assets copied"
+          else
+            echo "⚠️ No assets folder"
+          fi
+          if [ -f "google-services.json" ]; then
+            cp google-services.json fazlaka_master/android/app/google-services.json
+            echo "✅ google-services.json copied"
+          else
+            echo "⚠️ google-services.json NOT FOUND"
+          fi
 
-      - name: Get packages
-        run: flutter pub get
+      - name: Apply Google Services Plugin
+        run: |
+          SETTINGS_KTS="fazlaka_master/android/settings.gradle.kts"
+          SETTINGS="fazlaka_master/android/settings.gradle"
+          APP_KTS="fazlaka_master/android/app/build.gradle.kts"
+          APP_BUILD="fazlaka_master/android/app/build.gradle"
+          if [ -f "$SETTINGS_KTS" ]; then
+            echo "Found settings.gradle.kts"
+            if ! grep -q "google-services" "$SETTINGS_KTS"; then
+              sed -i 's/plugins {/plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false/' "$SETTINGS_KTS"
+              echo "✅ Added to settings.gradle.kts"
+            fi
+          elif [ -f "$SETTINGS" ]; then
+            echo "Found settings.gradle"
+            if ! grep -q "google-services" "$SETTINGS"; then
+              sed -i 's/plugins {/plugins {\n    id "com.google.gms.google-services" version "4.4.2" apply false/' "$SETTINGS"
+              echo "✅ Added to settings.gradle"
+            fi
+          fi
+          if [ -f "$APP_KTS" ]; then
+            echo "Found app/build.gradle.kts"
+            if ! grep -q "google-services" "$APP_KTS"; then
+              sed -i 's/plugins {/plugins {\n    id("com.google.gms.google-services")/' "$APP_KTS"
+              echo "✅ Applied in app/build.gradle.kts"
+            fi
+          elif [ -f "$APP_BUILD" ]; then
+            echo "Found app/build.gradle"
+            if ! grep -q "google-services" "$APP_BUILD"; then
+              sed -i 's/plugins {/plugins {\n    id "com.google.gms.google-services"/' "$APP_BUILD"
+              echo "✅ Applied in app/build.gradle"
+            fi
+          fi
 
-      - name: Build APK Release
-        run: flutter build apk --release
+      - name: Fix Release Signing
+        run: |
+          python3 << 'PY'
+          import pathlib
+          p = pathlib.Path("fazlaka_master/android/app/build.gradle.kts")
+          text = p.read_text()
+          if "import java.util.Properties" not in text:
+              text = "import java.util.Properties\nimport java.io.FileInputStream\n" + text
+          if "keystoreProperties" not in text:
+              text = text.replace(
+                  "android {",
+                  """val keystoreProperties = Properties()
+          val keystorePropertiesFile = rootProject.file("key.properties")
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+          }
+
+          android {""",
+                  1
+              )
+          if 'create("release")' not in text:
+              text = text.replace(
+                  "    buildTypes {",
+                  """    signingConfigs {
+              create("release") {
+                  keyAlias = keystoreProperties["keyAlias"] as String
+                  keyPassword = keystoreProperties["keyPassword"] as String
+                  storeFile = file(keystoreProperties["storeFile"] as String)
+                  storePassword = keystoreProperties["storePassword"] as String
+              }
+          }
+
+          buildTypes {""",
+                  1
+              )
+          text = text.replace(
+              'signingConfig = signingConfigs.getByName("debug")',
+              'signingConfig = signingConfigs.getByName("release")'
+          )
+          p.write_text(text)
+          print("✅ Release signing fixed")
+          PY
+
+      - name: Create Release Keystore
+        run: |
+          if [ -f "release.keystore" ]; then
+            cp release.keystore fazlaka_master/android/app/release.keystore
+            echo "✅ Reused existing release.keystore"
+          else
+            keytool -genkey -v -keystore fazlaka_master/android/app/release.keystore -alias fazlaka -keyalg RSA -keysize 2048 -validity 10000 -storepass Fazlaka123 -keypass Fazlaka123 -dname "CN=Fazlaka, OU=Fazlaka, O=Fazlaka, L=Cairo, ST=Cairo, C=EG"
+            echo "✅ New Release Keystore Created"
+          fi
+          echo "storePassword=Fazlaka123" > fazlaka_master/android/key.properties
+          echo "keyPassword=Fazlaka123" >> fazlaka_master/android/key.properties
+          echo "keyAlias=fazlaka" >> fazlaka_master/android/key.properties
+          echo "storeFile=release.keystore" >> fazlaka_master/android/key.properties
+
+      - name: Fix Android Manifest (Permissions & Label)
+        run: |
+          MANIFEST="fazlaka_master/android/app/src/main/AndroidManifest.xml"
+          sed -i 's/android:label="[^"]*"/android:label="FAZLAKA"/' "$MANIFEST"
+          sed -i '/<application/i \    <uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>\n    <uses-permission android:name="android.permission.USE_FINGERPRINT"/>\n    <uses-permission android:name="android.permission.BLUETOOTH"/>\n    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"/>\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>\n    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"/>\n    <uses-permission android:name="android.permission.READ_SMS"/>\n    <uses-permission android:name="android.permission.RECEIVE_SMS"/>' "$MANIFEST"
+
+      - name: Fix MainActivity (Biometrics Support)
+        run: |
+          MAIN_FILE=$(find fazlaka_master/android/app/src/main/kotlin -name "MainActivity.kt")
+          if [ -n "$MAIN_FILE" ]; then
+            PACKAGE_NAME=$(grep -oP 'package \K.*' "$MAIN_FILE")
+            printf "package $PACKAGE_NAME\nimport io.flutter.embedding.android.FlutterFragmentActivity\nclass MainActivity : FlutterFragmentActivity()\n" > "$MAIN_FILE"
+            echo "✅ MainActivity patched successfully."
+          else
+            echo "❌ MainActivity not found!"
+            exit 1
+          fi
+
+      - name: Setup App Icon from app_icon.png
+        run: |
+          cd fazlaka_master
+          if [ -f "assets/images/app_icon.png" ]; then
+            echo "Found app_icon.png - generating icon"
+            flutter pub get
+            dart run flutter_launcher_icons
+            echo "✅ App icon generated"
+          else
+            echo "⚠️ app_icon.png NOT FOUND - using old icon, build continues"
+          fi
+
+      - name: Build APK
+        run: |
+          cd fazlaka_master
+          flutter pub get
+          flutter build apk --release
+
+      - name: Get SHA1 - Release Keystore
+        run: |
+          keytool -list -v -keystore fazlaka_master/android/app/release.keystore -alias fazlaka -storepass Fazlaka123 -keypass Fazlaka123 | grep SHA1
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: FAZLAKA-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: Fazlaka-Master-Foundation
+          path: fazlaka_master/build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Upload Keystore
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fazlaka-Release-Keystore
+          path: fazlaka_master/android/app/release.keystore
