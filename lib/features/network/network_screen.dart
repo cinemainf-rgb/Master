@@ -17,7 +17,7 @@ class NetworkScreen extends StatefulWidget {
   State<NetworkScreen> createState() => _NetworkScreenState();
 }
 
-class _NetworkScreenState extends State<NetworkScreen> {
+class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProviderStateMixin {
   bool _isConnected = false;
   bool _isLoading = false;
   String _connectionMsg = '';
@@ -50,18 +50,66 @@ class _NetworkScreenState extends State<NetworkScreen> {
   bool _wasDisconnected = false;
   final _player = AudioPlayer();
 
+  // --- ألوان نعناعي / تركواز ---
+  static const _mintBg = Color(0xFFDFFBF3);
+  static const _mintLight = Color(0xFFE9FFF8);
+  static const _turq = Color(0xFF00B8A9);
+  static const _turqDark = Color(0xFF00948A);
+  static const _petrol = Color(0xFF0B3D3A);
+  static const _petrolSoft = Color(0xFF14524D);
+  static const _cardMint = Color(0xFFCFF7EC);
+  static const _cardMint2 = Color(0xFFE3FFF6);
+
+  late AnimationController _anim;
+  final _rnd = Random();
+
   @override
   void initState() {
     super.initState();
+    _anim = AnimationController(vsync: this, duration: const Duration(seconds: 8))..repeat(reverse: true);
     _loadSavedCredentials();
   }
 
   @override
   void dispose() {
+    _anim.dispose();
     _routerTimer?.cancel();
     _player.dispose();
     super.dispose();
   }
+
+  Widget _bg() {
+    return AnimatedBuilder(
+      animation: _anim,
+      builder: (_, __) {
+        return Stack(children: [
+          Container(decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_mintLight, _mintBg, Color(0xFFBFF3E6)]))),
+          Positioned(top: 40 + _anim.value * 18, right: -30, child: _bubble(110, _turq.withOpacity(0.14))),
+          Positioned(top: 220 - _anim.value * 22, left: -20, child: _bubble(80, Colors.white.withOpacity(0.35))),
+          Positioned(bottom: 120 + _anim.value * 16, right: 40, child: _bubble(56, _turq.withOpacity(0.12))),
+          Positioned(bottom: 40 - _anim.value * 10, left: 60, child: _bubble(36, _turq.withOpacity(0.18))),
+          Positioned(top: 160 + _anim.value * 10, left: 30, child: Icon(Icons.wifi, size: 26, color: _turq.withOpacity(0.25))),
+          Positioned(bottom: 200, right: 24, child: Icon(Icons.router, size: 30, color: _turq.withOpacity(0.22))),
+        ]);
+      },
+    );
+  }
+
+  Widget _bubble(double s, Color c) => Container(width: s, height: s, decoration: BoxDecoration(color: c, shape: BoxShape.circle));
+
+  BoxDecoration _glass({Color? color}) => BoxDecoration(color: color ?? _cardMint2, borderRadius: BorderRadius.circular(20), border: Border.all(color: _turq.withOpacity(0.25)), boxShadow: [BoxShadow(color: _turq.withOpacity(0.12), blurRadius: 18, offset: const Offset(0, 8))]);
+
+  InputDecoration _field(String label, {IconData? icon}) => InputDecoration(
+    labelText: label,
+    labelStyle: const TextStyle(color: _petrolSoft, fontWeight: FontWeight.bold),
+    prefixIcon: icon != null ? Icon(icon, color: _turqDark) : null,
+    filled: true,
+    fillColor: Colors.white.withOpacity(0.65),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: _turq.withOpacity(0.35))),
+    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: _turq.withOpacity(0.35))),
+    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _turqDark, width: 1.6)),
+  );
 
   // 23 - صوت لما الكارت يتعمل
   Future<void> _playCardSound() async {
@@ -144,11 +192,13 @@ class _NetworkScreenState extends State<NetworkScreen> {
     final r = _cardRemaining(u);
     final price = name.isNotEmpty ? _priceForCard(u) : '';
     showDialog(context: context, builder: (_) => AlertDialog(
-      title: Text('كارت $name'),
-      content: Text('فاضل: ${(r['remainingGB'] as double).toStringAsFixed(2)} GB\nفاضل: ${r['remainingDays']} يوم\nاستهلك: ${(r['usedGB'] as double).toStringAsFixed(2)} GB'),
+      backgroundColor: _mintLight,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Text('كارت $name', style: const TextStyle(color: _petrol)),
+      content: Text('فاضل: ${(r['remainingGB'] as double).toStringAsFixed(2)} GB\nفاضل: ${r['remainingDays']} يوم\nاستهلك: ${(r['usedGB'] as double).toStringAsFixed(2)} GB', style: const TextStyle(color: _petrolSoft)),
       actions: [
-        TextButton(onPressed: () { Navigator.pop(context); _shareCardWhatsApp(number: name, price: price, quota: '${_quotaForCard(u)}GB', validity: '${_daysForCard(u)} يوم'); }, child: const Text('ابعت واتساب')),
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('تمام')),
+        TextButton(onPressed: () { Navigator.pop(context); _shareCardWhatsApp(number: name, price: price, quota: '${_quotaForCard(u)}GB', validity: '${_daysForCard(u)} يوم'); }, child: const Text('ابعت واتساب', style: TextStyle(color: _turqDark))),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('تمام', style: TextStyle(color: _petrol))),
       ],
     ));
   }
@@ -171,9 +221,10 @@ class _NetworkScreenState extends State<NetworkScreen> {
   // 12 - فصل الكل
   Future<void> _disconnectAll() async {
     final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(
-      title: const Text('فصل الكل؟'),
-      content: const Text('هتفصل كل المتصلين دلوقتي'),
-      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('لا')), TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('اه افصل'))],
+      backgroundColor: _mintLight,
+      title: const Text('فصل الكل؟', style: TextStyle(color: _petrol)),
+      content: const Text('هتفصل كل المتصلين دلوقتي', style: TextStyle(color: _petrolSoft)),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('لا')), TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('اه افصل', style: TextStyle(color: Colors.red)))],
     ));
     if (ok != true) return;
     for (final u in List.of(_activeUsers)) {
@@ -189,9 +240,10 @@ class _NetworkScreenState extends State<NetworkScreen> {
   // 16 - إعادة تشغيل الراوتر
   Future<void> _rebootRouter() async {
     final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(
-      title: const Text('إعادة تشغيل الراوتر؟'),
-      content: const Text('الراوتر هيفصل دقيقتين ويرجع'),
-      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('لا')), TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('اه'))],
+      backgroundColor: _mintLight,
+      title: const Text('إعادة تشغيل الراوتر؟', style: TextStyle(color: _petrol)),
+      content: const Text('الراوتر هيفصل دقيقتين ويرجع', style: TextStyle(color: _petrolSoft)),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('لا')), TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('اه', style: TextStyle(color: Colors.orange)))],
     ));
     if (ok != true) return;
     try {
@@ -290,31 +342,42 @@ class _NetworkScreenState extends State<NetworkScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const SizedBox(height: 40),
-          const Icon(Icons.router, size: 80, color: AppColors.primary),
-          const SizedBox(height: 32),
-          TextField(controller: _hostCtrl, decoration: const InputDecoration(labelText: 'Server IP')),
-          const SizedBox(height: 16),
-          TextField(controller: _userCtrl, decoration: const InputDecoration(labelText: 'اسم المستخدم (User)')),
-          const SizedBox(height: 16),
-          TextField(controller: _passCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'كلمة السر (Password)')),
-          Row(
-            children: [
-              Checkbox(value: _rememberMe, activeColor: AppColors.primary, onChanged: (v) => setState(() => _rememberMe = v ?? true)),
-              const Text('تذكر كلمة المرور', style: TextStyle(color: AppColors.primary)),
-            ],
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(color: _turq.withOpacity(0.18), shape: BoxShape.circle, border: Border.all(color: _turq.withOpacity(0.4))),
+            child: const Icon(Icons.router, size: 72, color: _turqDark),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 24),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: _glass(),
+            child: Column(children: [
+              TextField(controller: _hostCtrl, decoration: _field('Server IP', icon: Icons.language)),
+              const SizedBox(height: 16),
+              TextField(controller: _userCtrl, decoration: _field('اسم المستخدم (User)', icon: Icons.person)),
+              const SizedBox(height: 16),
+              TextField(controller: _passCtrl, obscureText: true, decoration: _field('كلمة السر (Password)', icon: Icons.lock)),
+              Row(
+                children: [
+                  Checkbox(value: _rememberMe, activeColor: _turqDark, checkColor: Colors.white, onChanged: (v) => setState(() => _rememberMe = v ?? true)),
+                  const Text('تذكر كلمة المرور', style: TextStyle(color: _petrol, fontWeight: FontWeight.bold)),
+                ],
+              ),
+            ]),
+          ),
+          const SizedBox(height: 20),
           SizedBox(
-            width: double.infinity, height: 52,
+            width: double.infinity, height: 54,
             child: ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: _turq, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), elevation: 4, shadowColor: _turq.withOpacity(0.4)),
               onPressed: _isLoading ? null : _doLogin,
-              child: _isLoading ? const CircularProgressIndicator(color: Colors.white) : const Text('دخول / CONNECT'),
+              child: _isLoading ? const CircularProgressIndicator(color: Colors.white) : const Text('دخول / CONNECT', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             ),
           ),
           if (_connectionMsg.isNotEmpty) Padding(
             padding: const EdgeInsets.only(top: 16),
-            child: Text(_connectionMsg, style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.bold)),
+            child: Text(_connectionMsg, style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -328,68 +391,54 @@ class _NetworkScreenState extends State<NetworkScreen> {
       child: Column(
         children: [
           Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: const EdgeInsets.all(14),
+            decoration: _glass(),
             child: Column(
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.thermostat, size: 20, color: AppColors.primary),
+                    const Icon(Icons.thermostat, size: 20, color: _turqDark),
                     const SizedBox(width: 6),
-                    Expanded(child: Text(_healthText, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold))),
+                    Expanded(child: Text(_healthText, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: _petrol))),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(20)),
-                      child: Text('متصل: ${_activeUsers.length}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(color: _turq.withOpacity(0.18), borderRadius: BorderRadius.circular(20)),
+                      child: Text('متصل: ${_activeUsers.length}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _petrol)),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Row(
                   children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _fetchHealth,
-                        icon: const Icon(Icons.refresh, size: 18),
-                        label: const Text('تحديث', style: TextStyle(fontSize: 12)),
-                      ),
-                    ),
+                    Expanded(child: _miniBtn(Icons.refresh, 'تحديث', _turqDark, _fetchHealth)),
                     const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(foregroundColor: Colors.red, side: const BorderSide(color: Colors.red)),
-                        onPressed: _disconnectAll,
-                        icon: const Icon(Icons.power_off, size: 18),
-                        label: const Text('فصل الكل', style: TextStyle(fontSize: 12)),
-                      ),
-                    ),
+                    Expanded(child: _miniBtn(Icons.power_off, 'فصل الكل', Colors.red, _disconnectAll)),
                     const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(foregroundColor: Colors.orange, side: const BorderSide(color: Colors.orange)),
-                        onPressed: _rebootRouter,
-                        icon: const Icon(Icons.restart_alt, size: 18),
-                        label: const Text('ريستارت', style: TextStyle(fontSize: 12)),
-                      ),
-                    ),
+                    Expanded(child: _miniBtn(Icons.restart_alt, 'ريستارت', Colors.orange, _rebootRouter)),
                   ],
                 ),
               ],
             ),
           ),
-          const TabBar(
-            labelColor: AppColors.primary,
-            unselectedLabelColor: AppColors.textLight,
-            indicatorColor: AppColors.primary,
-            tabs: [
-              Tab(text: 'المتصلين الآن'),
-              Tab(text: 'كل الكروت'),
-              Tab(text: 'إنشاء كروت'),
-            ],
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(color: _cardMint2, borderRadius: BorderRadius.circular(16), border: Border.all(color: _turq.withOpacity(0.25))),
+            child: const TabBar(
+              labelColor: _petrol,
+              unselectedLabelColor: _petrolSoft,
+              indicatorColor: _turqDark,
+              indicator: BoxDecoration(color: Color(0xFFA8EBDD), borderRadius: BorderRadius.all(Radius.circular(12))),
+              tabs: [
+                Tab(text: 'المتصلين الآن'),
+                Tab(text: 'كل الكروت'),
+                Tab(text: 'إنشاء كروت'),
+              ],
+            ),
           ),
           Expanded(
             child: _isLoading
-              ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+              ? const Center(child: CircularProgressIndicator(color: _turqDark))
               : TabBarView(
                   children: [
                     _buildActiveTab(),
@@ -403,9 +452,18 @@ class _NetworkScreenState extends State<NetworkScreen> {
     );
   }
 
+  Widget _miniBtn(IconData icon, String label, Color color, VoidCallback onTap) {
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(foregroundColor: color, side: BorderSide(color: color.withOpacity(0.5)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), backgroundColor: Colors.white.withOpacity(0.5)),
+      onPressed: onTap,
+      icon: Icon(icon, size: 18),
+      label: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+    );
+  }
+
   // 11 - المتصلين: استهلك كام وفاضل كام - الاستهلاك من الكارت نفسه
   Widget _buildActiveTab() {
-    if (_activeUsers.isEmpty) return const Center(child: Text('لا يوجد متصلين حالياً'));
+    if (_activeUsers.isEmpty) return const Center(child: Text('لا يوجد متصلين حالياً', style: TextStyle(color: _petrol, fontWeight: FontWeight.bold)));
     return ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: _activeUsers.length,
@@ -415,16 +473,16 @@ class _NetworkScreenState extends State<NetworkScreen> {
         final match = _allUsers.where((x) => '${x['name']}' == name).toList();
         final rem = match.isNotEmpty ? _cardRemaining(match.first) : {'remainingGB': 0.0, 'usedGB': 0.0};
         final usedGB = rem['usedGB'] as double;
-        return Card(
-          color: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        return Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: _glass(),
           child: ListTile(
-            leading: const Icon(Icons.wifi, color: AppColors.success),
-            title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: Text('IP: ${u['address']} | وقت: ${u['uptime']}\nاستهلك: ${usedGB.toStringAsFixed(2)}GB | فاضل: ${(rem['remainingGB'] as double).toStringAsFixed(2)}GB'),
+            leading: const CircleAvatar(backgroundColor: Color(0xFFD0F5E9), child: Icon(Icons.wifi, color: _turqDark)),
+            title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold, color: _petrol)),
+            subtitle: Text('IP: ${u['address']} | وقت: ${u['uptime']}\nاستهلك: ${usedGB.toStringAsFixed(2)}GB | فاضل: ${(rem['remainingGB'] as double).toStringAsFixed(2)}GB', style: const TextStyle(color: _petrolSoft)),
             isThreeLine: true,
             trailing: IconButton(
-              icon: const Icon(Icons.logout, color: AppColors.error),
+              icon: const Icon(Icons.logout, color: Colors.red),
               onPressed: () async {
                 final id = u['.id']?.toString() ?? '';
                 if (id.isNotEmpty) {
@@ -444,13 +502,13 @@ class _NetworkScreenState extends State<NetworkScreen> {
     final filtered = _searchQuery.isEmpty
         ? _allUsers
         : _allUsers.where((u) => '${u['name'] ?? ''}'.contains(_searchQuery.trim())).toList();
-    if (_allUsers.isEmpty) return const Center(child: Text('لا يوجد كروت'));
+    if (_allUsers.isEmpty) return const Center(child: Text('لا يوجد كروت', style: TextStyle(color: _petrol, fontWeight: FontWeight.bold)));
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: TextField(
-            decoration: const InputDecoration(hintText: 'ابحث برقم الكارت...', prefixIcon: Icon(Icons.search), border: OutlineInputBorder()),
+            decoration: _field('ابحث برقم الكارت...', icon: Icons.search),
             onChanged: (v) => setState(() => _searchQuery = v),
           ),
         ),
@@ -459,7 +517,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
           child: SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.error, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
               onPressed: _deleteExpired,
               icon: const Icon(Icons.delete_sweep),
               label: const Text('حذف الكروت المنتهية'),
@@ -469,7 +527,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
         const SizedBox(height: 8),
         Expanded(
           child: filtered.isEmpty
-              ? const Center(child: Text('مفيش كارت بالرقم ده'))
+              ? const Center(child: Text('مفيش كارت بالرقم ده', style: TextStyle(color: _petrol)))
               : ListView.builder(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   itemCount: filtered.length,
@@ -477,14 +535,14 @@ class _NetworkScreenState extends State<NetworkScreen> {
                     final u = filtered[i];
                     final isDis = (u['disabled'] ?? 'false') == 'true';
                     final r = _cardRemaining(u);
-                    return Card(
-                      color: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      decoration: _glass(),
                       child: ListTile(
-                        leading: Icon(Icons.card_membership, color: isDis ? AppColors.error : AppColors.primary),
-                        title: Text(u['name'] ?? ''),
-                        subtitle: Text('${isDis ? 'منتهي / معطل' : 'شغال'} | فاضل: ${(r['remainingGB'] as double).toStringAsFixed(2)}GB | ${r['remainingDays']} يوم', style: TextStyle(color: isDis ? AppColors.error : AppColors.success)),
-                        trailing: IconButton(icon: const Icon(Icons.share, color: AppColors.primary), onPressed: () => _showCardDetails(u)),
+                        leading: CircleAvatar(backgroundColor: isDis ? Colors.red.withOpacity(0.15) : _turq.withOpacity(0.15), child: Icon(Icons.card_membership, color: isDis ? Colors.red : _turqDark)),
+                        title: Text(u['name'] ?? '', style: const TextStyle(color: _petrol, fontWeight: FontWeight.bold)),
+                        subtitle: Text('${isDis ? 'منتهي / معطل' : 'شغال'} | فاضل: ${(r['remainingGB'] as double).toStringAsFixed(2)}GB | ${r['remainingDays']} يوم', style: TextStyle(color: isDis ? Colors.red : _turqDark)),
+                        trailing: IconButton(icon: const Icon(Icons.share, color: _turqDark), onPressed: () => _showCardDetails(u)),
                         onTap: () => _showCardDetails(u),
                       ),
                     );
@@ -502,10 +560,10 @@ class _NetworkScreenState extends State<NetworkScreen> {
         children: [
           Container(
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.black12)),
+            decoration: _glass(),
             child: Column(
               children: [
-                const Text('اختر فئة الكارت', style: TextStyle(color: AppColors.primary, fontSize: 18, fontWeight: FontWeight.bold)),
+                const Text('اختر فئة الكارت', style: TextStyle(color: _petrol, fontSize: 18, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 16),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -514,10 +572,11 @@ class _NetworkScreenState extends State<NetworkScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                       decoration: BoxDecoration(
-                        color: !_isCustom && _profile == p ? AppColors.primary : AppColors.background,
+                        color: !_isCustom && _profile == p ? _turq : Colors.white.withOpacity(0.6),
                         borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: _turq.withOpacity(0.4)),
                       ),
-                      child: Text(p, style: TextStyle(color: !_isCustom && _profile == p ? Colors.white : AppColors.primary, fontWeight: FontWeight.bold, fontSize: 18)),
+                      child: Text(p, style: TextStyle(color: !_isCustom && _profile == p ? Colors.white : _petrol, fontWeight: FontWeight.bold, fontSize: 18)),
                     ),
                   )).toList(),
                 ),
@@ -528,34 +587,34 @@ class _NetworkScreenState extends State<NetworkScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     decoration: BoxDecoration(
-                      color: _isCustom ? AppColors.primary : AppColors.background,
+                      color: _isCustom ? _turq : Colors.white.withOpacity(0.6),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.primary),
+                      border: Border.all(color: _turqDark),
                     ),
-                    child: Text('باقة مخصوص', textAlign: TextAlign.center, style: TextStyle(color: _isCustom ? Colors.white : AppColors.primary, fontWeight: FontWeight.bold, fontSize: 16)),
+                    child: Text('باقة مخصوص', textAlign: TextAlign.center, style: TextStyle(color: _isCustom ? Colors.white : _petrol, fontWeight: FontWeight.bold, fontSize: 16)),
                   ),
                 ),
                 const SizedBox(height: 16),
                 if (_isCustom) ...[
-                  TextField(controller: _customPriceCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'السعر')),
+                  TextField(controller: _customPriceCtrl, keyboardType: TextInputType.number, decoration: _field('السعر')),
                   const SizedBox(height: 12),
-                  TextField(controller: _customQuotaCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الجيجا')),
+                  TextField(controller: _customQuotaCtrl, keyboardType: TextInputType.number, decoration: _field('الجيجا')),
                   const SizedBox(height: 12),
-                  TextField(controller: _customDaysCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الأيام')),
+                  TextField(controller: _customDaysCtrl, keyboardType: TextInputType.number, decoration: _field('الأيام')),
                   const SizedBox(height: 12),
                 ] else ...[
-                  Text('${quotaFor(_profile)} جيجا - ${daysForProfile(_profile)} يوم', style: const TextStyle(color: AppColors.textLight, fontSize: 14)),
+                  Text('${quotaFor(_profile)} جيجا - ${daysForProfile(_profile)} يوم', style: const TextStyle(color: _petrolSoft, fontSize: 14, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 12),
                 ],
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('عدد الكروت:', style: TextStyle(color: AppColors.primary, fontSize: 16)),
+                    const Text('عدد الكروت:', style: TextStyle(color: _petrol, fontSize: 16, fontWeight: FontWeight.bold)),
                     Row(
                       children: [
-                        IconButton(icon: const Icon(Icons.remove_circle, color: AppColors.error), onPressed: () { if (_count > 1) setState(() => _count--); }),
-                        Text('$_count', style: const TextStyle(color: AppColors.primary, fontSize: 22, fontWeight: FontWeight.bold)),
-                        IconButton(icon: const Icon(Icons.add_circle, color: AppColors.success), onPressed: () => setState(() => _count++)),
+                        IconButton(icon: const Icon(Icons.remove_circle, color: Colors.red), onPressed: () { if (_count > 1) setState(() => _count--); }),
+                        Text('$_count', style: const TextStyle(color: _petrol, fontSize: 22, fontWeight: FontWeight.bold)),
+                        IconButton(icon: const Icon(Icons.add_circle, color: _turqDark), onPressed: () => setState(() => _count++)),
                       ],
                     )
                   ],
@@ -563,7 +622,10 @@ class _NetworkScreenState extends State<NetworkScreen> {
                 const SizedBox(height: 24),
                 SizedBox(
                   width: double.infinity, height: 52,
-                  child: ElevatedButton(onPressed: _busy ? null : _create, child: Text(_busy ? '...' : 'إنشاء')),
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(backgroundColor: _turq, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                    onPressed: _busy ? null : _create, child: Text(_busy ? '...' : 'إنشاء', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  ),
                 ),
               ],
             ),
@@ -572,41 +634,41 @@ class _NetworkScreenState extends State<NetworkScreen> {
           SizedBox(
             width: double.infinity, height: 52,
             child: OutlinedButton(
-              style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.primary), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              style: OutlinedButton.styleFrom(side: const BorderSide(color: _turqDark), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), backgroundColor: Colors.white.withOpacity(0.5)),
               onPressed: _print,
-              child: const Text('طباعة', style: TextStyle(color: AppColors.primary, fontSize: 18, fontWeight: FontWeight.bold)),
+              child: const Text('طباعة', style: TextStyle(color: _petrol, fontSize: 18, fontWeight: FontWeight.bold)),
             ),
           ),
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity, height: 52,
             child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.background, foregroundColor: AppColors.primary, side: const BorderSide(color: AppColors.primary)),
+              style: ElevatedButton.styleFrom(backgroundColor: _cardMint, foregroundColor: _petrol, side: const BorderSide(color: _turqDark), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
               onPressed: _pickPrinter,
-              icon: const Icon(Icons.bluetooth),
+              icon: const Icon(Icons.bluetooth, color: _turqDark),
               label: Text(PrinterService.printerName == 'غير متصلة' ? 'توصيل الطابعة' : 'الطابعة: ${PrinterService.printerName}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             ),
           ),
           const SizedBox(height: 12),
-          if (_msg.isNotEmpty) Text(_msg, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+          if (_msg.isNotEmpty) Text(_msg, style: const TextStyle(fontWeight: FontWeight.bold, color: _petrol)),
           if (_created.isNotEmpty) ...[
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.black12)),
+              decoration: _glass(),
               child: Column(
                 children: [
-                  const Align(alignment: Alignment.centerRight, child: Text('الكروت الجاهزة', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary))),
+                  const Align(alignment: Alignment.centerRight, child: Text('الكروت الجاهزة', style: TextStyle(fontWeight: FontWeight.bold, color: _petrol))),
                   const SizedBox(height: 8),
                   ..._created.map((c) => Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Column(
                       children: [
-                        const Text('FAZLAKA', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: 3, color: AppColors.primary)),
-                        const Text('01016620065 - 01141418040', style: TextStyle(color: AppColors.textLight)),
-                        const Text('------------------------------', style: TextStyle(color: AppColors.textLight)),
-                        Text(c, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: AppColors.primary)),
-                        Text('السعر: $_lastPrice  |  الباقة: ${_lastQuota}GB  |  الصلاحية: $_lastDays يوم', style: const TextStyle(color: AppColors.textLight)),
+                        const Text('FAZLAKA', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: 3, color: _petrol)),
+                        const Text('01016620065 - 01141418040', style: TextStyle(color: _petrolSoft)),
+                        const Text('------------------------------', style: TextStyle(color: _petrolSoft)),
+                        Text(c, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: _petrol)),
+                        Text('السعر: $_lastPrice  |  الباقة: ${_lastQuota}GB  |  الصلاحية: $_lastDays يوم', style: const TextStyle(color: _petrolSoft)),
                       ],
                     ),
                   )),
@@ -622,17 +684,25 @@ class _NetworkScreenState extends State<NetworkScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: _mintBg,
       appBar: AppBar(
-        title: const Text('شبكة المايكروتيك'),
+        backgroundColor: _mintLight,
+        elevation: 0,
+        title: const Text('شبكة المايكروتيك', style: TextStyle(color: _petrol, fontWeight: FontWeight.bold)),
+        iconTheme: const IconThemeData(color: _petrol),
         actions: [
           if (_isConnected) ...[
-            IconButton(icon: const Icon(Icons.logout, color: AppColors.error), onPressed: _logout, tooltip: 'خروج'),
-            IconButton(icon: const Icon(Icons.refresh, color: AppColors.primary), onPressed: _fetchData),
+            IconButton(icon: const Icon(Icons.logout, color: Colors.red), onPressed: _logout, tooltip: 'خروج'),
+            IconButton(icon: const Icon(Icons.refresh, color: _turqDark), onPressed: _fetchData),
           ]
         ],
       ),
-      body: _isConnected ? _buildMainView() : _buildLoginView(),
+      body: Stack(
+        children: [
+          _bg(),
+          _isConnected ? _buildMainView() : _buildLoginView(),
+        ],
+      ),
     );
   }
 
