@@ -31,34 +31,31 @@ class DashboardScreenState extends State<DashboardScreen>
 
   late final AnimationController _bgCtrl;
 
-  // ورق مصري متحرك - جوه الشاشة مش بره
-  final List<_Banknote> _notes = [
-    _Banknote(left: 0.02, top: 0.06, w: 150, rot: -0.35, speed: 1.0, value: '200', color: Color(0xFF1B7A4D), light: Color(0xFF2E9E66), label: 'مائتا جنيه'),
-    _Banknote(left: 0.68, top: 0.04, w: 130, rot: 0.30, speed: 1.4, value: '100', color: Color(0xFF6A4C93), light: Color(0xFF8A6AB5), label: 'مائة جنيه'),
-    _Banknote(left: 0.55, top: 0.28, w: 120, rot: -0.20, speed: 0.8, value: '50', color: Color(0xFFC47A1A), light: Color(0xFFE09A3A), label: 'خمسون جنيهاً'),
-    _Banknote(left: 0.05, top: 0.38, w: 135, rot: 0.25, speed: 1.2, value: '100', color: Color(0xFF6A4C93), light: Color(0xFF8A6AB5), label: 'مائة جنيه'),
-    _Banknote(left: 0.72, top: 0.52, w: 145, rot: -0.30, speed: 0.9, value: '200', color: Color(0xFF1B7A4D), light: Color(0xFF2E9E66), label: 'مائتا جنيه'),
-    _Banknote(left: 0.08, top: 0.62, w: 115, rot: 0.18, speed: 1.5, value: '50', color: Color(0xFFC47A1A), light: Color(0xFFE09A3A), label: 'خمسون جنيهاً'),
-    _Banknote(left: 0.45, top: 0.72, w: 140, rot: -0.15, speed: 1.1, value: '200', color: Color(0xFF1B7A4D), light: Color(0xFF2E9E66), label: 'مائتا جنيه'),
-    _Banknote(left: 0.62, top: 0.85, w: 125, rot: 0.28, speed: 1.3, value: '100', color: Color(0xFF6A4C93), light: Color(0xFF8A6AB5), label: 'مائة جنيه'),
-  ];
+  // ألوان نعناعي وتركواز حلو - مش فاقع
+  static const _mintBg = Color(0xFFE6F7F3);
+  static const _mintLight = Color(0xFFCFF2EB);
+  static const _turquoise = Color(0xFF2EC4B6);
+  static const _turquoiseSoft = Color(0xFF7EDDD2);
+  static const _petrol = Color(0xFF0F3D3E);
+  static const _petrolCard = Color(0xFF146666);
+  static const _petrolDark = Color(0xFF0A2E2F);
 
   final List<Map<String, dynamic>> _allServicesData = [
-    {'id': 'sales', 'title': 'المبيعات', 'icon': Icons.storefront, 'color': Colors.green, 'screen': const SalesScreen()},
-    {'id': 'wallets', 'title': 'المحافظ', 'icon': Icons.account_balance_wallet, 'color': Colors.purple, 'screen': const WalletsScreen()},
-    {'id': 'network', 'title': 'الشبكة', 'icon': Icons.wifi, 'color': Colors.cyan, 'screen': const NetworkScreen()},
-    {'id': 'machines', 'title': 'المكن', 'icon': Icons.point_of_sale, 'color': Colors.orange, 'screen': const MachinesScreen()},
-    {'id': 'customers', 'title': 'العملاء', 'icon': Icons.people, 'color': Colors.blue, 'screen': const CustomersScreen()},
-    {'id': 'inventory', 'title': 'المخزون', 'icon': Icons.inventory_2, 'color': Colors.teal, 'screen': const InventoryScreen()},
-    {'id': 'expenses', 'title': 'المصروفات', 'icon': Icons.money_off, 'color': Colors.redAccent, 'screen': const ExpensesScreen()},
-    {'id': 'reports', 'title': 'التقارير', 'icon': Icons.bar_chart, 'color': Colors.amber, 'screen': const ReportsScreen()},
-    {'id': 'audit', 'title': 'سجل التعديلات', 'icon': Icons.history, 'color': Colors.blueGrey, 'screen': const AuditLogScreen()},
+    {'id': 'sales', 'title': 'المبيعات', 'icon': Icons.storefront, 'color': Color(0xFF0F766E), 'screen': const SalesScreen()},
+    {'id': 'wallets', 'title': 'المحافظ', 'icon': Icons.account_balance_wallet, 'color': Color(0xFF0E7490), 'screen': const WalletsScreen()},
+    {'id': 'network', 'title': 'الشبكة', 'icon': Icons.wifi, 'color': Color(0xFF0891B2), 'screen': const NetworkScreen()},
+    {'id': 'machines', 'title': 'المكن', 'icon': Icons.point_of_sale, 'color': Color(0xFF0D9488), 'screen': const MachinesScreen()},
+    {'id': 'customers', 'title': 'العملاء', 'icon': Icons.people, 'color': Color(0xFF155E75), 'screen': const CustomersScreen()},
+    {'id': 'inventory', 'title': 'المخزون', 'icon': Icons.inventory_2, 'color': Color(0xFF0F766E), 'screen': const InventoryScreen()},
+    {'id': 'expenses', 'title': 'المصروفات', 'icon': Icons.money_off, 'color': Color(0xFFBE123C), 'screen': const ExpensesScreen()},
+    {'id': 'reports', 'title': 'التقارير', 'icon': Icons.bar_chart, 'color': Color(0xFF0D9488), 'screen': const ReportsScreen()},
+    {'id': 'audit', 'title': 'سجل التعديلات', 'icon': Icons.history, 'color': Color(0xFF475569), 'screen': const AuditLogScreen()},
   ];
 
   @override
   void initState() {
     super.initState();
-    _bgCtrl = AnimationController(vsync: this, duration: const Duration(seconds: 12))..repeat();
+    _bgCtrl = AnimationController(vsync: this, duration: const Duration(seconds: 14))..repeat();
     loadData();
   }
 
@@ -83,7 +80,7 @@ class DashboardScreenState extends State<DashboardScreen>
     final fmt = NumberFormat('#,##0', 'en_US');
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF0E3B2E),
+      backgroundColor: _mintBg,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (c) => Padding(
         padding: const EdgeInsets.all(24),
@@ -91,15 +88,15 @@ class DashboardScreenState extends State<DashboardScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('تفاصيل الأصول', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white)),
+            const Text('تفاصيل الأصول', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: _petrol)),
             const SizedBox(height: 16),
             ...breakdown.entries.map((e) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(e.key, style: const TextStyle(fontSize: 16, color: Colors.white70)),
-                  Text('${fmt.format(e.value)} EGP', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
+                  Text(e.key, style: const TextStyle(fontSize: 16, color: _petrol)),
+                  Text('${fmt.format(e.value)} EGP', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _petrol)),
                 ],
               ),
             )),
@@ -116,49 +113,61 @@ class DashboardScreenState extends State<DashboardScreen>
     final size = MediaQuery.of(context).size;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A2E22),
+      backgroundColor: _mintBg,
       body: Stack(
         children: [
-          // الخلفية البترولي الزمردي
-          Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0xFF0E4A38), Color(0xFF0A2E22), Color(0xFF071F17)],
-              ),
-            ),
-          ),
-          // العملات الورقية المصرية المتحركة - جوه الشاشة
+          // الخلفية النعناعي
+          Container(color: _mintBg),
+          // خلفية متحركة هادية - موجات نعناعي وفقاعات تركواز
           AnimatedBuilder(
             animation: _bgCtrl,
             builder: (context, _) {
+              final t = _bgCtrl.value * 2 * math.pi;
               return Stack(
-                children: _notes.map((n) {
-                  final t = _bgCtrl.value * 2 * math.pi * n.speed;
-                  final dy = math.sin(t) * 18;
-                  final dx = math.cos(t * 0.7) * 10;
-                  final rot = n.rot + math.sin(t) * 0.08;
-                  return Positioned(
-                    left: size.width * n.left + dx,
-                    top: size.height * n.top + dy,
-                    child: Transform.rotate(
-                      angle: rot,
-                      child: Opacity(
-                        opacity: 0.55,
-                        child: _EgyptianBanknote(note: n),
-                      ),
+                children: [
+                  // موجة كبيرة هادية فوق
+                  Positioned(
+                    left: -80 + math.sin(t) * 20,
+                    top: -60 + math.cos(t * 0.7) * 12,
+                    child: Container(
+                      width: size.width + 160, height: 220,
+                      decoration: BoxDecoration(color: _turquoiseSoft.withOpacity(0.35), borderRadius: BorderRadius.circular(120)),
                     ),
-                  );
-                }).toList(),
+                  ),
+                  // موجة تانية تحت
+                  Positioned(
+                    left: -60 + math.cos(t * 0.8) * 18,
+                    top: size.height * 0.55 + math.sin(t * 0.6) * 16,
+                    child: Container(
+                      width: size.width + 120, height: 180,
+                      decoration: BoxDecoration(color: _turquoise.withOpacity(0.18), borderRadius: BorderRadius.circular(110)),
+                    ),
+                  ),
+                  // فقاعات نعناعي بتتحرك بالراحة
+                  ...[
+                    {'l': 0.12, 't': 0.18, 's': 26.0, 'sp': 1.0},
+                    {'l': 0.82, 't': 0.30, 's': 18.0, 'sp': 1.4},
+                    {'l': 0.68, 't': 0.62, 's': 32.0, 'sp': 0.8},
+                    {'l': 0.18, 't': 0.72, 's': 20.0, 'sp': 1.2},
+                    {'l': 0.88, 't': 0.78, 's': 14.0, 'sp': 1.6},
+                  ].map((b) {
+                    final tt = _bgCtrl.value * 2 * math.pi * (b['sp'] as double);
+                    return Positioned(
+                      left: size.width * (b['l'] as double) + math.cos(tt) * 12,
+                      top: size.height * (b['t'] as double) + math.sin(tt) * 18,
+                      child: Container(
+                        width: b['s'] as double, height: b['s'] as double,
+                        decoration: BoxDecoration(color: _turquoise.withOpacity(0.22), shape: BoxShape.circle),
+                      ),
+                    );
+                  }).toList(),
+                ],
               );
             },
           ),
-          // طبقة تعتيم خفيفة عشان الكلام يفضل واضح
-          Container(color: Colors.black.withOpacity(0.15)),
           SafeArea(
             child: RefreshIndicator(
-              color: AppColors.gold,
+              color: _turquoise,
               onRefresh: () async => loadData(),
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -173,17 +182,17 @@ class DashboardScreenState extends State<DashboardScreen>
                             children: [
                               Container(
                                 padding: const EdgeInsets.all(2),
-                                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.gold, width: 1.5)),
+                                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _turquoise, width: 1.5)),
                                 child: ClipRRect(borderRadius: BorderRadius.circular(50), child: Image.asset('assets/images/logo.png', height: 35, width: 35, fit: BoxFit.cover)),
                               ),
                               const SizedBox(width: 12),
-                              const Text('Fazlaka', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+                              const Text('Fazlaka', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: _petrol)),
                             ],
                           ),
                           Row(
                             children: [
                               IconButton(
-                                icon: const Icon(Icons.logout, color: Colors.white70),
+                                icon: const Icon(Icons.logout, color: _petrol),
                                 onPressed: () async {
                                   await DbService.setAppLocked(true);
                                   if (context.mounted) {
@@ -191,11 +200,11 @@ class DashboardScreenState extends State<DashboardScreen>
                                   }
                                 },
                               ),
-                              IconButton(icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: Colors.white), onPressed: () => setState(() => _hide = !_hide)),
+                              IconButton(icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: _petrol), onPressed: () => setState(() => _hide = !_hide)),
                               Stack(
                                 children: [
                                   IconButton(
-                                    icon: const Icon(Icons.notifications, color: Colors.white, size: 28),
+                                    icon: const Icon(Icons.notifications, color: _petrol, size: 28),
                                     onPressed: () async {
                                       await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
                                       loadData();
@@ -220,10 +229,9 @@ class DashboardScreenState extends State<DashboardScreen>
                         width: double.infinity,
                         padding: const EdgeInsets.all(24),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.08),
+                          color: _turquoise,
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: AppColors.gold.withOpacity(0.5)),
-                          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.25), blurRadius: 15, offset: const Offset(0, 8))],
+                          boxShadow: [BoxShadow(color: _turquoise.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -232,7 +240,7 @@ class DashboardScreenState extends State<DashboardScreen>
                             const SizedBox(height: 8),
                             Text(_hide ? '****' : '${formatter.format(_totalAssets)} EGP', style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
                             const SizedBox(height: 8),
-                            const Text('Fazlaka Master', style: TextStyle(color: Colors.white38, fontSize: 12)),
+                            const Text('Fazlaka Master', style: TextStyle(color: Colors.white70, fontSize: 12)),
                           ],
                         ),
                       ),
@@ -240,10 +248,10 @@ class DashboardScreenState extends State<DashboardScreen>
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: TextField(
-                        style: const TextStyle(color: Colors.white),
+                        style: const TextStyle(color: _petrol),
                         decoration: InputDecoration(
-                          hintText: 'ابحث عن منتج / عميل / محفظة...', hintStyle: const TextStyle(color: Colors.white54),
-                          prefixIcon: const Icon(Icons.search, color: AppColors.gold), filled: true, fillColor: Colors.white.withOpacity(0.10),
+                          hintText: 'ابحث عن منتج / عميل / محفظة...', hintStyle: const TextStyle(color: _petrolDark),
+                          prefixIcon: const Icon(Icons.search, color: _turquoise), filled: true, fillColor: _mintLight,
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
                         ),
                       ),
@@ -253,16 +261,16 @@ class DashboardScreenState extends State<DashboardScreen>
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Row(
                         children: [
-                          _buildBigBtn('الشبكة', Icons.wifi, const Color(0xFF0891B2), () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const NetworkScreen())); loadData(); }),
+                          _buildBigBtn('الشبكة', Icons.wifi, _petrolCard, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const NetworkScreen())); loadData(); }),
                           const SizedBox(width: 12),
-                          _buildBigBtn('المحافظ', Icons.account_balance_wallet, const Color(0xFF6D28D9), () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen())); loadData(); }),
+                          _buildBigBtn('المحافظ', Icons.account_balance_wallet, _turquoise, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen())); loadData(); }),
                           const SizedBox(width: 12),
-                          _buildBigBtn('المبيعات', Icons.storefront, const Color(0xFF15803D), () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesScreen())); loadData(); }),
+                          _buildBigBtn('المبيعات', Icons.storefront, _petrol, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesScreen())); loadData(); }),
                         ],
                       ),
                     ),
                     const SizedBox(height: 24),
-                    const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerRight, child: Text('الفئات المفضلة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)))),
+                    const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerRight, child: Text('الفئات المفضلة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _petrol)))),
                     const SizedBox(height: 12),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -276,13 +284,13 @@ class DashboardScreenState extends State<DashboardScreen>
                             onTap: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => s['screen'])); loadData(); },
                             borderRadius: BorderRadius.circular(16),
                             child: Container(
-                              decoration: BoxDecoration(color: Colors.white.withOpacity(0.10), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white.withOpacity(0.15))),
+                              decoration: BoxDecoration(color: _mintLight, borderRadius: BorderRadius.circular(16), border: Border.all(color: _turquoise.withOpacity(0.3))),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  CircleAvatar(backgroundColor: (s['color'] as Color).withOpacity(0.25), child: Icon(s['icon'], color: Colors.white)),
+                                  CircleAvatar(backgroundColor: (s['color'] as Color).withOpacity(0.15), child: Icon(s['icon'], color: s['color'])),
                                   const SizedBox(height: 8),
-                                  Text(s['title'], style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 12)),
+                                  Text(s['title'], style: const TextStyle(fontWeight: FontWeight.bold, color: _petrol, fontSize: 12)),
                                 ],
                               ),
                             ),
@@ -306,73 +314,16 @@ class DashboardScreenState extends State<DashboardScreen>
       child: InkWell(
         onTap: onTap, borderRadius: BorderRadius.circular(16),
         child: Container(
-          height: 90, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.25), blurRadius: 10, offset: const Offset(0, 5))]),
+          height: 90, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // عملة ذهبي جواها الرمز - مش الرمز لوحده
-              Container(
-                width: 42, height: 42,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.gold, border: Border.all(color: Colors.white.withOpacity(0.7), width: 1.5)),
-                child: Icon(icon, color: const Color(0xFF0A2E22), size: 22),
-              ),
-              const SizedBox(height: 6),
+              Icon(icon, color: Colors.white, size: 32),
+              const SizedBox(height: 8),
               Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _Banknote {
-  final double left;
-  final double top;
-  final double w;
-  final double rot;
-  final double speed;
-  final String value;
-  final Color color;
-  final Color light;
-  final String label;
-  const _Banknote({required this.left, required this.top, required this.w, required this.rot, required this.speed, required this.value, required this.color, required this.light, required this.label});
-}
-
-class _EgyptianBanknote extends StatelessWidget {
-  final _Banknote note;
-  const _EgyptianBanknote({required this.note});
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: note.w,
-      height: note.w * 0.55,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [note.light, note.color]),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: Colors.white.withOpacity(0.5)),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 4))],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(note.value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
-              const Text('البنك المركزي المصري', style: TextStyle(color: Colors.white, fontSize: 6, fontWeight: FontWeight.bold)),
-            ],
-          ),
-          const Spacer(),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(note.label, style: const TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.bold)),
-              Text('${note.value} EGP', style: const TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.bold)),
-            ],
-          ),
-        ],
       ),
     );
   }
