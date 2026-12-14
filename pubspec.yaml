@@ -26,7 +26,6 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^3.0.0
   flutter_launcher_icons: ^0.14.3
-  flutter_launcher_name: ^0.0.2
 
 flutter:
   uses-material-design: true
@@ -41,6 +40,3 @@ flutter_launcher_icons:
   min_sdk_android: 21
   adaptive_icon_background: "#0A1A38"
   adaptive_icon_foreground: "assets/images/app_icon.png"
-
-flutter_launcher_name:
-  name: "FAZLAKA"
