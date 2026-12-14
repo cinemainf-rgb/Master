@@ -174,14 +174,11 @@ jobs:
         run: |
           keytool -list -v -keystore fazlaka_master/android/app/release.keystore -alias fazlaka -storepass Fazlaka123 -keypass Fazlaka123 | grep SHA1
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - name: Create Release with APK
+        uses: softprops/action-gh-release@v2
         with:
-          name: Fazlaka-Master-Foundation
-          path: fazlaka_master/build/app/outputs/flutter-apk/app-release.apk
-
-      - name: Upload Keystore
-        uses: actions/upload-artifact@v4
-        with:
-          name: Fazlaka-Release-Keystore
-          path: fazlaka_master/android/app/release.keystore
+          files: fazlaka_master/build/app/outputs/flutter-apk/app-release.apk
+          tag_name: v1.0.${{ github.run_number }}
+          name: FAZLAKA v1.0.${{ github.run_number }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
