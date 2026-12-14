@@ -26,17 +26,6 @@ jobs:
       - name: Get packages
         run: flutter pub get
 
-      - name: Create missing Android folder + Icon
-        run: |
-          # لو فولدر android مش موجود، ولّده من غير ما يمسح lib بتاعك
-          if [ ! -f "android/app/src/main/AndroidManifest.xml" ]; then
-            echo "Android folder missing - creating it..."
-            flutter create --platforms=android .
-          fi
-          flutter pub get
-          dart run flutter_launcher_icons
-          echo "Icon OK"
-
       - name: Build APK Release
         run: flutter build apk --release
 
