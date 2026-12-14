@@ -28,16 +28,13 @@ jobs:
 
       - name: Set App Name FAZLAKA + Icon
         run: |
-          if [ -f "assets/images/app_icon.png" ]; then
-            echo "Found app_icon.png"
-            flutter pub get
-            dart run flutter_launcher_name
-            dart run flutter_launcher_icons
-            echo "Name + Icon OK"
-          else
-            echo "app_icon.png NOT FOUND"
-            exit 1
-          fi
+          # غيّر اسم التطبيق لـ FAZLAKA من غير باكج
+          sed -i 's/android:label="[^"]*"/android:label="FAZLAKA"/g' android/app/src/main/AndroidManifest.xml
+          grep -o 'android:label="[^"]*"' android/app/src/main/AndroidManifest.xml | head -1
+          # ولّد الأيقونة
+          flutter pub get
+          dart run flutter_launcher_icons
+          echo "Name + Icon OK"
 
       - name: Build APK Release
         run: flutter build apk --release
