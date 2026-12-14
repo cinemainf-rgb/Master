@@ -162,6 +162,34 @@ jobs:
             exit 1
           fi
 
+      - name: Setup App Icon from Logo
+        run: |
+          cd fazlaka_master
+          python3 << 'PY'
+          import pathlib
+          p = pathlib.Path("pubspec.yaml")
+          text = p.read_text()
+          # لو الباكج مش موجود، ضيفه
+          if "flutter_launcher_icons" not in text:
+              if "dev_dependencies:" in text:
+                  text = text.replace("dev_dependencies:", "dev_dependencies:\n  flutter_launcher_icons: ^0.14.3", 1)
+              else:
+                  text += "\ndev_dependencies:\n  flutter_launcher_icons: ^0.14.3\n"
+          # لو إعدادات الأيقونة مش موجودة، ضيفها
+          if "image_path:" not in text or "logo_gold" not in text:
+              text += '\nflutter_launcher_icons:\n  android: true\n  ios: true\n  image_path: "assets/images/logo_gold.png"\n  adaptive_icon_background: "#0A1A38"\n  adaptive_icon_foreground: "assets/images/logo_gold.png"\n'
+          p.write_text(text)
+          print("✅ pubspec patched for icon")
+          print(p.read_text()[-800:])
+          PY
+          flutter pub get
+          if [ -f "assets/images/logo_gold.png" ]; then
+            dart run flutter_launcher_icons
+            echo "✅ App icon generated from logo_gold.png"
+          else
+            echo "⚠️ logo_gold.png NOT FOUND, keeping default icon"
+          fi
+
       - name: Build APK
         run: |
           cd fazlaka_master
