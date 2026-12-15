@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
@@ -46,72 +47,114 @@ String bytesFor(String p) => p == '20' ? '2147483648' : p == '50' ? '8589934592'
 class MikrotikService {
   Socket? _socket;
   List<int> _buf = [];
+  Timer? _timeout;
 
-  Future<List<Map<String,String>>> run(String host, String user, String pass, String cmd, [List<String> args = const []]) async {
+  // وقت انتظار افتراضي لكل عملية (ثانية)
+  static const Duration _connectTimeout = Duration(seconds: 5);
+  static const Duration _readTimeout = Duration(seconds: 10);
+  static const Duration _writeTimeout = Duration(seconds: 5);
+
+  Future<List<Map<String, String>>> run(
+    String host,
+    String user,
+    String pass,
+    String cmd, [
+    List<String> args = const [],
+  ]) async {
     _buf = [];
     try {
-      _socket = await Socket.connect(host, 8728, timeout: const Duration(seconds: 5));
-      _socket!.listen((d) { _buf.addAll(d); });
+      _socket = await Socket.connect(host, 8728, timeout: _connectTimeout);
+      _socket!.listen((d) {
+        _buf.addAll(d);
+      });
+
       final chalHex = await _loginStep(user);
-      
-      List<int> hexToBytes(String hex) {
-        final out = <int>[];
-        for (int i = 0; i < hex.length; i += 2) out.add(int.parse(hex.substring(i, i + 2), radix: 16));
-        return out;
-      }
-      
-      final respHash = md5.convert([0, ...utf8.encode(pass), ...hexToBytes(chalHex)]).toString();
+      final respHash = md5.convert([0, ...utf8.encode(pass), ..._hexToBytes(chalHex)]).toString();
       await _send(['/login', '=name=$user', '=response=00$respHash']);
-      
+
       final loginRes = await _readSentence();
       if (loginRes.any((m) => m['__type__'] == '!trap')) {
         throw Exception('يوزر أو باسورد الراوتر غلط');
       }
-      
+
       await _send([cmd, ...args]);
       final result = await _readAll();
       return result;
+    } on TimeoutException {
+      throw Exception('الراوتر مش بيرد، اتأكد من الاتصال');
+    } on SocketException {
+      throw Exception('تعذر الاتصال بالراوتر');
     } catch (e) {
-      rethrow; 
+      rethrow;
     } finally {
-      try { await _socket?.close(); } catch (_) {}
+      try {
+        await _socket?.close();
+      } catch (_) {}
       _socket = null;
       _buf = [];
+      _timeout?.cancel();
     }
+  }
+
+  List<int> _hexToBytes(String hex) {
+    final out = <int>[];
+    for (int i = 0; i < hex.length; i += 2) {
+      out.add(int.parse(hex.substring(i, i + 2), radix: 16));
+    }
+    return out;
   }
 
   Future<String> _loginStep(String user) async {
     await _send(['/login', '=name=$user']);
     final res = await _readSentence();
-    for (final m in res) { if (m.containsKey('ret')) return m['ret']!; }
+    for (final m in res) {
+      if (m.containsKey('ret')) return m['ret']!;
+    }
     throw Exception('no challenge');
   }
 
   Future<void> _send(List<String> words) async {
+    if (_socket == null) throw Exception('مفيش اتصال بالراوتر');
+
     final out = <int>[];
     for (final w in words) {
       final b = utf8.encode(w);
-      if (b.length < 0x80) { out.add(b.length); }
-      else if (b.length < 0x4000) { out.add(0x80 | (b.length >> 8)); out.add(b.length & 0xFF); }
-      else { out.add(0xC0 | (b.length >> 16)); out.add((b.length >> 8) & 0xFF); out.add(b.length & 0xFF); }
+      if (b.length < 0x80) {
+        out.add(b.length);
+      } else if (b.length < 0x4000) {
+        out.add(0x80 | (b.length >> 8));
+        out.add(b.length & 0xFF);
+      } else {
+        out.add(0xC0 | (b.length >> 16));
+        out.add((b.length >> 8) & 0xFF);
+        out.add(b.length & 0xFF);
+      }
       out.addAll(b);
     }
     out.add(0);
+
     _socket!.add(out);
-    await _socket!.flush();
+    try {
+      await _socket!.flush().timeout(_writeTimeout);
+    } on TimeoutException {
+      throw Exception('الراوتر مش بيرد، اتأكد من الاتصال');
+    }
   }
 
-  Future<List<Map<String,String>>> _readSentence() async {
-    while (true) {
+  Future<List<Map<String, String>>> _readSentence() async {
+    final deadline = DateTime.now().add(_readTimeout);
+    while (DateTime.now().isBefore(deadline)) {
       final parsed = _tryParse();
       if (parsed != null) return parsed;
       await Future.delayed(const Duration(milliseconds: 20));
     }
+    throw TimeoutException('read sentence timeout');
   }
 
-  Future<List<Map<String,String>>> _readAll() async {
-    final all = <Map<String,String>>[];
-    while (true) {
+  Future<List<Map<String, String>>> _readAll() async {
+    final all = <Map<String, String>>[];
+    final deadline = DateTime.now().add(_readTimeout);
+    while (DateTime.now().isBefore(deadline)) {
       final s = await _readSentence();
       all.addAll(s);
       if (s.any((m) => m['__type__'] == '!done')) break;
@@ -119,27 +162,44 @@ class MikrotikService {
     return all;
   }
 
-  List<Map<String,String>>? _tryParse() {
+  List<Map<String, String>>? _tryParse() {
     int pos = 0;
-    final result = <Map<String,String>>[];
-    var cur = <String,String>{};
+    final result = <Map<String, String>>[];
+    var cur = <String, String>{};
     while (pos < _buf.length) {
-      int len = _buf[pos]; pos++;
+      int len = _buf[pos];
+      pos++;
       if (len == 0) {
-        if (cur.isNotEmpty) { result.add(cur); cur = <String,String>{}; }
+        if (cur.isNotEmpty) {
+          result.add(cur);
+          cur = <String, String>{};
+        }
         _buf = _buf.sublist(pos);
         return result;
       }
       if ((len & 0x80) != 0) {
-        if ((len & 0xC0) == 0x80) { if (pos >= _buf.length) return null; len = ((len & 0x3F) << 8) | _buf[pos]; pos++; }
-        else if ((len & 0xE0) == 0xC0) { if (pos + 1 >= _buf.length) return null; len = ((len & 0x1F) << 16) | (_buf[pos] << 8) | _buf[pos+1]; pos += 2; }
-        else return null;
+        if ((len & 0xC0) == 0x80) {
+          if (pos >= _buf.length) return null;
+          len = ((len & 0x3F) << 8) | _buf[pos];
+          pos++;
+        } else if ((len & 0xE0) == 0xC0) {
+          if (pos + 1 >= _buf.length) return null;
+          len = ((len & 0x1F) << 16) | (_buf[pos] << 8) | _buf[pos + 1];
+          pos += 2;
+        } else {
+          return null;
+        }
       }
       if (pos + len > _buf.length) return null;
       final word = utf8.decode(_buf.sublist(pos, pos + len), allowMalformed: true);
       pos += len;
-      if (word.startsWith('!')) { if (cur.isNotEmpty) { result.add(cur); cur = <String,String>{}; } cur['__type__'] = word; }
-      else if (word.startsWith('=')) {
+      if (word.startsWith('!')) {
+        if (cur.isNotEmpty) {
+          result.add(cur);
+          cur = <String, String>{};
+        }
+        cur['__type__'] = word;
+      } else if (word.startsWith('=')) {
         final eq = word.indexOf('=', 1);
         if (eq > 0) cur[word.substring(1, eq)] = word.substring(eq + 1);
       } else if (word.startsWith('.')) {
@@ -150,7 +210,6 @@ class MikrotikService {
     return null;
   }
 
-  // 🌟 الدوال الجديدة اللي كانت ناقصة وبتعمل المشكلة
   Future<List<Map<String, dynamic>>> getActiveUsers(String host, String user, String pass) async {
     final result = await run(host, user, pass, '/ip/hotspot/active/print');
     return result;
