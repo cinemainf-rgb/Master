@@ -307,7 +307,6 @@ class DbService {
       final wMap = wBox.get(walletId);
       if (wMap != null) {
         Wallet w = Wallet.fromMap(wMap);
-        // هنا الفلوس بتدخل المحفظة (إنت البائع)
         w.balance += total;
         await saveWallet(w);
       }
@@ -663,6 +662,21 @@ class DbService {
           'message': 'العميل (${c.name}) عليه ${c.remaining.toInt()} ج.',
           'type': 'debt'
         });
+      }
+
+      // تنبيه للديون القديمة (أكتر من 30 يوم)
+      if (c.remaining > 0 && c.date.isNotEmpty) {
+        try {
+          final debtDate = DateTime.parse(c.date);
+          final daysOld = DateTime.now().difference(debtDate).inDays;
+          if (daysOld >= 30) {
+            alerts.add({
+              'title': 'دين قديم',
+              'message': 'العميل (${c.name}) عليه ${c.remaining.toInt()} ج. من $daysOld يوم.',
+              'type': 'debt'
+            });
+          }
+        } catch (_) {}
       }
     }
 
