@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
+import '../../core/theme/page_transitions.dart';
 import '../../data/models/product.dart';
 import '../../data/models/customer.dart';
 import '../../data/models/wallet.dart';
@@ -31,8 +32,6 @@ class DashboardScreenState extends State<DashboardScreen>
   double _totalAssets = 0.0;
   int _alertsCount = 0;
   List<String> _favorites = [];
-  String _searchQuery = '';
-  bool _isSearching = false;
 
   late final AnimationController _bgCtrl;
 
@@ -169,7 +168,7 @@ class DashboardScreenState extends State<DashboardScreen>
                               subtitle: Text('سعر: ${p.sellPrice} ج | متاح: ${p.qty}', style: const TextStyle(color: AppColors.textLight)),
                               onTap: () {
                                 Navigator.pop(c);
-                                Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen()));
+                                Navigator.push(context, SmoothPageRoute(page: const InventoryScreen()));
                               },
                             )),
                           ],
@@ -181,7 +180,7 @@ class DashboardScreenState extends State<DashboardScreen>
                               subtitle: Text('عليه: ${cu.remaining} ج', style: const TextStyle(color: AppColors.textLight)),
                               onTap: () {
                                 Navigator.pop(c);
-                                Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomersScreen()));
+                                Navigator.push(context, SmoothPageRoute(page: const CustomersScreen()));
                               },
                             )),
                           ],
@@ -193,7 +192,7 @@ class DashboardScreenState extends State<DashboardScreen>
                               subtitle: Text('رصيد: ${w.balance} ج', style: const TextStyle(color: AppColors.textLight)),
                               onTap: () {
                                 Navigator.pop(c);
-                                Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen()));
+                                Navigator.push(context, SmoothPageRoute(page: const WalletsScreen()));
                               },
                             )),
                           ],
@@ -294,7 +293,7 @@ class DashboardScreenState extends State<DashboardScreen>
                                 onPressed: () async {
                                   await DbService.setAppLocked(true);
                                   if (context.mounted) {
-                                    Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LockScreen()), (route) => false);
+                                    Navigator.pushAndRemoveUntil(context, SmoothPageRoute(page: const LockScreen()), (route) => false);
                                   }
                                 },
                               ),
@@ -304,7 +303,7 @@ class DashboardScreenState extends State<DashboardScreen>
                                   IconButton(
                                     icon: const Icon(Icons.notifications, color: AppColors.textDark, size: 28),
                                     onPressed: () async {
-                                      await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+                                      await Navigator.push(context, SmoothPageRoute(page: const NotificationsScreen()));
                                       loadData();
                                     },
                                   ),
@@ -364,11 +363,11 @@ class DashboardScreenState extends State<DashboardScreen>
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Row(
                         children: [
-                          _buildBigBtn('الشبكة', Icons.wifi, AppColors.petrolSoft, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const NetworkScreen())); loadData(); }),
+                          _buildBigBtn('الشبكة', Icons.wifi, AppColors.petrolSoft, () async { await Navigator.push(context, SmoothPageRoute(page: const NetworkScreen())); loadData(); }),
                           const SizedBox(width: 12),
-                          _buildBigBtn('المحافظ', Icons.account_balance_wallet, AppColors.primary, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen())); loadData(); }),
+                          _buildBigBtn('المحافظ', Icons.account_balance_wallet, AppColors.primary, () async { await Navigator.push(context, SmoothPageRoute(page: const WalletsScreen())); loadData(); }),
                           const SizedBox(width: 12),
-                          _buildBigBtn('المبيعات', Icons.storefront, AppColors.textDark, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesScreen())); loadData(); }),
+                          _buildBigBtn('المبيعات', Icons.storefront, AppColors.textDark, () async { await Navigator.push(context, SmoothPageRoute(page: const SalesScreen())); loadData(); }),
                         ],
                       ),
                     ),
@@ -384,7 +383,7 @@ class DashboardScreenState extends State<DashboardScreen>
                         itemBuilder: (context, index) {
                           final s = favoriteServices[index];
                           return InkWell(
-                            onTap: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => s['screen'])); loadData(); },
+                            onTap: () async { await Navigator.push(context, SmoothPageRoute(page: s['screen'])); loadData(); },
                             borderRadius: BorderRadius.circular(16),
                             child: Container(
                               decoration: BoxDecoration(color: AppColors.cardMint, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.primary.withOpacity(0.3))),
