@@ -78,7 +78,6 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
       if (!mounted) return;
       setState(() => _canBiometric = can);
       if (can) {
-        // ننتظر شوية عشان الشاشة تترسم الأول ثم نفتح بالبصمة تلقائي
         await Future.delayed(const Duration(milliseconds: 500));
         if (mounted && !_isLockedOut && !_isResettingPin) {
           _authenticateBiometrics();
@@ -191,6 +190,22 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
       if (_pin == DbService.getAppPin()) {
         HapticFeedback.heavyImpact();
         _failedAttempts = 0;
+        if (!DbService.isDefaultPinChanged() && _pin == '1234') {
+          setState(() {
+            _isResettingPin = true;
+            _isConfirmingPin = false;
+            _newPin = "";
+            _pin = "";
+            _isError = false;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(_t('لازم تغيّر الرقم السري الافتراضي أول مرة', 'Please change the default PIN first')),
+              backgroundColor: Colors.orange,
+            ),
+          );
+          return;
+        }
         _goHome();
       } else {
         _onWrongPin();
