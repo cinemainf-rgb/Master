@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/google_drive_service.dart';
+import '../../core/services/snack_service.dart';
 import '../../core/services/sms_background_sync.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -29,12 +30,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final ok = await SmsBackgroundSyncService.setEnabled(v);
     if (mounted) setState(() => _smsAuto = ok ? v : !v);
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(ok ? 'تم ${v ? "تشغيل" : "إيقاف"} المزامنة التلقائية' : 'تعذر التغيير'),
-          backgroundColor: ok ? AppColors.success : AppColors.error,
-        ),
-      );
+      if (ok) {
+        SnackService.info(context, 'تم ${v ? "تشغيل" : "إيقاف"} المزامنة التلقائية');
+      } else {
+        SnackService.error(context, 'تعذر التغيير');
+      }
     }
   }
 
@@ -75,31 +75,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
               final newPin = newPinCtrl.text.trim();
 
               if (oldPin.length != 4) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اكتب الرقم القديم صح (4 أرقام)'), backgroundColor: AppColors.error));
+                SnackService.error(context, 'اكتب الرقم القديم صح (4 أرقام)');
                 return;
               }
               if (newPin.length != 4) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الرقم الجديد لازم 4 أرقام'), backgroundColor: AppColors.error));
+                SnackService.error(context, 'الرقم الجديد لازم 4 أرقام');
                 return;
               }
               if (oldPin == newPin) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الرقم الجديد زي القديم'), backgroundColor: AppColors.error));
+                SnackService.error(context, 'الرقم الجديد زي القديم');
                 return;
               }
 
               final savedPin = DbService.getAppPin();
               if (savedPin != oldPin) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الرقم القديم غلط'), backgroundColor: AppColors.error));
-                }
+                SnackService.error(context, 'الرقم القديم غلط');
                 return;
               }
 
               await DbService.setAppPin(newPin);
               if (context.mounted) Navigator.pop(context);
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تغيير الرقم السري ✅')));
-              }
+              if (context.mounted) SnackService.success(context, 'تم تغيير الرقم السري');
             },
             child: const Text('حفظ'),
           )
@@ -111,28 +107,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _backup() async {
     setState(() => _busy = true);
     String? error = await GoogleDriveService.backupData();
+    if (!mounted) return;
     setState(() => _busy = false);
 
-    if (mounted) {
-      if (error == null) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم النسخ الاحتياطي ✅'), backgroundColor: AppColors.success));
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('فشل: $error'), backgroundColor: AppColors.error, duration: const Duration(seconds: 5)));
-      }
+    if (error == null) {
+      SnackService.success(context, 'تم النسخ الاحتياطي');
+    } else {
+      SnackService.error(context, 'فشل: $error');
     }
   }
 
   void _restore() async {
     setState(() => _busy = true);
     String? error = await GoogleDriveService.restoreData();
+    if (!mounted) return;
     setState(() => _busy = false);
 
-    if (mounted) {
-      if (error == null) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم الاستعادة بنجاح ✅ (أعد تشغيل التطبيق)'), backgroundColor: AppColors.success));
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('فشل: $error'), backgroundColor: AppColors.error, duration: const Duration(seconds: 5)));
-      }
+    if (error == null) {
+      SnackService.success(context, 'تم الاستعادة بنجاح (أعد تشغيل التطبيق)');
+    } else {
+      SnackService.error(context, 'فشل: $error');
     }
   }
 
@@ -150,32 +144,51 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ],
         ),
       ),
-      body: _busy ? const Center(child: CircularProgressIndicator(color: AppColors.primary)) : ListView(
-        padding: const EdgeInsets.all(16),
+      body: Stack(
         children: [
-          _buildTile(Icons.lock, 'تغيير الرقم السري', _changePin),
-          const SizedBox(height: 12),
-          SwitchListTile(
-            secondary: const Icon(Icons.sms, color: AppColors.primary),
-            title: const Text('مزامنة الرسايل تلقائياً', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
-            subtitle: const Text('تسجيل رسايل المحافظ أول ما توصل', style: TextStyle(color: AppColors.textLight, fontSize: 12)),
-            value: _smsAuto,
-            activeColor: AppColors.primary,
-            onChanged: _toggleSmsAuto,
+          ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _buildTile(Icons.lock, 'تغيير الرقم السري', _changePin),
+              const SizedBox(height: 12),
+              SwitchListTile(
+                secondary: const Icon(Icons.sms, color: AppColors.primary),
+                title: const Text('مزامنة الرسايل تلقائياً', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+                subtitle: const Text('تسجيل رسايل المحافظ أول ما توصل', style: TextStyle(color: AppColors.textLight, fontSize: 12)),
+                value: _smsAuto,
+                activeColor: AppColors.primary,
+                onChanged: _busy ? null : _toggleSmsAuto,
+              ),
+              const SizedBox(height: 12),
+              _buildTile(
+                Icons.cloud_upload,
+                'نسخة احتياطية (Google Drive)',
+                _busy ? null : _backup,
+                trailing: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary)) : null,
+              ),
+              const SizedBox(height: 12),
+              _buildTile(Icons.cloud_download, 'استعادة نسخة احتياطية', _busy ? null : _restore),
+            ],
           ),
-          const SizedBox(height: 12),
-          _buildTile(Icons.cloud_upload, 'نسخة احتياطية (Google Drive)', _backup),
-          const SizedBox(height: 12),
-          _buildTile(Icons.cloud_download, 'استعادة نسخة احتياطية', _restore),
+          if (_busy)
+            Container(
+              color: Colors.white.withOpacity(0.6),
+              child: const Center(child: CircularProgressIndicator(color: AppColors.primary)),
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildTile(IconData icon, String title, VoidCallback onTap) {
+  Widget _buildTile(IconData icon, String title, VoidCallback? onTap, {Widget? trailing}) {
     return Container(
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.black12)),
-      child: ListTile(leading: Icon(icon, color: AppColors.primary), title: Text(title, style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)), trailing: const Icon(Icons.arrow_forward_ios, size: 16), onTap: onTap),
+      child: ListTile(
+        leading: Icon(icon, color: AppColors.primary),
+        title: Text(title, style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+        trailing: trailing ?? const Icon(Icons.arrow_forward_ios, size: 16),
+        onTap: onTap,
+      ),
     );
   }
 }
