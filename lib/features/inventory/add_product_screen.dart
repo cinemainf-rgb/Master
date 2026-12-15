@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:mobile_scanner/mobile_scanner.dart'; // 🌟 ضفنا مكتبة الكاميرا
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../data/models/product.dart';
+import '../../widgets/barcode_scanner.dart';
 
 class AddProductScreen extends StatefulWidget {
   const AddProductScreen({super.key});
@@ -32,10 +32,10 @@ class _AddProductScreenState extends State<AddProductScreen> {
     );
 
     await DbService.saveProduct(newProduct);
-    
+
     if (mounted) {
       HapticFeedback.heavyImpact();
-      Navigator.pop(context, true); 
+      Navigator.pop(context, true);
     }
   }
 
@@ -56,8 +56,6 @@ class _AddProductScreenState extends State<AddProductScreen> {
                 validator: (v) => v!.isEmpty ? 'مطلوب' : null,
               ),
               const SizedBox(height: 12),
-              
-              // 🌟 خانة الباركود مع زرار الكاميرا
               Row(
                 children: [
                   Expanded(
@@ -70,12 +68,10 @@ class _AddProductScreenState extends State<AddProductScreen> {
                   IconButton(
                     icon: const Icon(Icons.qr_code_scanner, color: AppColors.primary, size: 30),
                     onPressed: () async {
-                      // فتح شاشة الكاميرا
                       final String? scannedCode = await Navigator.push(
-                        context, 
+                        context,
                         MaterialPageRoute(builder: (_) => const BarcodeScannerScreen())
                       );
-                      // لو رجع بكود، نحطه في الخانة
                       if (scannedCode != null) {
                         _barcodeCtrl.text = scannedCode;
                       }
@@ -83,7 +79,6 @@ class _AddProductScreenState extends State<AddProductScreen> {
                   ),
                 ],
               ),
-              
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -129,40 +124,6 @@ class _AddProductScreenState extends State<AddProductScreen> {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-// ================= شاشة قراءة الباركود =================
-class BarcodeScannerScreen extends StatefulWidget {
-  const BarcodeScannerScreen({super.key});
-  @override
-  State<BarcodeScannerScreen> createState() => _BarcodeScannerScreenState();
-}
-
-class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
-  final MobileScannerController controller = MobileScannerController();
-  bool _isScanned = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('مسح الباركود')),
-      body: MobileScanner(
-        controller: controller,
-        onDetect: (BarcodeCapture capture) {
-          if (_isScanned) return; 
-          final List<Barcode> barcodes = capture.barcodes;
-          for (final barcode in barcodes) {
-            if (barcode.rawValue != null) {
-              _isScanned = true;
-              HapticFeedback.mediumImpact();
-              Navigator.pop(context, barcode.rawValue); 
-              break;
-            }
-          }
-        },
       ),
     );
   }
