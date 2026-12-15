@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:mobile_scanner/mobile_scanner.dart'; // 🌟
 import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/printer_service.dart';
 import '../../data/models/product.dart';
+import '../../widgets/barcode_scanner.dart';
 
 class SalesScreen extends StatefulWidget {
   const SalesScreen({super.key});
@@ -41,19 +40,17 @@ class _SalesScreenState extends State<SalesScreen> {
     setState(() => _cart[p.id] = (_cart[p.id] ?? 0) + 1);
   }
 
-  // 🌟 فتح الكاميرا للمسح
   void _openScanner() async {
-    Navigator.push(context, MaterialPageRoute(builder: (c) => const BarcodeScannerScreen())).then((scannedCode) {
-      if (scannedCode != null && scannedCode is String) {
-        try {
-          final p = _products.firstWhere((e) => e.barcode == scannedCode);
-          _addToCart(p);
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تم إضافة ${p.name}')));
-        } catch (e) {
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('المنتج غير موجود!')));
-        }
+    final scannedCode = await Navigator.push(context, MaterialPageRoute(builder: (c) => const BarcodeScannerScreen()));
+    if (scannedCode != null && scannedCode is String) {
+      try {
+        final p = _products.firstWhere((e) => e.barcode == scannedCode);
+        _addToCart(p);
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تم إضافة ${p.name}')));
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('المنتج غير موجود!')));
       }
-    });
+    }
   }
 
   void _checkout() async {
@@ -68,17 +65,21 @@ class _SalesScreenState extends State<SalesScreen> {
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
           ElevatedButton(
             onPressed: () async {
-              await DbService.processSale(_cart, 'CASH', _cartTotal, _cartProfit);
-              
+              final err = await DbService.processSale(_cart, 'CASH', _cartTotal, _cartProfit);
+              if (err != null) {
+                if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.error));
+                return;
+              }
+
               final items = _cart.entries.map((e) {
                 final p = _products.firstWhere((el) => el.id == e.key);
                 return {'name': p.name, 'qty': e.value, 'price': p.sellPrice};
               }).toList();
-              
+
               await PrinterService.printReceipt(
-                storeName: 'FAZLAKA', 
-                items: items, 
-                total: _cartTotal, 
+                storeName: 'FAZLAKA',
+                items: items,
+                total: _cartTotal,
                 date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now())
               );
 
@@ -113,7 +114,7 @@ class _SalesScreenState extends State<SalesScreen> {
         Padding(
           padding: const EdgeInsets.all(12),
           child: TextField(
-            onChanged: (v) => setState(() => _search = v), 
+            onChanged: (v) => setState(() => _search = v),
             decoration: const InputDecoration(hintText: 'بحث بالاسم أو الباركود...', prefixIcon: Icon(Icons.search))
           ),
         ),
@@ -153,40 +154,6 @@ class _SalesScreenState extends State<SalesScreen> {
             ]),
           )
       ]),
-    );
-  }
-}
-
-// 🌟 شاشة قراءة الباركود
-class BarcodeScannerScreen extends StatefulWidget {
-  const BarcodeScannerScreen({super.key});
-  @override
-  State<BarcodeScannerScreen> createState() => _BarcodeScannerScreenState();
-}
-
-class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
-  final MobileScannerController controller = MobileScannerController();
-  bool _isScanned = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('مسح الباركود')),
-      body: MobileScanner(
-        controller: controller,
-        onDetect: (BarcodeCapture capture) {
-          if (_isScanned) return;
-          final List<Barcode> barcodes = capture.barcodes;
-          for (final barcode in barcodes) {
-            if (barcode.rawValue != null) {
-              _isScanned = true;
-              HapticFeedback.mediumImpact();
-              Navigator.pop(context, barcode.rawValue);
-              break;
-            }
-          }
-        },
-      ),
     );
   }
 }
