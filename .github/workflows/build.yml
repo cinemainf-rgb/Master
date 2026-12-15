@@ -17,18 +17,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
+      
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
-
+          
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.27.0'
           channel: 'stable'
           cache: true
-
+          
       - name: Create app and Copy code
         run: |
           flutter create --org com.fazlaka --project-name master fazlaka_master
@@ -83,39 +83,39 @@ jobs:
       - name: Fix Release Signing & Application ID
         run: |
           python3 << 'PY'
-          import pathlib
+          import pathlib, re
 
-          p = pathlib.Path("fazlaka_master/android/app/build.gradle.kts")
+          # Choose whichever gradle file exists
+          p_kts = pathlib.Path("fazlaka_master/android/app/build.gradle.kts")
+          p_groovy = pathlib.Path("fazlaka_master/android/app/build.gradle")
+          is_kts = p_kts.exists()
+          p = p_kts if is_kts else p_groovy
+
           text = p.read_text()
 
-          if "import java.util.Properties" not in text:
-              text = "import java.util.Properties\nimport java.io.FileInputStream\n" + text
+          # Fix namespace & applicationId
+          text = re.sub(r'namespace\s*[=]\s*"[^"]+"', 'namespace = "com.fazlaka.master"', text)
+          text = re.sub(r'applicationId\s*[=]\s*"[^"]+"', 'applicationId = "com.fazlaka.master"', text)
 
-          # Fix namespace & applicationId to match Firebase (com.fazlaka.master)
-          text = text.replace('namespace = "com.fazlaka.master"', 'namespace = "com.fazlaka.master"')
-          text = text.replace('namespace = "com.fazlaka.master.master"', 'namespace = "com.fazlaka.master"')
-          text = text.replace('namespace = "com.fazlaka.master.master"', 'namespace = "com.fazlaka.master"')
-          import re
-          text = re.sub(r'namespace\s*=\s*"[^"]+"', 'namespace = "com.fazlaka.master"', text)
-          text = re.sub(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.fazlaka.master"', text)
-
-          if "keystoreProperties" not in text:
-              text = text.replace(
-                  "android {",
-                  """val keystoreProperties = Properties()
+          if is_kts:
+              if "import java.util.Properties" not in text:
+                  text = "import java.util.Properties\nimport java.io.FileInputStream\n" + text
+              if "keystoreProperties" not in text:
+                  text = text.replace(
+                      "android {",
+                      """val keystoreProperties = Properties()
           val keystorePropertiesFile = rootProject.file("key.properties")
           if (keystorePropertiesFile.exists()) {
               keystoreProperties.load(FileInputStream(keystorePropertiesFile))
           }
 
           android {""",
-                  1
-              )
-
-          if 'create("release")' not in text:
-              text = text.replace(
-                  "    buildTypes {",
-                  """    signingConfigs {
+                      1
+                  )
+              if 'create("release")' not in text:
+                  text = text.replace(
+                      "    buildTypes {",
+                      """    signingConfigs {
               create("release") {
                   keyAlias = keystoreProperties["keyAlias"] as String
                   keyPassword = keystoreProperties["keyPassword"] as String
@@ -125,13 +125,45 @@ jobs:
           }
 
           buildTypes {""",
-                  1
+                      1
+                  )
+              text = text.replace(
+                  'signingConfig = signingConfigs.getByName("debug")',
+                  'signingConfig = signingConfigs.getByName("release")'
               )
+          else:
+              # Groovy syntax
+              if "def keystoreProperties = new Properties()" not in text:
+                  text = text.replace(
+                      "android {",
+                      """def keystoreProperties = new Properties()
+          def keystorePropertiesFile = rootProject.file('key.properties')
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+          }
 
-          text = text.replace(
-              'signingConfig = signingConfigs.getByName("debug")',
-              'signingConfig = signingConfigs.getByName("release")'
-          )
+          android {""",
+                      1
+                  )
+              if "signingConfigs {" not in text:
+                  text = text.replace(
+                      "    buildTypes {",
+                      """    signingConfigs {
+              release {
+                  keyAlias keystoreProperties['keyAlias']
+                  keyPassword keystoreProperties['keyPassword']
+                  storeFile file(keystoreProperties['storeFile'])
+                  storePassword keystoreProperties['storePassword']
+              }
+          }
+
+          buildTypes {""",
+                      1
+                  )
+              text = text.replace(
+                  'signingConfig signingConfigs.debug',
+                  'signingConfig signingConfigs.release'
+              )
 
           p.write_text(text)
           print("✅ Release signing & applicationId fixed")
@@ -139,7 +171,6 @@ jobs:
 
       - name: Fix MainActivity Package
         run: |
-          # Move MainActivity to the correct package path
           MAIN_DIR="fazlaka_master/android/app/src/main/kotlin"
           rm -rf "$MAIN_DIR"/*
           mkdir -p "$MAIN_DIR/com/fazlaka/master"
