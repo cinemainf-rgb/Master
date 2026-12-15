@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../data/models/product.dart';
+import '../../widgets/pin_guard.dart';
 import 'add_product_screen.dart';
 
 class InventoryScreen extends StatefulWidget {
@@ -37,7 +38,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
         backgroundColor: AppColors.primary,
         onPressed: () async {
           bool? result = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddProductScreen()));
-          if (result == true) _loadData(); // تحديث لو رجع بعد إضافة منتج
+          if (result == true) _loadData();
         },
         child: const Icon(Icons.add, color: Colors.white),
       ),
@@ -75,6 +76,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       IconButton(
                         icon: const Icon(Icons.delete, color: AppColors.error),
                         onPressed: () async {
+                          if (!await PinGuard.verify(context)) return;
                           await DbService.deleteProduct(p.id);
                           _loadData();
                         },
