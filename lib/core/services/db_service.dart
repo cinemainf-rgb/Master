@@ -253,10 +253,17 @@ class DbService {
 
   // ===== الكاشير =====
   static Future<String?> processSale(
-      Map<String, int> cart, String payMethod, double total, double profit) async {
+      Map<String, int> cart,
+      String payMethod,
+      double total,
+      double profit, {
+      String? walletId,
+      String? customerId,
+    }) async {
     if (cart.isEmpty) return 'السلة فاضية!';
-    if (total < 0 || profit < 0) return 'بيانات البيع غير صحيحة!';
+    if (total <= 0) return 'الإجمالي لازم يكون أكبر من صفر!';
 
+    // 1. التحقق من المخزون
     final pBox = Hive.box(productsBox);
     for (var entry in cart.entries) {
       final pMap = pBox.get(entry.key);
@@ -268,6 +275,21 @@ class DbService {
       }
     }
 
+    // 2. التحقق من المحفظة (البيع بالمحفظة = فلوس داخلة للمحفظة)
+    if (payMethod == 'محفظة') {
+      if (walletId == null) return 'اختر المحفظة!';
+      final wBox = Hive.box(walletsBox);
+      if (wBox.get(walletId) == null) return 'المحفظة غير موجودة!';
+    }
+
+    // 3. التحقق من العميل (البيع بالأجل = دين على العميل)
+    if (payMethod == 'أجل') {
+      if (customerId == null) return 'اختر العميل!';
+      final cBox = Hive.box(customersBox);
+      if (cBox.get(customerId) == null) return 'العميل غير موجود!';
+    }
+
+    // 4. خصم المخزون
     for (var entry in cart.entries) {
       final pMap = pBox.get(entry.key);
       if (pMap != null) {
@@ -277,16 +299,41 @@ class DbService {
       }
     }
 
-    if (payMethod == 'CASH') await setCash(getCash() + total);
+    // 5. تحديث الخزنة / المحفظة / العميل
+    if (payMethod == 'كاش') {
+      await setCash(getCash() + total);
+    } else if (payMethod == 'محفظة' && walletId != null) {
+      final wBox = Hive.box(walletsBox);
+      final wMap = wBox.get(walletId);
+      if (wMap != null) {
+        Wallet w = Wallet.fromMap(wMap);
+        // هنا الفلوس بتدخل المحفظة (إنت البائع)
+        w.balance += total;
+        await saveWallet(w);
+      }
+    } else if (payMethod == 'أجل' && customerId != null) {
+      final cBox = Hive.box(customersBox);
+      final cMap = cBox.get(customerId);
+      if (cMap != null) {
+        Customer c = Customer.fromMap(cMap);
+        c.totalDebt += total;
+        await saveCustomer(c);
+      }
+    }
 
+    // 6. تسجيل العملية
     final t = Transaction(
       id: newId(),
       type: 'SALE',
       amount: total,
       profit: profit,
       date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
-      method: payMethod,
-      referenceId: 'POS',
+      method: payMethod == 'محفظة'
+          ? 'WALLET'
+          : (payMethod == 'أجل' ? 'CUSTOMER' : 'CASH'),
+      referenceId: payMethod == 'محفظة'
+          ? (walletId ?? 'POS')
+          : (payMethod == 'أجل' ? (customerId ?? 'POS') : 'POS'),
     );
     await Hive.box(transactionsBox).put(t.id, t.toMap());
 
