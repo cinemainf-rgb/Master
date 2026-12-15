@@ -4,6 +4,9 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
+import '../../data/models/product.dart';
+import '../../data/models/customer.dart';
+import '../../data/models/wallet.dart';
 import '../auth/lock_screen.dart';
 import '../network/network_screen.dart';
 import '../wallets/wallets_screen.dart';
@@ -28,6 +31,8 @@ class DashboardScreenState extends State<DashboardScreen>
   double _totalAssets = 0.0;
   int _alertsCount = 0;
   List<String> _favorites = [];
+  String _searchQuery = '';
+  bool _isSearching = false;
 
   late final AnimationController _bgCtrl;
 
@@ -94,6 +99,113 @@ class DashboardScreenState extends State<DashboardScreen>
           ],
         ),
       ),
+    );
+  }
+
+  void _openSearch() {
+    final searchCtrl = TextEditingController();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.background,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (c) {
+        return StatefulBuilder(
+          builder: (context, setSt) {
+            final q = searchCtrl.text.trim();
+
+            final products = q.isEmpty ? <Product>[] : DbService.searchProducts(q);
+            final customers = q.isEmpty ? <Customer>[] : DbService.searchCustomers(q);
+            final wallets = q.isEmpty ? <Wallet>[] : DbService.searchWallets(q);
+
+            return Padding(
+              padding: EdgeInsets.only(
+                left: 16, right: 16, top: 16,
+                bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      const Text('بحث', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+                      const Spacer(),
+                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(c)),
+                    ],
+                  ),
+                  TextField(
+                    controller: searchCtrl,
+                    autofocus: true,
+                    onChanged: (v) => setSt(() {}),
+                    decoration: InputDecoration(
+                      hintText: 'ابحث عن منتج / عميل / محفظة...',
+                      prefixIcon: const Icon(Icons.search, color: AppColors.primary),
+                      filled: true,
+                      fillColor: AppColors.cardMint,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (q.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Text('اكتب اسم منتج أو عميل أو محفظة', style: TextStyle(color: AppColors.textLight)),
+                    )
+                  else if (products.isEmpty && customers.isEmpty && wallets.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Text('لا يوجد نتائج', style: TextStyle(color: AppColors.textLight)),
+                    )
+                  else
+                    Flexible(
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: [
+                          if (products.isNotEmpty) ...[
+                            const Align(alignment: Alignment.centerRight, child: Padding(padding: EdgeInsets.only(top: 8, bottom: 4), child: Text('منتجات', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark)))),
+                            ...products.map((p) => ListTile(
+                              leading: const CircleAvatar(backgroundColor: AppColors.cardMint, child: Icon(Icons.inventory_2, color: AppColors.primary)),
+                              title: Text(p.name, style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)),
+                              subtitle: Text('سعر: ${p.sellPrice} ج | متاح: ${p.qty}', style: const TextStyle(color: AppColors.textLight)),
+                              onTap: () {
+                                Navigator.pop(c);
+                                Navigator.push(context, MaterialPageRoute(builder: (_) => const InventoryScreen()));
+                              },
+                            )),
+                          ],
+                          if (customers.isNotEmpty) ...[
+                            const Align(alignment: Alignment.centerRight, child: Padding(padding: EdgeInsets.only(top: 8, bottom: 4), child: Text('عملاء', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark)))),
+                            ...customers.map((cu) => ListTile(
+                              leading: const CircleAvatar(backgroundColor: AppColors.cardMint, child: Icon(Icons.person, color: AppColors.primary)),
+                              title: Text(cu.name, style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)),
+                              subtitle: Text('عليه: ${cu.remaining} ج', style: const TextStyle(color: AppColors.textLight)),
+                              onTap: () {
+                                Navigator.pop(c);
+                                Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomersScreen()));
+                              },
+                            )),
+                          ],
+                          if (wallets.isNotEmpty) ...[
+                            const Align(alignment: Alignment.centerRight, child: Padding(padding: EdgeInsets.only(top: 8, bottom: 4), child: Text('محافظ', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark)))),
+                            ...wallets.map((w) => ListTile(
+                              leading: const CircleAvatar(backgroundColor: AppColors.cardMint, child: Icon(Icons.account_balance_wallet, color: AppColors.primary)),
+                              title: Text(w.name, style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)),
+                              subtitle: Text('رصيد: ${w.balance} ج', style: const TextStyle(color: AppColors.textLight)),
+                              onTap: () {
+                                Navigator.pop(c);
+                                Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen()));
+                              },
+                            )),
+                          ],
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -233,12 +345,17 @@ class DashboardScreenState extends State<DashboardScreen>
                     ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: TextField(
-                        style: const TextStyle(color: AppColors.textDark),
-                        decoration: InputDecoration(
-                          hintText: 'ابحث عن منتج / عميل / محفظة...', hintStyle: const TextStyle(color: AppColors.textDark),
-                          prefixIcon: const Icon(Icons.search, color: AppColors.primary), filled: true, fillColor: AppColors.cardMint,
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                      child: GestureDetector(
+                        onTap: _openSearch,
+                        child: AbsorbPointer(
+                          child: TextField(
+                            style: const TextStyle(color: AppColors.textDark),
+                            decoration: InputDecoration(
+                              hintText: 'ابحث عن منتج / عميل / محفظة...', hintStyle: const TextStyle(color: AppColors.textDark),
+                              prefixIcon: const Icon(Icons.search, color: AppColors.primary), filled: true, fillColor: AppColors.cardMint,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                            ),
+                          ),
                         ),
                       ),
                     ),
