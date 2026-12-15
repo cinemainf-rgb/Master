@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/google_drive_service.dart';
+import '../../core/services/language_service.dart';
 import '../main_nav/main_nav_screen.dart';
 
 class LockScreen extends StatefulWidget {
@@ -24,7 +25,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   String _newPin = "";
   bool _isLoadingGoogle = false;
 
-  bool _isArabic = true;
+  bool get _isArabic => !LanguageService.isEnglish.value;
 
   int _failedAttempts = 0;
   DateTime? _lockoutUntil;
@@ -36,7 +37,6 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   late AnimationController _glowController;
   late Animation<double> _glowAnimation;
 
-  // حركة الجملة
   late AnimationController _taglineController;
   late Animation<double> _taglineShine;
   late Animation<double> _taglineFade;
@@ -49,7 +49,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   bool get _isLockedOut => _lockoutUntil != null && DateTime.now().isBefore(_lockoutUntil!);
   int get _remainingLockSeconds => _lockoutUntil == null ? 0 : _lockoutUntil!.difference(DateTime.now()).inSeconds.clamp(0, 30);
 
-  String _t(String ar, String en) => _isArabic ? ar : en;
+  String _t(String ar, String en) => LanguageService.isEnglish.value ? en : ar;
 
   @override
   void initState() {
@@ -66,7 +66,6 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
     _glowController = AnimationController(vsync: this, duration: const Duration(milliseconds: 2000))..repeat(reverse: true);
     _glowAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(CurvedAnimation(parent: _glowController, curve: Curves.easeInOut));
 
-    // الجملة: دخول ناعم + لمعة بتجري
     _taglineController = AnimationController(vsync: this, duration: const Duration(milliseconds: 2800))..repeat();
     _taglineShine = Tween<double>(begin: -2.0, end: 2.0).animate(CurvedAnimation(parent: _taglineController, curve: Curves.easeInOut));
     _taglineFade = Tween<double>(begin: 0.0, end: 1.0).animate(CurvedAnimation(parent: _taglineController, curve: const Interval(0.0, 0.25, curve: Curves.easeOut)));
@@ -251,7 +250,6 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
     );
   }
 
-  // الجملة المتحركة
   Widget _tagline() {
     final text = _t('كل خدماتك في مكان واحد', 'Everything you need, in one place');
     return AnimatedBuilder(
@@ -320,7 +318,10 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                   children: [
                     const SizedBox(width: 44),
                     InkWell(
-                      onTap: () => setState(() => _isArabic = !_isArabic),
+                      onTap: () async {
+                        await LanguageService.toggleLanguage();
+                        if (mounted) setState(() {});
+                      },
                       borderRadius: BorderRadius.circular(20),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
@@ -472,24 +473,44 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                               children: [
                                 InkWell(
                                   onTap: _authenticateBiometrics,
-                                  child: const Icon(Icons.fingerprint, size: 48, color: goldLight),
+                                  borderRadius: BorderRadius.circular(50),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(50),
+                                      border: Border.all(color: gold.withOpacity(0.6)),
+                                      color: navy.withOpacity(0.4),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.fingerprint, color: goldLight, size: 24),
+                                        const SizedBox(width: 8),
+                                        Text(_t('بصمة', 'Fingerprint'), style: const TextStyle(color: goldLight, fontSize: 14, fontWeight: FontWeight.bold)),
+                                      ],
+                                    ),
+                                  ),
                                 ),
-                                const SizedBox(height: 6),
-                                Text(_t('بصمة', 'Fingerprint'), style: TextStyle(color: goldLight.withOpacity(0.8), fontSize: 13)),
                               ],
                             ),
                           ),
-                        if (_isLoadingGoogle) const CircularProgressIndicator(color: gold),
-                        const SizedBox(height: 12),
                         if (!_isResettingPin && !_isLoadingGoogle)
-                          Directionality(
-                            textDirection: _isArabic ? TextDirection.rtl : TextDirection.ltr,
+                          Padding(
+                            padding: const EdgeInsets.only(top: 12),
                             child: TextButton(
-                              onPressed: _isLockedOut ? null : _forgotPin,
-                              child: Text(_t('نسيت الرقم؟', 'Forgot PIN?'), style: const TextStyle(color: goldLight, fontSize: 14)),
+                              onPressed: _forgotPin,
+                              child: Text(_t('نسيت الرقم السري؟', 'Forgot PIN?'), style: const TextStyle(color: goldLight, fontSize: 14)),
                             ),
                           ),
-                        const SizedBox(height: 8),
+                        if (_isResettingPin)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: TextButton(
+                              onPressed: () => setState(() { _isResettingPin = false; _isConfirmingPin = false; _pin = ""; _newPin = ""; }),
+                              child: Text(_t('إلغاء', 'Cancel'), style: const TextStyle(color: goldLight, fontSize: 14)),
+                            ),
+                          ),
+                        const SizedBox(height: 20),
                       ],
                     ),
                   ),
