@@ -19,6 +19,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   bool _isError = false;
   final LocalAuthentication _auth = LocalAuthentication();
   bool _canBiometric = true;
+  bool _isAuthenticating = false;
 
   bool _isResettingPin = false;
   bool _isConfirmingPin = false;
@@ -54,7 +55,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    _checkBiometric();
+    _initBiometric();
     _shakeController = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
     _shakeAnimation = TweenSequence<double>([
       TweenSequenceItem(tween: Tween(begin: 0.0, end: 10.0), weight: 1),
@@ -71,10 +72,18 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
     _taglineFade = Tween<double>(begin: 0.0, end: 1.0).animate(CurvedAnimation(parent: _taglineController, curve: const Interval(0.0, 0.25, curve: Curves.easeOut)));
   }
 
-  Future<void> _checkBiometric() async {
+  Future<void> _initBiometric() async {
     try {
       final can = await _auth.canCheckBiometrics || await _auth.isDeviceSupported();
-      if (mounted) setState(() => _canBiometric = can);
+      if (!mounted) return;
+      setState(() => _canBiometric = can);
+      if (can) {
+        // ننتظر شوية عشان الشاشة تترسم الأول ثم نفتح بالبصمة تلقائي
+        await Future.delayed(const Duration(milliseconds: 500));
+        if (mounted && !_isLockedOut && !_isResettingPin) {
+          _authenticateBiometrics();
+        }
+      }
     } catch (_) {
       if (mounted) setState(() => _canBiometric = false);
     }
@@ -121,14 +130,19 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   }
 
   Future<void> _authenticateBiometrics() async {
-    if (_isLockedOut || !_canBiometric) return;
+    if (_isLockedOut || !_canBiometric || _isAuthenticating) return;
+    setState(() => _isAuthenticating = true);
     try {
       final bool didAuthenticate = await _auth.authenticate(
         localizedReason: _t('فتح ببصمة الإصبع', 'Unlock with fingerprint'),
         options: const AuthenticationOptions(stickyAuth: true, biometricOnly: true),
       );
       if (didAuthenticate) _goHome();
-    } catch (e) { debugPrint("Auth Error: $e"); }
+    } catch (e) {
+      debugPrint("Auth Error: $e");
+    } finally {
+      if (mounted) setState(() => _isAuthenticating = false);
+    }
   }
 
   void _onWrongPin() {
