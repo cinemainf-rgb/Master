@@ -25,7 +25,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
   final _hostCtrl = TextEditingController(text: '10.10.10.1');
   final _userCtrl = TextEditingController(text: 'admin');
   final _passCtrl = TextEditingController();
-  bool _rememberMe = true;
 
   String _profile = '20';
   int _count = 1;
@@ -245,10 +244,16 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     _hostCtrl.text = sp.getString('router_host') ?? '10.10.10.1';
     _userCtrl.text = sp.getString('router_user') ?? 'admin';
     _passCtrl.text = sp.getString('router_pass') ?? '';
-    if (_passCtrl.text.isNotEmpty) {
-      _doLogin();
-    } else {
-      setState(() {});
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _saveCredentials() async {
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString('router_host', _hostCtrl.text.trim());
+    await sp.setString('router_user', _userCtrl.text.trim());
+    await sp.setString('router_pass', _passCtrl.text);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حفظ البيانات ✅'), backgroundColor: AppColors.success));
     }
   }
 
@@ -256,24 +261,12 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     setState(() { _isLoading = true; _connectionMsg = 'جاري الاتصال بالراوتر...'; });
     try {
       await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/print');
-      final sp = await SharedPreferences.getInstance();
-      if (_rememberMe) {
-        await sp.setString('router_host', _hostCtrl.text.trim());
-        await sp.setString('router_user', _userCtrl.text.trim());
-        await sp.setString('router_pass', _passCtrl.text);
-      } else {
-        await sp.remove('router_host');
-        await sp.remove('router_user');
-        await sp.remove('router_pass');
-      }
       setState(() { _isConnected = true; _isLoading = false; _connectionMsg = ''; });
       _fetchData();
       _fetchHealth();
       _startRouterWatch();
       PrinterService.autoConnect().then((_) => setState((){}));
     } catch (e) {
-      final sp = await SharedPreferences.getInstance();
-      await sp.remove('router_pass');
       setState(() { _isLoading = false; _connectionMsg = 'تعذر الاتصال، تأكد من الـ IP والباسورد'; });
     }
   }
@@ -346,12 +339,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
               TextField(controller: _userCtrl, decoration: _field('اسم المستخدم (User)', icon: Icons.person)),
               const SizedBox(height: 16),
               TextField(controller: _passCtrl, obscureText: true, decoration: _field('كلمة السر (Password)', icon: Icons.lock)),
-              Row(
-                children: [
-                  Checkbox(value: _rememberMe, activeColor: AppColors.primaryDark, checkColor: Colors.white, onChanged: (v) => setState(() => _rememberMe = v ?? true)),
-                  const Text('تذكر كلمة المرور', style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)),
-                ],
-              ),
             ]),
           ),
           const SizedBox(height: 20),
@@ -361,6 +348,20 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
               style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), elevation: 4, shadowColor: AppColors.primary.withOpacity(0.4)),
               onPressed: _isLoading ? null : _doLogin,
               child: _isLoading ? const CircularProgressIndicator(color: Colors.white) : const Text('دخول / CONNECT', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity, height: 50,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: AppColors.primaryDark),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                backgroundColor: Colors.white.withOpacity(0.5),
+              ),
+              onPressed: _saveCredentials,
+              icon: const Icon(Icons.save, color: AppColors.primaryDark),
+              label: const Text('حفظ البيانات', style: TextStyle(color: AppColors.textDark, fontSize: 16, fontWeight: FontWeight.bold)),
             ),
           ),
           if (_connectionMsg.isNotEmpty) Padding(
