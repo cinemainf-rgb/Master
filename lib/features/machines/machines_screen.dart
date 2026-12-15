@@ -4,8 +4,6 @@ import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/printer_service.dart';
 import '../../data/models/machine.dart';
-import '../../data/models/wallet.dart';
-import '../../data/models/customer.dart';
 
 class MachinesScreen extends StatefulWidget {
   const MachinesScreen({super.key});
@@ -18,9 +16,9 @@ class _MachinesScreenState extends State<MachinesScreen> {
   bool _isPrinterConnected = false;
 
   @override
-  void initState() { 
-    super.initState(); 
-    _loadData(); 
+  void initState() {
+    super.initState();
+    _loadData();
     setState(() => _isPrinterConnected = PrinterService.isConnected);
   }
 
@@ -51,27 +49,27 @@ class _MachinesScreenState extends State<MachinesScreen> {
         ElevatedButton(onPressed: () async {
           if (nameCtrl.text.isEmpty) return;
           await DbService.saveMachine(Machine(id: DateTime.now().millisecondsSinceEpoch.toString(), name: nameCtrl.text, balance: double.tryParse(balCtrl.text) ?? 0, totalCommission: 0));
-          _loadData(); if (c.mounted) Navigator.pop(c);
+          _loadData();
+          if (c.mounted) Navigator.pop(c);
         }, child: const Text('حفظ')),
       ],
     ));
   }
 
-  // 🌟 شاشة العملية الشاملة (كل الخدمات وطرق الدفع)
   void _processOp(Machine m) {
     String selectedService = 'فودافون';
     String paymentMethod = 'كاش';
     String? selectedWalletId;
     String? selectedCustomerId;
-    
+
     final numberCtrl = TextEditingController();
     final amountCtrl = TextEditingController();
-    final commCtrl = TextEditingController(); 
+    final commCtrl = TextEditingController();
 
     final telecomServices = ['فودافون', 'اتصالات', 'أورنج', 'وي'];
     final otherServices = ['فاتورة إنترنت منزلي', 'فاتورة خط أرضي', 'فواتير موبايل', 'شحن كروت', 'سحب كاش'];
     final allServices = [...telecomServices, ...otherServices];
-    
+
     final wallets = DbService.getWallets();
     final customers = DbService.getCustomers();
 
@@ -79,9 +77,8 @@ class _MachinesScreenState extends State<MachinesScreen> {
       builder: (context, setSt) {
         double netAmount = double.tryParse(amountCtrl.text) ?? 0;
         double comm = double.tryParse(commCtrl.text) ?? 0;
-        
+
         bool isTelecom = telecomServices.contains(selectedService);
-        // 🌟 حسبة الضريبة 43% لو الشحن من الشركات الأربعة
         double grossAmount = isTelecom ? (netAmount + (netAmount * 0.43)) : netAmount;
         double total = grossAmount + comm;
 
@@ -90,8 +87,6 @@ class _MachinesScreenState extends State<MachinesScreen> {
           title: Text('عملية - ${m.name}', style: const TextStyle(color: AppColors.primary, fontSize: 18)),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              
-              // 1. قائمة الخدمات
               DropdownButtonFormField<String>(
                 value: selectedService,
                 decoration: const InputDecoration(labelText: 'الخدمة'),
@@ -99,16 +94,12 @@ class _MachinesScreenState extends State<MachinesScreen> {
                 onChanged: (v) => setSt(() => selectedService = v!),
               ),
               const SizedBox(height: 12),
-              
-              // 2. رقم العميل
               TextField(
                 controller: numberCtrl,
                 keyboardType: TextInputType.phone,
                 decoration: InputDecoration(labelText: isTelecom ? 'رقم الموبايل' : 'رقم الخدمة / الفاتورة'),
               ),
               const SizedBox(height: 12),
-              
-              // 3. المبلغ
               TextField(
                 controller: amountCtrl,
                 keyboardType: TextInputType.number,
@@ -116,8 +107,6 @@ class _MachinesScreenState extends State<MachinesScreen> {
                 onChanged: (v) => setSt(() {}),
               ),
               const SizedBox(height: 12),
-              
-              // 4. عرض الضريبة (لو شحن)
               if (isTelecom)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
@@ -129,8 +118,6 @@ class _MachinesScreenState extends State<MachinesScreen> {
                     ],
                   ),
                 ),
-              
-              // 5. العمولة المتغيرة
               TextField(
                 controller: commCtrl,
                 keyboardType: TextInputType.number,
@@ -138,8 +125,6 @@ class _MachinesScreenState extends State<MachinesScreen> {
                 onChanged: (v) => setSt(() {}),
               ),
               const SizedBox(height: 12),
-
-              // 6. طريقة الدفع
               DropdownButtonFormField<String>(
                 value: paymentMethod,
                 decoration: const InputDecoration(labelText: 'طريقة الدفع'),
@@ -147,8 +132,6 @@ class _MachinesScreenState extends State<MachinesScreen> {
                 onChanged: (v) => setSt(() => paymentMethod = v!),
               ),
               const SizedBox(height: 12),
-
-              // لو اختار محفظة، يظهر قائمة المحافظ
               if (paymentMethod == 'محفظة')
                 DropdownButtonFormField<String>(
                   value: selectedWalletId,
@@ -156,8 +139,6 @@ class _MachinesScreenState extends State<MachinesScreen> {
                   items: wallets.map((w) => DropdownMenuItem(value: w.id, child: Text(w.name))).toList(),
                   onChanged: (v) => setSt(() => selectedWalletId = v),
                 ),
-
-              // لو اختار أجل، يظهر قائمة العملاء
               if (paymentMethod == 'أجل')
                 DropdownButtonFormField<String>(
                   value: selectedCustomerId,
@@ -165,10 +146,7 @@ class _MachinesScreenState extends State<MachinesScreen> {
                   items: customers.map((cu) => DropdownMenuItem(value: cu.id, child: Text(cu.name))).toList(),
                   onChanged: (v) => setSt(() => selectedCustomerId = v),
                 ),
-
               const SizedBox(height: 16),
-              
-              // الإجمالي
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(8)),
@@ -198,20 +176,26 @@ class _MachinesScreenState extends State<MachinesScreen> {
                 return;
               }
 
-              await DbService.addMachineOp(m.id, selectedService, numberCtrl.text, grossAmount, comm, paymentMethod, selectedWalletId, selectedCustomerId);
-              
+              final err = await DbService.addMachineOp(m.id, selectedService, numberCtrl.text, grossAmount, comm, paymentMethod, selectedWalletId, selectedCustomerId);
+              if (err != null) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.error));
+                }
+                return;
+              }
+
               if (_isPrinterConnected) {
                 await PrinterService.printMachineReceipt(
                   machineName: m.name,
                   service: selectedService,
                   number: numberCtrl.text,
-                  amount: grossAmount, 
+                  amount: grossAmount,
                   commission: comm,
                   paymentMethod: paymentMethod,
                 );
               }
 
-              _loadData(); 
+              _loadData();
               if (c.mounted) Navigator.pop(c);
               if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت العملية ✅'), backgroundColor: AppColors.success));
             }, child: const Text('تأكيد وطباعة')),
@@ -221,7 +205,6 @@ class _MachinesScreenState extends State<MachinesScreen> {
     ));
   }
 
-  // ... (باقي الـ build وواجهة المكن زي ما هي)
   @override
   Widget build(BuildContext context) {
     final fmt = NumberFormat.currency(symbol: 'ج', decimalDigits: 0);
