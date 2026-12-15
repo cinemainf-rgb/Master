@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "858485245044",
+    "project_id": "fazlaka",
+    "storage_bucket": "fazlaka.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:858485245044:android:2f2a715ef87c2e42993d21",
+        "android_client_info": {
+          "package_name": "com.fazlaka.master"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "858485245044-fjt5cje07gh8t4cccrvr6e7fobpagns3.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.fazlaka.master",
+            "certificate_hash": "0a126f1bfc1ab6c6997d492a0e854d77c3cc8583"
+          }
+        },
+        {
+          "client_id": "858485245044-664hj8n2atpvibh9mkc8cq5mbk9snr30.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyARU-zGKH1b9u_erS_GgYdSzGxXE6yhvTs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "858485245044-664hj8n2atpvibh9mkc8cq5mbk9snr30.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
