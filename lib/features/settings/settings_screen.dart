@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/google_drive_service.dart';
+import '../../core/services/sms_background_sync.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -11,6 +12,31 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _busy = false;
+  bool _smsAuto = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSmsAuto();
+  }
+
+  Future<void> _loadSmsAuto() async {
+    final v = await SmsBackgroundSyncService.isEnabled();
+    if (mounted) setState(() => _smsAuto = v);
+  }
+
+  Future<void> _toggleSmsAuto(bool v) async {
+    final ok = await SmsBackgroundSyncService.setEnabled(v);
+    if (mounted) setState(() => _smsAuto = ok ? v : !v);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ok ? 'تم ${v ? "تشغيل" : "إيقاف"} المزامنة التلقائية' : 'تعذر التغيير'),
+          backgroundColor: ok ? AppColors.success : AppColors.error,
+        ),
+      );
+    }
+  }
 
   void _changePin() {
     final oldPinCtrl = TextEditingController();
@@ -61,7 +87,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 return;
               }
 
-              // التحقق من القديم - getAppPin مش Future، من غير await
               final savedPin = DbService.getAppPin();
               if (savedPin != oldPin) {
                 if (context.mounted) {
@@ -129,6 +154,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           _buildTile(Icons.lock, 'تغيير الرقم السري', _changePin),
+          const SizedBox(height: 12),
+          SwitchListTile(
+            secondary: const Icon(Icons.sms, color: AppColors.primary),
+            title: const Text('مزامنة الرسايل تلقائياً', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+            subtitle: const Text('تسجيل رسايل المحافظ أول ما توصل', style: TextStyle(color: AppColors.textLight, fontSize: 12)),
+            value: _smsAuto,
+            activeColor: AppColors.primary,
+            onChanged: _toggleSmsAuto,
+          ),
           const SizedBox(height: 12),
           _buildTile(Icons.cloud_upload, 'نسخة احتياطية (Google Drive)', _backup),
           const SizedBox(height: 12),
