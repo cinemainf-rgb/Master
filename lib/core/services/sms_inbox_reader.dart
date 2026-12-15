@@ -1,9 +1,36 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_sms_inbox/flutter_sms_inbox.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'sms_wallet_service.dart';
 import 'sms_auto_sync.dart';
 
 class SmsInboxReader {
+  static const MethodChannel _bgChannel =
+      MethodChannel('com.fazlaka.master/sms_background');
+
+  /// يقرأ الرسايل اللي الـ Receiver سجلها في الخلفية (لو موجودة)
+  static Future<List<Map<String, String>>> _getPendingSms() async {
+    try {
+      final res = await _bgChannel.invokeMethod('getPendingSms');
+      if (res == null) return [];
+      final list = (res as List).cast<Map>();
+      return list
+          .map((e) => {
+                'sender': '${e['sender'] ?? ''}',
+                'body': '${e['body'] ?? ''}',
+              })
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> _clearPendingSms() async {
+    try {
+      await _bgChannel.invokeMethod('clearPendingSms');
+    } catch (_) {}
+  }
+
   static Future<String> syncLatest() async {
     final status = await Permission.sms.status;
 
@@ -19,9 +46,23 @@ class SmsInboxReader {
     }
 
     try {
+      int done = 0;
+
+      // 1. الرسايل المعلقة من الخلفية
+      final pending = await _getPendingSms();
+      if (pending.isNotEmpty) {
+        for (final p in pending) {
+          final parsed = SmsWalletService.parse(p['body'] ?? '', p['sender'] ?? '');
+          if (parsed == null) continue;
+          final res = await SmsAutoSync.apply(parsed);
+          if (res.startsWith('تم:')) done++;
+        }
+        await _clearPendingSms();
+      }
+
+      // 2. قراءة صندوق الرسايل (أي رسايل جديدة لسه مش متسجلة)
       final plugin = SmsQuery();
       final messages = await plugin.getAllSms;
-      int done = 0;
 
       for (final m in messages.take(30)) {
         final parsed = SmsWalletService.parse(m.body ?? '', m.sender ?? '');
