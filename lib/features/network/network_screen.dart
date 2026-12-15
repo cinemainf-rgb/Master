@@ -50,16 +50,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
   bool _wasDisconnected = false;
   final _player = AudioPlayer();
 
-  // --- ألوان نعناعي / تركواز ---
-  static const _mintBg = Color(0xFFDFFBF3);
-  static const _mintLight = Color(0xFFE9FFF8);
-  static const _turq = Color(0xFF00B8A9);
-  static const _turqDark = Color(0xFF00948A);
-  static const _petrol = Color(0xFF0B3D3A);
-  static const _petrolSoft = Color(0xFF14524D);
-  static const _cardMint = Color(0xFFCFF7EC);
-  static const _cardMint2 = Color(0xFFE3FFF6);
-
   late AnimationController _anim;
   final _rnd = Random();
 
@@ -83,13 +73,13 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
       animation: _anim,
       builder: (_, __) {
         return Stack(children: [
-          Container(decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_mintLight, _mintBg, Color(0xFFBFF3E6)]))),
-          Positioned(top: 40 + _anim.value * 18, right: -30, child: _bubble(110, _turq.withOpacity(0.14))),
+          Container(decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [AppColors.cardMint2, AppColors.background, AppColors.cardMint]))),
+          Positioned(top: 40 + _anim.value * 18, right: -30, child: _bubble(110, AppColors.primary.withOpacity(0.14))),
           Positioned(top: 220 - _anim.value * 22, left: -20, child: _bubble(80, Colors.white.withOpacity(0.35))),
-          Positioned(bottom: 120 + _anim.value * 16, right: 40, child: _bubble(56, _turq.withOpacity(0.12))),
-          Positioned(bottom: 40 - _anim.value * 10, left: 60, child: _bubble(36, _turq.withOpacity(0.18))),
-          Positioned(top: 160 + _anim.value * 10, left: 30, child: Icon(Icons.wifi, size: 26, color: _turq.withOpacity(0.25))),
-          Positioned(bottom: 200, right: 24, child: Icon(Icons.router, size: 30, color: _turq.withOpacity(0.22))),
+          Positioned(bottom: 120 + _anim.value * 16, right: 40, child: _bubble(56, AppColors.primary.withOpacity(0.12))),
+          Positioned(bottom: 40 - _anim.value * 10, left: 60, child: _bubble(36, AppColors.primary.withOpacity(0.18))),
+          Positioned(top: 160 + _anim.value * 10, left: 30, child: Icon(Icons.wifi, size: 26, color: AppColors.primary.withOpacity(0.25))),
+          Positioned(bottom: 200, right: 24, child: Icon(Icons.router, size: 30, color: AppColors.primary.withOpacity(0.22))),
         ]);
       },
     );
@@ -97,26 +87,29 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
 
   Widget _bubble(double s, Color c) => Container(width: s, height: s, decoration: BoxDecoration(color: c, shape: BoxShape.circle));
 
-  BoxDecoration _glass({Color? color}) => BoxDecoration(color: color ?? _cardMint2, borderRadius: BorderRadius.circular(20), border: Border.all(color: _turq.withOpacity(0.25)), boxShadow: [BoxShadow(color: _turq.withOpacity(0.12), blurRadius: 18, offset: const Offset(0, 8))]);
+  BoxDecoration _glass({Color? color}) => BoxDecoration(
+    color: color ?? AppColors.cardMint2,
+    borderRadius: BorderRadius.circular(20),
+    border: Border.all(color: AppColors.primary.withOpacity(0.25)),
+    boxShadow: [BoxShadow(color: AppColors.primary.withOpacity(0.12), blurRadius: 18, offset: const Offset(0, 8))],
+  );
 
   InputDecoration _field(String label, {IconData? icon}) => InputDecoration(
     labelText: label,
-    labelStyle: const TextStyle(color: _petrolSoft, fontWeight: FontWeight.bold),
-    prefixIcon: icon != null ? Icon(icon, color: _turqDark) : null,
+    labelStyle: const TextStyle(color: AppColors.petrolSoft, fontWeight: FontWeight.bold),
+    prefixIcon: icon != null ? Icon(icon, color: AppColors.primaryDark) : null,
     filled: true,
     fillColor: Colors.white.withOpacity(0.65),
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: _turq.withOpacity(0.35))),
-    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: _turq.withOpacity(0.35))),
-    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _turqDark, width: 1.6)),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: AppColors.primary.withOpacity(0.35))),
+    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: AppColors.primary.withOpacity(0.35))),
+    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.primaryDark, width: 1.6)),
   );
 
-  // 23 - صوت لما الكارت يتعمل
   Future<void> _playCardSound() async {
     try { await _player.play(AssetSource('sounds/success.mp3')); } catch (_) {}
   }
 
-  // 15 - حرارة الراوتر والـ CPU - لو مفيش حرارة اظهر CPU بس
   Future<void> _fetchHealth() async {
     if (!_isConnected) return;
     try {
@@ -133,7 +126,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     } catch (_) {}
   }
 
-  // 17 - تنبيه لو الراوتر فصل
   void _startRouterWatch() {
     _routerTimer?.cancel();
     _routerTimer = Timer.periodic(const Duration(seconds: 30), (_) async {
@@ -150,7 +142,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     });
   }
 
-  // 1 - فاضل كام جيجا وكام يوم
   Map<String, dynamic> _cardRemaining(Map<String, dynamic> u) {
     final limitBytes = double.tryParse('${u['limit-bytes-total'] ?? 0}') ?? 0;
     final bytesOut = double.tryParse('${u['bytes-out'] ?? 0}') ?? 0;
@@ -176,7 +167,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     return total;
   }
 
-  // 9 - رسالة واتساب جاهزة
   Future<void> _shareCardWhatsApp({required String number, required String price, required String quota, required String validity}) async {
     final msg = 'Fazlaka Wifi\nرقم الكارت: $number\nالسعر: $price\nالباقة: $quota\nالصلاحية: $validity\n\nللتفعيل: افتح الواي فاي واكتب الرقم بس';
     try {
@@ -192,13 +182,13 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     final r = _cardRemaining(u);
     final price = name.isNotEmpty ? _priceForCard(u) : '';
     showDialog(context: context, builder: (_) => AlertDialog(
-      backgroundColor: _mintLight,
+      backgroundColor: AppColors.cardMint2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: Text('كارت $name', style: const TextStyle(color: _petrol)),
-      content: Text('فاضل: ${(r['remainingGB'] as double).toStringAsFixed(2)} GB\nفاضل: ${r['remainingDays']} يوم\nاستهلك: ${(r['usedGB'] as double).toStringAsFixed(2)} GB', style: const TextStyle(color: _petrolSoft)),
+      title: Text('كارت $name', style: const TextStyle(color: AppColors.textDark)),
+      content: Text('فاضل: ${(r['remainingGB'] as double).toStringAsFixed(2)} GB\nفاضل: ${r['remainingDays']} يوم\nاستهلك: ${(r['usedGB'] as double).toStringAsFixed(2)} GB', style: const TextStyle(color: AppColors.petrolSoft)),
       actions: [
-        TextButton(onPressed: () { Navigator.pop(context); _shareCardWhatsApp(number: name, price: price, quota: '${_quotaForCard(u)}GB', validity: '${_daysForCard(u)} يوم'); }, child: const Text('ابعت واتساب', style: TextStyle(color: _turqDark))),
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('تمام', style: TextStyle(color: _petrol))),
+        TextButton(onPressed: () { Navigator.pop(context); _shareCardWhatsApp(number: name, price: price, quota: '${_quotaForCard(u)}GB', validity: '${_daysForCard(u)} يوم'); }, child: const Text('ابعت واتساب', style: TextStyle(color: AppColors.primaryDark))),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('تمام', style: TextStyle(color: AppColors.textDark))),
       ],
     ));
   }
@@ -218,12 +208,11 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     return up > 0 ? (up / 86400).ceil() : 0;
   }
 
-  // 12 - فصل الكل
   Future<void> _disconnectAll() async {
     final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(
-      backgroundColor: _mintLight,
-      title: const Text('فصل الكل؟', style: TextStyle(color: _petrol)),
-      content: const Text('هتفصل كل المتصلين دلوقتي', style: TextStyle(color: _petrolSoft)),
+      backgroundColor: AppColors.cardMint2,
+      title: const Text('فصل الكل؟', style: TextStyle(color: AppColors.textDark)),
+      content: const Text('هتفصل كل المتصلين دلوقتي', style: TextStyle(color: AppColors.petrolSoft)),
       actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('لا')), TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('اه افصل', style: TextStyle(color: Colors.red)))],
     ));
     if (ok != true) return;
@@ -237,12 +226,11 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم فصل الكل')));
   }
 
-  // 16 - إعادة تشغيل الراوتر
   Future<void> _rebootRouter() async {
     final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(
-      backgroundColor: _mintLight,
-      title: const Text('إعادة تشغيل الراوتر؟', style: TextStyle(color: _petrol)),
-      content: const Text('الراوتر هيفصل دقيقتين ويرجع', style: TextStyle(color: _petrolSoft)),
+      backgroundColor: AppColors.cardMint2,
+      title: const Text('إعادة تشغيل الراوتر؟', style: TextStyle(color: AppColors.textDark)),
+      content: const Text('الراوتر هيفصل دقيقتين ويرجع', style: TextStyle(color: AppColors.petrolSoft)),
       actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('لا')), TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('اه', style: TextStyle(color: Colors.orange)))],
     ));
     if (ok != true) return;
@@ -345,8 +333,8 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
           const SizedBox(height: 20),
           Container(
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(color: _turq.withOpacity(0.18), shape: BoxShape.circle, border: Border.all(color: _turq.withOpacity(0.4))),
-            child: const Icon(Icons.router, size: 72, color: _turqDark),
+            decoration: BoxDecoration(color: AppColors.primary.withOpacity(0.18), shape: BoxShape.circle, border: Border.all(color: AppColors.primary.withOpacity(0.4))),
+            child: const Icon(Icons.router, size: 72, color: AppColors.primaryDark),
           ),
           const SizedBox(height: 24),
           Container(
@@ -360,8 +348,8 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
               TextField(controller: _passCtrl, obscureText: true, decoration: _field('كلمة السر (Password)', icon: Icons.lock)),
               Row(
                 children: [
-                  Checkbox(value: _rememberMe, activeColor: _turqDark, checkColor: Colors.white, onChanged: (v) => setState(() => _rememberMe = v ?? true)),
-                  const Text('تذكر كلمة المرور', style: TextStyle(color: _petrol, fontWeight: FontWeight.bold)),
+                  Checkbox(value: _rememberMe, activeColor: AppColors.primaryDark, checkColor: Colors.white, onChanged: (v) => setState(() => _rememberMe = v ?? true)),
+                  const Text('تذكر كلمة المرور', style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)),
                 ],
               ),
             ]),
@@ -370,7 +358,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
           SizedBox(
             width: double.infinity, height: 54,
             child: ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: _turq, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), elevation: 4, shadowColor: _turq.withOpacity(0.4)),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), elevation: 4, shadowColor: AppColors.primary.withOpacity(0.4)),
               onPressed: _isLoading ? null : _doLogin,
               child: _isLoading ? const CircularProgressIndicator(color: Colors.white) : const Text('دخول / CONNECT', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             ),
@@ -398,20 +386,20 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.thermostat, size: 20, color: _turqDark),
+                    const Icon(Icons.thermostat, size: 20, color: AppColors.primaryDark),
                     const SizedBox(width: 6),
-                    Expanded(child: Text(_healthText, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: _petrol))),
+                    Expanded(child: Text(_healthText, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark))),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(color: _turq.withOpacity(0.18), borderRadius: BorderRadius.circular(20)),
-                      child: Text('متصل: ${_activeUsers.length}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _petrol)),
+                      decoration: BoxDecoration(color: AppColors.primary.withOpacity(0.18), borderRadius: BorderRadius.circular(20)),
+                      child: Text('متصل: ${_activeUsers.length}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textDark)),
                     ),
                   ],
                 ),
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    Expanded(child: _miniBtn(Icons.refresh, 'تحديث', _turqDark, _fetchHealth)),
+                    Expanded(child: _miniBtn(Icons.refresh, 'تحديث', AppColors.primaryDark, _fetchHealth)),
                     const SizedBox(width: 8),
                     Expanded(child: _miniBtn(Icons.power_off, 'فصل الكل', Colors.red, _disconnectAll)),
                     const SizedBox(width: 8),
@@ -423,11 +411,11 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
           ),
           Container(
             margin: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(color: _cardMint2, borderRadius: BorderRadius.circular(16), border: Border.all(color: _turq.withOpacity(0.25))),
+            decoration: BoxDecoration(color: AppColors.cardMint2, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.primary.withOpacity(0.25))),
             child: const TabBar(
-              labelColor: _petrol,
-              unselectedLabelColor: _petrolSoft,
-              indicatorColor: _turqDark,
+              labelColor: AppColors.textDark,
+              unselectedLabelColor: AppColors.petrolSoft,
+              indicatorColor: AppColors.primaryDark,
               indicator: BoxDecoration(color: Color(0xFFA8EBDD), borderRadius: BorderRadius.all(Radius.circular(12))),
               tabs: [
                 Tab(text: 'المتصلين الآن'),
@@ -438,7 +426,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
           ),
           Expanded(
             child: _isLoading
-              ? const Center(child: CircularProgressIndicator(color: _turqDark))
+              ? const Center(child: CircularProgressIndicator(color: AppColors.primaryDark))
               : TabBarView(
                   children: [
                     _buildActiveTab(),
@@ -461,9 +449,8 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     );
   }
 
-  // 11 - المتصلين: استهلك كام وفاضل كام - الاستهلاك من الكارت نفسه
   Widget _buildActiveTab() {
-    if (_activeUsers.isEmpty) return const Center(child: Text('لا يوجد متصلين حالياً', style: TextStyle(color: _petrol, fontWeight: FontWeight.bold)));
+    if (_activeUsers.isEmpty) return const Center(child: Text('لا يوجد متصلين حالياً', style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)));
     return ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: _activeUsers.length,
@@ -477,9 +464,9 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
           margin: const EdgeInsets.only(bottom: 10),
           decoration: _glass(),
           child: ListTile(
-            leading: const CircleAvatar(backgroundColor: Color(0xFFD0F5E9), child: Icon(Icons.wifi, color: _turqDark)),
-            title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold, color: _petrol)),
-            subtitle: Text('IP: ${u['address']} | وقت: ${u['uptime']}\nاستهلك: ${usedGB.toStringAsFixed(2)}GB | فاضل: ${(rem['remainingGB'] as double).toStringAsFixed(2)}GB', style: const TextStyle(color: _petrolSoft)),
+            leading: const CircleAvatar(backgroundColor: Color(0xFFD0F5E9), child: Icon(Icons.wifi, color: AppColors.primaryDark)),
+            title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark)),
+            subtitle: Text('IP: ${u['address']} | وقت: ${u['uptime']}\nاستهلك: ${usedGB.toStringAsFixed(2)}GB | فاضل: ${(rem['remainingGB'] as double).toStringAsFixed(2)}GB', style: const TextStyle(color: AppColors.petrolSoft)),
             isThreeLine: true,
             trailing: IconButton(
               icon: const Icon(Icons.logout, color: Colors.red),
@@ -497,12 +484,11 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     );
   }
 
-  // 6 + 1 - بحث برقم الكارت + فاضل كام
   Widget _buildAllCardsTab() {
     final filtered = _searchQuery.isEmpty
         ? _allUsers
         : _allUsers.where((u) => '${u['name'] ?? ''}'.contains(_searchQuery.trim())).toList();
-    if (_allUsers.isEmpty) return const Center(child: Text('لا يوجد كروت', style: TextStyle(color: _petrol, fontWeight: FontWeight.bold)));
+    if (_allUsers.isEmpty) return const Center(child: Text('لا يوجد كروت', style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)));
     return Column(
       children: [
         Padding(
@@ -527,7 +513,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
         const SizedBox(height: 8),
         Expanded(
           child: filtered.isEmpty
-              ? const Center(child: Text('مفيش كارت بالرقم ده', style: TextStyle(color: _petrol)))
+              ? const Center(child: Text('مفيش كارت بالرقم ده', style: TextStyle(color: AppColors.textDark)))
               : ListView.builder(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   itemCount: filtered.length,
@@ -539,10 +525,10 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
                       margin: const EdgeInsets.only(bottom: 10),
                       decoration: _glass(),
                       child: ListTile(
-                        leading: CircleAvatar(backgroundColor: isDis ? Colors.red.withOpacity(0.15) : _turq.withOpacity(0.15), child: Icon(Icons.card_membership, color: isDis ? Colors.red : _turqDark)),
-                        title: Text(u['name'] ?? '', style: const TextStyle(color: _petrol, fontWeight: FontWeight.bold)),
-                        subtitle: Text('${isDis ? 'منتهي / معطل' : 'شغال'} | فاضل: ${(r['remainingGB'] as double).toStringAsFixed(2)}GB | ${r['remainingDays']} يوم', style: TextStyle(color: isDis ? Colors.red : _turqDark)),
-                        trailing: IconButton(icon: const Icon(Icons.share, color: _turqDark), onPressed: () => _showCardDetails(u)),
+                        leading: CircleAvatar(backgroundColor: isDis ? Colors.red.withOpacity(0.15) : AppColors.primary.withOpacity(0.15), child: Icon(Icons.card_membership, color: isDis ? Colors.red : AppColors.primaryDark)),
+                        title: Text(u['name'] ?? '', style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)),
+                        subtitle: Text('${isDis ? 'منتهي / معطل' : 'شغال'} | فاضل: ${(r['remainingGB'] as double).toStringAsFixed(2)}GB | ${r['remainingDays']} يوم', style: TextStyle(color: isDis ? Colors.red : AppColors.primaryDark)),
+                        trailing: IconButton(icon: const Icon(Icons.share, color: AppColors.primaryDark), onPressed: () => _showCardDetails(u)),
                         onTap: () => _showCardDetails(u),
                       ),
                     );
@@ -563,7 +549,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
             decoration: _glass(),
             child: Column(
               children: [
-                const Text('اختر فئة الكارت', style: TextStyle(color: _petrol, fontSize: 18, fontWeight: FontWeight.bold)),
+                const Text('اختر فئة الكارت', style: TextStyle(color: AppColors.textDark, fontSize: 18, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 16),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -572,11 +558,11 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                       decoration: BoxDecoration(
-                        color: !_isCustom && _profile == p ? _turq : Colors.white.withOpacity(0.6),
+                        color: !_isCustom && _profile == p ? AppColors.primary : Colors.white.withOpacity(0.6),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: _turq.withOpacity(0.4)),
+                        border: Border.all(color: AppColors.primary.withOpacity(0.4)),
                       ),
-                      child: Text(p, style: TextStyle(color: !_isCustom && _profile == p ? Colors.white : _petrol, fontWeight: FontWeight.bold, fontSize: 18)),
+                      child: Text(p, style: TextStyle(color: !_isCustom && _profile == p ? Colors.white : AppColors.textDark, fontWeight: FontWeight.bold, fontSize: 18)),
                     ),
                   )).toList(),
                 ),
@@ -587,11 +573,11 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     decoration: BoxDecoration(
-                      color: _isCustom ? _turq : Colors.white.withOpacity(0.6),
+                      color: _isCustom ? AppColors.primary : Colors.white.withOpacity(0.6),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: _turqDark),
+                      border: Border.all(color: AppColors.primaryDark),
                     ),
-                    child: Text('باقة مخصوص', textAlign: TextAlign.center, style: TextStyle(color: _isCustom ? Colors.white : _petrol, fontWeight: FontWeight.bold, fontSize: 16)),
+                    child: Text('باقة مخصوص', textAlign: TextAlign.center, style: TextStyle(color: _isCustom ? Colors.white : AppColors.textDark, fontWeight: FontWeight.bold, fontSize: 16)),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -603,18 +589,18 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
                   TextField(controller: _customDaysCtrl, keyboardType: TextInputType.number, decoration: _field('الأيام')),
                   const SizedBox(height: 12),
                 ] else ...[
-                  Text('${quotaFor(_profile)} جيجا - ${daysForProfile(_profile)} يوم', style: const TextStyle(color: _petrolSoft, fontSize: 14, fontWeight: FontWeight.bold)),
+                  Text('${quotaFor(_profile)} جيجا - ${daysForProfile(_profile)} يوم', style: const TextStyle(color: AppColors.petrolSoft, fontSize: 14, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 12),
                 ],
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('عدد الكروت:', style: TextStyle(color: _petrol, fontSize: 16, fontWeight: FontWeight.bold)),
+                    const Text('عدد الكروت:', style: TextStyle(color: AppColors.textDark, fontSize: 16, fontWeight: FontWeight.bold)),
                     Row(
                       children: [
                         IconButton(icon: const Icon(Icons.remove_circle, color: Colors.red), onPressed: () { if (_count > 1) setState(() => _count--); }),
-                        Text('$_count', style: const TextStyle(color: _petrol, fontSize: 22, fontWeight: FontWeight.bold)),
-                        IconButton(icon: const Icon(Icons.add_circle, color: _turqDark), onPressed: () => setState(() => _count++)),
+                        Text('$_count', style: const TextStyle(color: AppColors.textDark, fontSize: 22, fontWeight: FontWeight.bold)),
+                        IconButton(icon: const Icon(Icons.add_circle, color: AppColors.primaryDark), onPressed: () => setState(() => _count++)),
                       ],
                     )
                   ],
@@ -623,7 +609,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
                 SizedBox(
                   width: double.infinity, height: 52,
                   child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: _turq, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                     onPressed: _busy ? null : _create, child: Text(_busy ? '...' : 'إنشاء', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   ),
                 ),
@@ -634,23 +620,23 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
           SizedBox(
             width: double.infinity, height: 52,
             child: OutlinedButton(
-              style: OutlinedButton.styleFrom(side: const BorderSide(color: _turqDark), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), backgroundColor: Colors.white.withOpacity(0.5)),
+              style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.primaryDark), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), backgroundColor: Colors.white.withOpacity(0.5)),
               onPressed: _print,
-              child: const Text('طباعة', style: TextStyle(color: _petrol, fontSize: 18, fontWeight: FontWeight.bold)),
+              child: const Text('طباعة', style: TextStyle(color: AppColors.textDark, fontSize: 18, fontWeight: FontWeight.bold)),
             ),
           ),
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity, height: 52,
             child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: _cardMint, foregroundColor: _petrol, side: const BorderSide(color: _turqDark), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.cardMint, foregroundColor: AppColors.textDark, side: const BorderSide(color: AppColors.primaryDark), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
               onPressed: _pickPrinter,
-              icon: const Icon(Icons.bluetooth, color: _turqDark),
+              icon: const Icon(Icons.bluetooth, color: AppColors.primaryDark),
               label: Text(PrinterService.printerName == 'غير متصلة' ? 'توصيل الطابعة' : 'الطابعة: ${PrinterService.printerName}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             ),
           ),
           const SizedBox(height: 12),
-          if (_msg.isNotEmpty) Text(_msg, style: const TextStyle(fontWeight: FontWeight.bold, color: _petrol)),
+          if (_msg.isNotEmpty) Text(_msg, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark)),
           if (_created.isNotEmpty) ...[
             const SizedBox(height: 16),
             Container(
@@ -658,17 +644,17 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
               decoration: _glass(),
               child: Column(
                 children: [
-                  const Align(alignment: Alignment.centerRight, child: Text('الكروت الجاهزة', style: TextStyle(fontWeight: FontWeight.bold, color: _petrol))),
+                  const Align(alignment: Alignment.centerRight, child: Text('الكروت الجاهزة', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark))),
                   const SizedBox(height: 8),
                   ..._created.map((c) => Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Column(
                       children: [
-                        const Text('FAZLAKA', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: 3, color: _petrol)),
-                        const Text('01016620065 - 01141418040', style: TextStyle(color: _petrolSoft)),
-                        const Text('------------------------------', style: TextStyle(color: _petrolSoft)),
-                        Text(c, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: _petrol)),
-                        Text('السعر: $_lastPrice  |  الباقة: ${_lastQuota}GB  |  الصلاحية: $_lastDays يوم', style: const TextStyle(color: _petrolSoft)),
+                        const Text('FAZLAKA', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: 3, color: AppColors.textDark)),
+                        const Text('01016620065 - 01141418040', style: TextStyle(color: AppColors.petrolSoft)),
+                        const Text('------------------------------', style: TextStyle(color: AppColors.petrolSoft)),
+                        Text(c, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+                        Text('السعر: $_lastPrice  |  الباقة: ${_lastQuota}GB  |  الصلاحية: $_lastDays يوم', style: const TextStyle(color: AppColors.petrolSoft)),
                       ],
                     ),
                   )),
@@ -684,16 +670,16 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _mintBg,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: _mintLight,
+        backgroundColor: AppColors.cardMint2,
         elevation: 0,
-        title: const Text('شبكة المايكروتيك', style: TextStyle(color: _petrol, fontWeight: FontWeight.bold)),
-        iconTheme: const IconThemeData(color: _petrol),
+        title: const Text('شبكة المايكروتيك', style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)),
+        iconTheme: const IconThemeData(color: AppColors.textDark),
         actions: [
           if (_isConnected) ...[
             IconButton(icon: const Icon(Icons.logout, color: Colors.red), onPressed: _logout, tooltip: 'خروج'),
-            IconButton(icon: const Icon(Icons.refresh, color: _turqDark), onPressed: _fetchData),
+            IconButton(icon: const Icon(Icons.refresh, color: AppColors.primaryDark), onPressed: _fetchData),
           ]
         ],
       ),
