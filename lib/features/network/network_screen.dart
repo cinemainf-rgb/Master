@@ -125,9 +125,10 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     } catch (_) {}
   }
 
+  // مراقبة الراوتر كل 60 ثانية (بدل 30)
   void _startRouterWatch() {
     _routerTimer?.cancel();
-    _routerTimer = Timer.periodic(const Duration(seconds: 30), (_) async {
+    _routerTimer = Timer.periodic(const Duration(seconds: 60), (_) async {
       if (!_isConnected || !mounted) return;
       try {
         await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/system/resource/print');
@@ -135,7 +136,13 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
       } catch (_) {
         if (!_wasDisconnected && mounted) {
           _wasDisconnected = true;
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الراوتر فصل! اتأكد من النت والكهربا'), backgroundColor: Colors.red, duration: Duration(seconds: 5)));
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('الراوتر فصل! اتأكد من النت والكهربا'),
+              backgroundColor: Colors.red,
+              duration: Duration(seconds: 5),
+            ),
+          );
         }
       }
     });
@@ -265,7 +272,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
       _fetchData();
       _fetchHealth();
       _startRouterWatch();
-      PrinterService.autoConnect().then((_) => setState((){}));
+      PrinterService.autoConnect().then((_) => setState(() {}));
     } catch (e) {
       setState(() { _isLoading = false; _connectionMsg = 'تعذر الاتصال، تأكد من الـ IP والباسورد'; });
     }
@@ -296,6 +303,9 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
       _fetchHealth();
     } catch (e) {
       debugPrint('Fetch error: $e');
+      if (mounted) {
+        _connectionMsg = 'الراوتر مش بيرد، جرب تحديث';
+      }
     }
     if (mounted) setState(() => _isLoading = false);
   }
@@ -696,7 +706,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
   Future<void> _pickPrinter() async {
     bool ok = await PrinterService.pickAndConnect();
     if (ok) {
-      setState((){});
+      setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم الاتصال بالطابعة')));
     } else {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر الاتصال')));
@@ -760,7 +770,8 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
         await DbService.saveNetCard(card);
       }
 
-      await DbService.sellNetCard(double.parse(effPrice) * _count);
+      final sellErr = await DbService.sellNetCard(double.parse(effPrice) * _count);
+      if (sellErr != null) throw Exception(sellErr);
 
       setState(() { _created = names; _msg = 'تم إنشاء $_count كارت بنجاح'; _lastPrice = effPrice; _lastQuota = effQuota; _lastDays = effDays.toString(); });
       _playCardSound();
