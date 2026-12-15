@@ -9,6 +9,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/services/mikrotik_service.dart';
 import '../../core/services/printer_service.dart';
 import '../../core/services/db_service.dart';
+import '../../core/services/secure_storage_service.dart';
 import '../../data/models/net_card.dart';
 
 class NetworkScreen extends StatefulWidget {
@@ -125,7 +126,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     } catch (_) {}
   }
 
-  // مراقبة الراوتر كل 60 ثانية (بدل 30)
   void _startRouterWatch() {
     _routerTimer?.cancel();
     _routerTimer = Timer.periodic(const Duration(seconds: 60), (_) async {
@@ -250,7 +250,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     final sp = await SharedPreferences.getInstance();
     _hostCtrl.text = sp.getString('router_host') ?? '10.10.10.1';
     _userCtrl.text = sp.getString('router_user') ?? 'admin';
-    _passCtrl.text = sp.getString('router_pass') ?? '';
+    _passCtrl.text = (await SecureStorageService.readRouterPass()) ?? '';
     if (mounted) setState(() {});
   }
 
@@ -258,7 +258,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     final sp = await SharedPreferences.getInstance();
     await sp.setString('router_host', _hostCtrl.text.trim());
     await sp.setString('router_user', _userCtrl.text.trim());
-    await sp.setString('router_pass', _passCtrl.text);
+    await SecureStorageService.saveRouterPass(_passCtrl.text);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حفظ البيانات ✅'), backgroundColor: AppColors.success));
     }
@@ -280,8 +280,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
 
   Future<void> _logout() async {
     _routerTimer?.cancel();
-    final sp = await SharedPreferences.getInstance();
-    await sp.remove('router_pass');
+    await SecureStorageService.deleteRouterPass();
     setState(() {
       _isConnected = false;
       _passCtrl.clear();
