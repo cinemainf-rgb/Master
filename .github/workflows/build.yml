@@ -266,8 +266,8 @@ jobs:
 
           MANIFEST="fazlaka_master/android/app/src/main/AndroidManifest.xml"
           if ! grep -q "SmsReceiver" "$MANIFEST"; then
-            sed -i '/<application/i \        <receiver android:name=".SmsReceiver" android:exported="true">\n            <intent-filter android:priority="999">\n                <action android:name="android.provider.Telephony.SMS_RECEIVED" />\n            </intent-filter>\n        </receiver>' "$MANIFEST"
-            echo "✅ SmsReceiver registered"
+            sed -i 's|</application>|        <receiver android:name=".SmsReceiver" android:exported="true">\n            <intent-filter android:priority="999">\n                <action android:name="android.provider.Telephony.SMS_RECEIVED" />\n            </intent-filter>\n        </receiver>\n    </application>|' "$MANIFEST"
+            echo "✅ SmsReceiver registered inside application"
           else
             echo "⚠️ SmsReceiver already registered"
           fi
