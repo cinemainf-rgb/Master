@@ -52,17 +52,18 @@ jobs:
           python3 << 'PY'
           import pathlib, re
 
-          # 1. Upgrade AGP & Kotlin in settings.gradle(.kts)
+          # 1. Upgrade AGP & Kotlin in settings.gradle(.kts) by only replacing version numbers
           for path in ["fazlaka_master/android/settings.gradle.kts", "fazlaka_master/android/settings.gradle"]:
               p = pathlib.Path(path)
               if p.exists():
                   text = p.read_text()
-                  text = re.sub(r'com\.android\.application"\s*\)?\s*version\s*"[^"]*"', 'com.android.application") version "8.7.3"', text)
-                  text = re.sub(r"com\.android\.application'\s*\)?\s*version\s*'[^']*'", "com.android.application') version '8.7.3'", text)
-                  text = re.sub(r'com\.android\.library"\s*\)?\s*version\s*"[^"]*"', 'com.android.library") version "8.7.3"', text)
-                  text = re.sub(r"com\.android\.library'\s*\)?\s*version\s*'[^']*'", "com.android.library') version '8.7.3'", text)
-                  text = re.sub(r'org\.jetbrains\.kotlin\.android"\s*\)?\s*version\s*"[^"]*"', 'org.jetbrains.kotlin.android") version "2.0.21"', text)
-                  text = re.sub(r"org\.jetbrains\.kotlin\.android'\s*\)?\s*version\s*'[^']*'", "org.jetbrains.kotlin.android') version '2.0.21'", text)
+                  # Replace old AGP versions (e.g. 8.1.0, 8.3.2) with 8.7.3
+                  text = re.sub(r'com\.android\.application[^"\' ]*["\']\s*[^"\' ]*["\']?\s*version\s*["\']?[0-9.]+["\']?',
+                                lambda m: m.group(0).replace(re.search(r'[0-9]+\.[0-9]+\.[0-9]+', m.group(0)).group(0), '8.7.3') if re.search(r'[0-9]+\.[0-9]+\.[0-9]+', m.group(0)) else m.group(0), text)
+                  text = re.sub(r'com\.android\.library[^"\' ]*["\']\s*[^"\' ]*["\']?\s*version\s*["\']?[0-9.]+["\']?',
+                                lambda m: m.group(0).replace(re.search(r'[0-9]+\.[0-9]+\.[0-9]+', m.group(0)).group(0), '8.7.3') if re.search(r'[0-9]+\.[0-9]+\.[0-9]+', m.group(0)) else m.group(0), text)
+                  text = re.sub(r'org\.jetbrains\.kotlin\.android[^"\' ]*["\']\s*[^"\' ]*["\']?\s*version\s*["\']?[0-9.]+["\']?',
+                                lambda m: m.group(0).replace(re.search(r'[0-9]+\.[0-9]+\.[0-9]+', m.group(0)).group(0), '2.0.21') if re.search(r'[0-9]+\.[0-9]+\.[0-9]+', m.group(0)) else m.group(0), text)
                   p.write_text(text)
                   print(f"✅ Upgraded AGP & Kotlin in {path}")
 
