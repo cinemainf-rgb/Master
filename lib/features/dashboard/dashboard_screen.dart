@@ -31,15 +31,6 @@ class DashboardScreenState extends State<DashboardScreen>
 
   late final AnimationController _bgCtrl;
 
-  // ألوان نعناعي وتركواز حلو - مش فاقع
-  static const _mintBg = Color(0xFFE6F7F3);
-  static const _mintLight = Color(0xFFCFF2EB);
-  static const _turquoise = Color(0xFF2EC4B6);
-  static const _turquoiseSoft = Color(0xFF7EDDD2);
-  static const _petrol = Color(0xFF0F3D3E);
-  static const _petrolCard = Color(0xFF146666);
-  static const _petrolDark = Color(0xFF0A2E2F);
-
   final List<Map<String, dynamic>> _allServicesData = [
     {'id': 'sales', 'title': 'المبيعات', 'icon': Icons.storefront, 'color': Color(0xFF0F766E), 'screen': const SalesScreen()},
     {'id': 'wallets', 'title': 'المحافظ', 'icon': Icons.account_balance_wallet, 'color': Color(0xFF0E7490), 'screen': const WalletsScreen()},
@@ -80,7 +71,7 @@ class DashboardScreenState extends State<DashboardScreen>
     final fmt = NumberFormat('#,##0', 'en_US');
     showModalBottomSheet(
       context: context,
-      backgroundColor: _mintBg,
+      backgroundColor: AppColors.background,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (c) => Padding(
         padding: const EdgeInsets.all(24),
@@ -88,15 +79,15 @@ class DashboardScreenState extends State<DashboardScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('تفاصيل الأصول', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: _petrol)),
+            const Text('تفاصيل الأصول', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textDark)),
             const SizedBox(height: 16),
             ...breakdown.entries.map((e) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(e.key, style: const TextStyle(fontSize: 16, color: _petrol)),
-                  Text('${fmt.format(e.value)} EGP', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _petrol)),
+                  Text(e.key, style: const TextStyle(fontSize: 16, color: AppColors.textDark)),
+                  Text('${fmt.format(e.value)} EGP', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark)),
                 ],
               ),
             )),
@@ -113,37 +104,32 @@ class DashboardScreenState extends State<DashboardScreen>
     final size = MediaQuery.of(context).size;
 
     return Scaffold(
-      backgroundColor: _mintBg,
+      backgroundColor: AppColors.background,
       body: Stack(
         children: [
-          // الخلفية النعناعي
-          Container(color: _mintBg),
-          // خلفية متحركة هادية - موجات نعناعي وفقاعات تركواز
+          Container(color: AppColors.background),
           AnimatedBuilder(
             animation: _bgCtrl,
             builder: (context, _) {
               final t = _bgCtrl.value * 2 * math.pi;
               return Stack(
                 children: [
-                  // موجة كبيرة هادية فوق
                   Positioned(
                     left: -80 + math.sin(t) * 20,
                     top: -60 + math.cos(t * 0.7) * 12,
                     child: Container(
                       width: size.width + 160, height: 220,
-                      decoration: BoxDecoration(color: _turquoiseSoft.withOpacity(0.35), borderRadius: BorderRadius.circular(120)),
+                      decoration: BoxDecoration(color: AppColors.primaryLight.withOpacity(0.35), borderRadius: BorderRadius.circular(120)),
                     ),
                   ),
-                  // موجة تانية تحت
                   Positioned(
                     left: -60 + math.cos(t * 0.8) * 18,
                     top: size.height * 0.55 + math.sin(t * 0.6) * 16,
                     child: Container(
                       width: size.width + 120, height: 180,
-                      decoration: BoxDecoration(color: _turquoise.withOpacity(0.18), borderRadius: BorderRadius.circular(110)),
+                      decoration: BoxDecoration(color: AppColors.primary.withOpacity(0.18), borderRadius: BorderRadius.circular(110)),
                     ),
                   ),
-                  // فقاعات نعناعي بتتحرك بالراحة
                   ...[
                     {'l': 0.12, 't': 0.18, 's': 26.0, 'sp': 1.0},
                     {'l': 0.82, 't': 0.30, 's': 18.0, 'sp': 1.4},
@@ -157,7 +143,7 @@ class DashboardScreenState extends State<DashboardScreen>
                       top: size.height * (b['t'] as double) + math.sin(tt) * 18,
                       child: Container(
                         width: b['s'] as double, height: b['s'] as double,
-                        decoration: BoxDecoration(color: _turquoise.withOpacity(0.22), shape: BoxShape.circle),
+                        decoration: BoxDecoration(color: AppColors.primary.withOpacity(0.22), shape: BoxShape.circle),
                       ),
                     );
                   }).toList(),
@@ -167,7 +153,7 @@ class DashboardScreenState extends State<DashboardScreen>
           ),
           SafeArea(
             child: RefreshIndicator(
-              color: _turquoise,
+              color: AppColors.primary,
               onRefresh: () async => loadData(),
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -182,17 +168,17 @@ class DashboardScreenState extends State<DashboardScreen>
                             children: [
                               Container(
                                 padding: const EdgeInsets.all(2),
-                                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _turquoise, width: 1.5)),
+                                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.primary, width: 1.5)),
                                 child: ClipRRect(borderRadius: BorderRadius.circular(50), child: Image.asset('assets/images/logo.png', height: 35, width: 35, fit: BoxFit.cover)),
                               ),
                               const SizedBox(width: 12),
-                              const Text('Fazlaka', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: _petrol)),
+                              const Text('Fazlaka', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.textDark)),
                             ],
                           ),
                           Row(
                             children: [
                               IconButton(
-                                icon: const Icon(Icons.logout, color: _petrol),
+                                icon: const Icon(Icons.logout, color: AppColors.textDark),
                                 onPressed: () async {
                                   await DbService.setAppLocked(true);
                                   if (context.mounted) {
@@ -200,11 +186,11 @@ class DashboardScreenState extends State<DashboardScreen>
                                   }
                                 },
                               ),
-                              IconButton(icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: _petrol), onPressed: () => setState(() => _hide = !_hide)),
+                              IconButton(icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: AppColors.textDark), onPressed: () => setState(() => _hide = !_hide)),
                               Stack(
                                 children: [
                                   IconButton(
-                                    icon: const Icon(Icons.notifications, color: _petrol, size: 28),
+                                    icon: const Icon(Icons.notifications, color: AppColors.textDark, size: 28),
                                     onPressed: () async {
                                       await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
                                       loadData();
@@ -229,9 +215,9 @@ class DashboardScreenState extends State<DashboardScreen>
                         width: double.infinity,
                         padding: const EdgeInsets.all(24),
                         decoration: BoxDecoration(
-                          color: _turquoise,
+                          color: AppColors.primary,
                           borderRadius: BorderRadius.circular(20),
-                          boxShadow: [BoxShadow(color: _turquoise.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
+                          boxShadow: [BoxShadow(color: AppColors.primary.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -248,10 +234,10 @@ class DashboardScreenState extends State<DashboardScreen>
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: TextField(
-                        style: const TextStyle(color: _petrol),
+                        style: const TextStyle(color: AppColors.textDark),
                         decoration: InputDecoration(
-                          hintText: 'ابحث عن منتج / عميل / محفظة...', hintStyle: const TextStyle(color: _petrolDark),
-                          prefixIcon: const Icon(Icons.search, color: _turquoise), filled: true, fillColor: _mintLight,
+                          hintText: 'ابحث عن منتج / عميل / محفظة...', hintStyle: const TextStyle(color: AppColors.textDark),
+                          prefixIcon: const Icon(Icons.search, color: AppColors.primary), filled: true, fillColor: AppColors.cardMint,
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
                         ),
                       ),
@@ -261,16 +247,16 @@ class DashboardScreenState extends State<DashboardScreen>
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Row(
                         children: [
-                          _buildBigBtn('الشبكة', Icons.wifi, _petrolCard, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const NetworkScreen())); loadData(); }),
+                          _buildBigBtn('الشبكة', Icons.wifi, AppColors.petrolSoft, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const NetworkScreen())); loadData(); }),
                           const SizedBox(width: 12),
-                          _buildBigBtn('المحافظ', Icons.account_balance_wallet, _turquoise, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen())); loadData(); }),
+                          _buildBigBtn('المحافظ', Icons.account_balance_wallet, AppColors.primary, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletsScreen())); loadData(); }),
                           const SizedBox(width: 12),
-                          _buildBigBtn('المبيعات', Icons.storefront, _petrol, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesScreen())); loadData(); }),
+                          _buildBigBtn('المبيعات', Icons.storefront, AppColors.textDark, () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesScreen())); loadData(); }),
                         ],
                       ),
                     ),
                     const SizedBox(height: 24),
-                    const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerRight, child: Text('الفئات المفضلة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _petrol)))),
+                    const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerRight, child: Text('الفئات المفضلة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark)))),
                     const SizedBox(height: 12),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -284,13 +270,13 @@ class DashboardScreenState extends State<DashboardScreen>
                             onTap: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => s['screen'])); loadData(); },
                             borderRadius: BorderRadius.circular(16),
                             child: Container(
-                              decoration: BoxDecoration(color: _mintLight, borderRadius: BorderRadius.circular(16), border: Border.all(color: _turquoise.withOpacity(0.3))),
+                              decoration: BoxDecoration(color: AppColors.cardMint, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.primary.withOpacity(0.3))),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   CircleAvatar(backgroundColor: (s['color'] as Color).withOpacity(0.15), child: Icon(s['icon'], color: s['color'])),
                                   const SizedBox(height: 8),
-                                  Text(s['title'], style: const TextStyle(fontWeight: FontWeight.bold, color: _petrol, fontSize: 12)),
+                                  Text(s['title'], style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark, fontSize: 12)),
                                 ],
                               ),
                             ),
