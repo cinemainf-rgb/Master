@@ -13,8 +13,7 @@ class MainNavScreen extends StatefulWidget {
 
 class _MainNavScreenState extends State<MainNavScreen> {
   int _currentIndex = 0;
-  
-  // 🌟 مفتاح سحري عشان ننادي على الداشبورد ونحدثها
+
   final GlobalKey<DashboardScreenState> _dashboardKey = GlobalKey();
 
   @override
@@ -22,13 +21,13 @@ class _MainNavScreenState extends State<MainNavScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: IndexedStack(
-        index: _currentIndex, 
+        index: _currentIndex,
         children: [
-          DashboardScreen(key: _dashboardKey), // 🌟 ربطنا المفتاح هنا
+          DashboardScreen(key: _dashboardKey),
           const ServicesScreen(),
           const ReportsScreen(),
           const SettingsScreen(),
-        ]
+        ],
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
@@ -45,8 +44,10 @@ class _MainNavScreenState extends State<MainNavScreen> {
             elevation: 0,
             onTap: (index) {
               setState(() => _currentIndex = index);
-              // 🌟 لو داس على الرئيسية، نحدث الداتا
               if (index == 0) {
+                _dashboardKey.currentState?.loadData();
+              }
+              if (index == 1) {
                 _dashboardKey.currentState?.loadData();
               }
             },
