@@ -4,6 +4,8 @@ import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/printer_service.dart';
 import '../../data/models/product.dart';
+import '../../data/models/wallet.dart';
+import '../../data/models/customer.dart';
 import '../../widgets/barcode_scanner.dart';
 
 class SalesScreen extends StatefulWidget {
@@ -55,41 +57,95 @@ class _SalesScreenState extends State<SalesScreen> {
 
   void _checkout() async {
     final fmt = NumberFormat.currency(symbol: 'ج', decimalDigits: 0);
+    String payMethod = 'كاش';
+    String? selectedWalletId;
+    String? selectedCustomerId;
+    final wallets = DbService.getWallets();
+    final customers = DbService.getCustomers();
+
     showDialog(
       context: context,
-      builder: (c) => AlertDialog(
-        backgroundColor: Colors.white,
-        title: const Text('تأكيد الدفع'),
-        content: Text('الإجمالي: ${fmt.format(_cartTotal)}\nهل تريد إتمام العملية؟'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
-          ElevatedButton(
-            onPressed: () async {
-              final err = await DbService.processSale(_cart, 'CASH', _cartTotal, _cartProfit);
-              if (err != null) {
-                if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.error));
-                return;
-              }
+      builder: (c) => StatefulBuilder(
+        builder: (context, setSt) => AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text('تأكيد الدفع', style: TextStyle(color: AppColors.primary)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('الإجمالي: ${fmt.format(_cartTotal)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.primary)),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: payMethod,
+                  decoration: const InputDecoration(labelText: 'طريقة الدفع'),
+                  items: ['كاش', 'محفظة', 'أجل'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                  onChanged: (v) => setSt(() => payMethod = v!),
+                ),
+                const SizedBox(height: 12),
+                if (payMethod == 'محفظة')
+                  DropdownButtonFormField<String>(
+                    value: selectedWalletId,
+                    decoration: const InputDecoration(labelText: 'اختر المحفظة'),
+                    items: wallets.map((w) => DropdownMenuItem(value: w.id, child: Text(w.name))).toList(),
+                    onChanged: (v) => setSt(() => selectedWalletId = v),
+                  ),
+                if (payMethod == 'أجل')
+                  DropdownButtonFormField<String>(
+                    value: selectedCustomerId,
+                    decoration: const InputDecoration(labelText: 'اختر العميل'),
+                    items: customers.map((cu) => DropdownMenuItem(value: cu.id, child: Text(cu.name))).toList(),
+                    onChanged: (v) => setSt(() => selectedCustomerId = v),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
+            ElevatedButton(
+              onPressed: () async {
+                if (payMethod == 'محفظة' && selectedWalletId == null) {
+                  if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content: Text('اختر المحفظة!'), backgroundColor: AppColors.error));
+                  return;
+                }
+                if (payMethod == 'أجل' && selectedCustomerId == null) {
+                  if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content: Text('اختر العميل!'), backgroundColor: AppColors.error));
+                  return;
+                }
 
-              final items = _cart.entries.map((e) {
-                final p = _products.firstWhere((el) => el.id == e.key);
-                return {'name': p.name, 'qty': e.value, 'price': p.sellPrice};
-              }).toList();
+                final err = await DbService.processSale(
+                  _cart,
+                  payMethod,
+                  _cartTotal,
+                  _cartProfit,
+                  walletId: selectedWalletId,
+                  customerId: selectedCustomerId,
+                );
+                if (err != null) {
+                  if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.error));
+                  return;
+                }
 
-              await PrinterService.printReceipt(
-                storeName: 'FAZLAKA',
-                items: items,
-                total: _cartTotal,
-                date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now())
-              );
+                final items = _cart.entries.map((e) {
+                  final p = _products.firstWhere((el) => el.id == e.key);
+                  return {'name': p.name, 'qty': e.value, 'price': p.sellPrice};
+                }).toList();
 
-              setState(() { _cart.clear(); _loadData(); });
-              if (c.mounted) Navigator.pop(c);
-              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت العملية وطباعة الفاتورة ✅'), backgroundColor: AppColors.success));
-            },
-            child: const Text('دفع وطباعة'),
-          )
-        ],
+                await PrinterService.printReceipt(
+                  storeName: 'FAZLAKA',
+                  items: items,
+                  total: _cartTotal,
+                  date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now())
+                );
+
+                setState(() { _cart.clear(); _loadData(); });
+                if (c.mounted) Navigator.pop(c);
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت العملية وطباعة الفاتورة ✅'), backgroundColor: AppColors.success));
+              },
+              child: const Text('دفع وطباعة'),
+            )
+          ],
+        ),
       ),
     );
   }
