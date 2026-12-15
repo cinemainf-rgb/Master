@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/page_transitions.dart';
 import '../sales/sales_screen.dart';
 import '../wallets/wallets_screen.dart';
 import '../network/network_screen.dart';
@@ -88,7 +89,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
 
           return GestureDetector(
             onTap: () {
-              Navigator.push(context, MaterialPageRoute(builder: (_) => service['page'])).then((_) => _loadFavorites());
+              Navigator.push(context, SmoothPageRoute(page: service['page'])).then((_) => _loadFavorites());
             },
             child: Container(
               decoration: BoxDecoration(
@@ -113,8 +114,6 @@ class _ServicesScreenState extends State<ServicesScreen> {
                       ],
                     ),
                   ),
-                  
-                  // 🌟 زرار النجمة (استخدمنا IconButton عشان يبقى سهل)
                   Positioned(
                     top: 0, right: 0,
                     child: IconButton(
