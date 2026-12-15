@@ -202,6 +202,21 @@ jobs:
                               prefs.edit().putBoolean("sms_auto_sync", enabled).apply()
                               result.success(true)
                           }
+                          "getPendingSms" -> {
+                              val pending = prefs.getStringSet("pending_sms", mutableSetOf()) ?: mutableSetOf()
+                              val list = pending.map { entry ->
+                                  val parts = entry.split("|", limit = 3)
+                                  mapOf(
+                                      "sender" to (parts.getOrNull(0) ?: ""),
+                                      "body" to (parts.getOrNull(1) ?: "")
+                                  )
+                              }
+                              result.success(list)
+                          }
+                          "clearPendingSms" -> {
+                              prefs.edit().remove("pending_sms").apply()
+                              result.success(true)
+                          }
                           else -> result.notImplemented()
                       }
                   }
