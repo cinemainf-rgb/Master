@@ -47,6 +47,41 @@ jobs:
             echo "⚠️ google-services.json NOT FOUND"
           fi
 
+      - name: Upgrade AGP, Gradle & Kotlin
+        run: |
+          # Upgrade AGP & Kotlin in settings.gradle / settings.gradle.kts
+          for f in fazlaka_master/android/settings.gradle fazlaka_master/android/settings.gradle.kts; do
+            if [ -f "$f" ]; then
+              sed -i 's/com.android.application" version "[^"]*"/com.android.application" version "8.7.3"/g' "$f"
+              sed -i 's/com.android.application" version '\''[^'\'']*'\''/com.android.application" version '\''8.7.3'\''/g' "$f"
+              sed -i 's/com.android.library" version "[^"]*"/com.android.library" version "8.7.3"/g' "$f"
+              sed -i 's/com.android.library" version '\''[^'\'']*'\''/com.android.library" version '\''8.7.3'\''/g' "$f"
+              sed -i 's/org.jetbrains.kotlin.android" version "[^"]*"/org.jetbrains.kotlin.android" version "2.0.21"/g' "$f"
+              sed -i 's/org.jetbrains.kotlin.android" version '\''[^'\'']*'\''/org.jetbrains.kotlin.android" version '\''2.0.21'\''/g' "$f"
+              echo "✅ AGP & Kotlin upgraded in $f"
+            fi
+          done
+
+          # Upgrade Gradle wrapper to 8.9 (required by AGP 8.7.3)
+          WRAPPER="fazlaka_master/android/gradle/wrapper/gradle-wrapper.properties"
+          if [ -f "$WRAPPER" ]; then
+            sed -i 's|distributionUrl=.*|distributionUrl=https\\://services.gradle.org/distributions/gradle-8.9-all.zip|' "$WRAPPER"
+            echo "✅ Gradle wrapper upgraded to 8.9"
+          fi
+
+          # Force compileSdk & targetSdk to 35 (required by androidx.core 1.16.0)
+          APP_BUILD="fazlaka_master/android/app/build.gradle"
+          APP_KTS="fazlaka_master/android/app/build.gradle.kts"
+          if [ -f "$APP_KTS" ]; then
+            sed -i 's/compileSdk = [^ \n]*/compileSdk = 35/g' "$APP_KTS"
+            sed -i 's/targetSdk = [^ \n]*/targetSdk = 35/g' "$APP_KTS"
+            echo "✅ SDK versions set to 35 in build.gradle.kts"
+          elif [ -f "$APP_BUILD" ]; then
+            sed -i 's/compileSdk [^ \n]*/compileSdk 35/g' "$APP_BUILD"
+            sed -i 's/targetSdk [^ \n]*/targetSdk 35/g' "$APP_BUILD"
+            echo "✅ SDK versions set to 35 in build.gradle"
+          fi
+
       - name: Apply Google Services Plugin
         run: |
           SETTINGS_KTS="fazlaka_master/android/settings.gradle.kts"
@@ -54,26 +89,22 @@ jobs:
           APP_KTS="fazlaka_master/android/app/build.gradle.kts"
           APP_BUILD="fazlaka_master/android/app/build.gradle"
           if [ -f "$SETTINGS_KTS" ]; then
-            echo "Found settings.gradle.kts"
             if ! grep -q "google-services" "$SETTINGS_KTS"; then
               sed -i 's/plugins {/plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false/' "$SETTINGS_KTS"
               echo "✅ Added to settings.gradle.kts"
             fi
           elif [ -f "$SETTINGS" ]; then
-            echo "Found settings.gradle"
             if ! grep -q "google-services" "$SETTINGS"; then
               sed -i 's/plugins {/plugins {\n    id "com.google.gms.google-services" version "4.4.2" apply false/' "$SETTINGS"
               echo "✅ Added to settings.gradle"
             fi
           fi
           if [ -f "$APP_KTS" ]; then
-            echo "Found app/build.gradle.kts"
             if ! grep -q "google-services" "$APP_KTS"; then
               sed -i 's/plugins {/plugins {\n    id("com.google.gms.google-services")/' "$APP_KTS"
               echo "✅ Applied in app/build.gradle.kts"
             fi
           elif [ -f "$APP_BUILD" ]; then
-            echo "Found app/build.gradle"
             if ! grep -q "google-services" "$APP_BUILD"; then
               sed -i 's/plugins {/plugins {\n    id "com.google.gms.google-services"/' "$APP_BUILD"
               echo "✅ Applied in app/build.gradle"
@@ -85,7 +116,6 @@ jobs:
           python3 << 'PY'
           import pathlib, re
 
-          # Choose whichever gradle file exists
           p_kts = pathlib.Path("fazlaka_master/android/app/build.gradle.kts")
           p_groovy = pathlib.Path("fazlaka_master/android/app/build.gradle")
           is_kts = p_kts.exists()
@@ -93,7 +123,6 @@ jobs:
 
           text = p.read_text()
 
-          # Fix namespace & applicationId
           text = re.sub(r'namespace\s*[=]\s*"[^"]+"', 'namespace = "com.fazlaka.master"', text)
           text = re.sub(r'applicationId\s*[=]\s*"[^"]+"', 'applicationId = "com.fazlaka.master"', text)
 
@@ -132,7 +161,6 @@ jobs:
                   'signingConfig = signingConfigs.getByName("release")'
               )
           else:
-              # Groovy syntax
               if "def keystoreProperties = new Properties()" not in text:
                   text = text.replace(
                       "android {",
