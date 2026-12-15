@@ -549,8 +549,8 @@ class DbService {
       .toList();
 
   // ===== إجمالي الأصول والتنبيهات =====
-  static double getDebtsTotal() =>
-      getCustomers().fold(0.0, (sum, c) => sum + (c.remaining > 0 ? c.remaining : 0.0));
+  static double getDebtsTotal() => getCustomers()
+      .fold(0.0, (sum, c) => sum + (c.remaining > 0 ? c.remaining : 0.0));
 
   static double getTotalAssets() {
     double cash = getCash();
