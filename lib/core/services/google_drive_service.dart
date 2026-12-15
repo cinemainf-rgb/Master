@@ -14,7 +14,7 @@ class GoogleDriveService {
 
   static Future<bool> verifyGoogleAccount() async {
     try {
-      final account = await _googleSignIn.signIn();
+      final account = await Future(() => _googleSignIn.signIn());
       return account != null;
     } catch (e) {
       debugPrint('Google Auth Error: $e');
@@ -24,7 +24,9 @@ class GoogleDriveService {
 
   static Future<String?> backupData() async {
     try {
-      final account = await _googleSignIn.signInSilently() ?? await _googleSignIn.signIn();
+      final account = await Future(() async {
+        return await _googleSignIn.signInSilently() ?? await _googleSignIn.signIn();
+      });
       if (account == null) return 'تم إلغاء تسجيل الدخول';
 
       final authHeaders = await account.authHeaders;
@@ -85,7 +87,9 @@ class GoogleDriveService {
 
   static Future<String?> restoreData() async {
     try {
-      final account = await _googleSignIn.signInSilently() ?? await _googleSignIn.signIn();
+      final account = await Future(() async {
+        return await _googleSignIn.signInSilently() ?? await _googleSignIn.signIn();
+      });
       if (account == null) return 'تم إلغاء تسجيل الدخول';
 
       final authHeaders = await account.authHeaders;
