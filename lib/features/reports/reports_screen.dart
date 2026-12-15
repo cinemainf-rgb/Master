@@ -18,7 +18,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final formatter = NumberFormat.currency(symbol: 'ج', decimalDigits: 0, locale: 'ar_EG');
     final hideText = '****';
 
-    // حساب الأرباح لكل قسم من سجل الحركات
     double posProfit = 0.0;
     double machineProfit = 0.0;
     double netCardProfit = 0.0;
@@ -29,15 +28,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
       for (var op in ops) {
         if (op['type'] == 'SALE') posProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
         if (op['type'] == 'MACHINE') machineProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
-        if (op['type'] == 'NET_CARD') netCardProfit += (op['amount'] as num?)?.toDouble() ?? 0.0;
+        if (op['type'] == 'NET_CARD') netCardProfit += (op['profit'] as num?)?.toDouble() ?? (op['amount'] as num?)?.toDouble() ?? 0.0;
         if (op['type'] == 'WALLET_IN' || op['type'] == 'WALLET_OUT') walletProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
       }
     }
-    
-    // حساب المصروفات
+
     double expenses = DbService.getTotalExpenses();
-    
-    // إجمالي الأرباح وصافي الدخل
+
     double totalProfits = posProfit + machineProfit + netCardProfit + walletProfit;
     double netIncome = totalProfits - expenses;
 
@@ -47,7 +44,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         title: const Text('التقارير والأرباح', style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
-            icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: AppColors.primary), 
+            icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: AppColors.primary),
             onPressed: () => setState(() => _hide = !_hide)
           ),
         ],
@@ -57,7 +54,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // كارت صافي الدخل
             Container(
               padding: const EdgeInsets.all(24),
               width: double.infinity,
@@ -83,24 +79,22 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ),
             ),
             const SizedBox(height: 24),
-            
-            // تفصيل الأرباح
+
             const Text('تفاصيل أرباح الأقسام', style: TextStyle(color: AppColors.primary, fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
             _buildSectionCard('أرباح المبيعات (الكاشير)', posProfit, Icons.storefront, Colors.green, formatter, _hide),
             _buildSectionCard('أرباح المكن (العمولات)', machineProfit, Icons.point_of_sale, Colors.blue, formatter, _hide),
             _buildSectionCard('أرباح المحافظ (العمولات)', walletProfit, Icons.account_balance_wallet, Colors.purple, formatter, _hide),
             _buildSectionCard('أرباح كروت الشبكة', netCardProfit, Icons.wifi, Colors.orange, formatter, _hide),
-            
+
             const SizedBox(height: 32),
-            
-            // زرار تقفيل الشهر
+
             SizedBox(
               width: double.infinity, height: 55,
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.error, 
-                  foregroundColor: Colors.white, 
+                  backgroundColor: AppColors.error,
+                  foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))
                 ),
                 onPressed: () => _showCloseMonthDialog(context),
@@ -128,8 +122,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white, 
-        borderRadius: BorderRadius.circular(16), 
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.black12)
       ),
       child: Row(
