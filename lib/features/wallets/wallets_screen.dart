@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/services/battery_optimization_service.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/sms_inbox_reader.dart';
 import '../../data/models/wallet.dart';
@@ -15,6 +16,7 @@ class WalletsScreen extends StatefulWidget {
 
 class _WalletsScreenState extends State<WalletsScreen> {
   List<Wallet> _wallets = [];
+  bool _syncing = false;
 
   @override
   void initState() {
@@ -67,6 +69,26 @@ class _WalletsScreenState extends State<WalletsScreen> {
             child: const Text('حفظ', style: TextStyle(color: Colors.white)),
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _syncSms() async {
+    if (_syncing) return;
+    setState(() => _syncing = true);
+
+    // نطلب استثناء البطارية أول مرة عشان التطبيق يفضل شغال في الخلفية
+    await BatteryOptimizationService.requestIgnoreBatteryOptimizations();
+
+    final res = await SmsInboxReader.syncLatest();
+    _loadData();
+
+    if (!mounted) return;
+    setState(() => _syncing = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(res),
+        backgroundColor: res.startsWith('تم') ? AppColors.success : AppColors.warning,
       ),
     );
   }
@@ -437,14 +459,10 @@ class _WalletsScreenState extends State<WalletsScreen> {
         title: const Text('المحافظ'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.sync),
-            onPressed: () async {
-              final res = await SmsInboxReader.syncLatest();
-              _loadData();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res)));
-              }
-            },
+            icon: _syncing
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary))
+                : const Icon(Icons.sync),
+            onPressed: _syncing ? null : _syncSms,
           ),
         ],
       ),
