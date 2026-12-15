@@ -1,4 +1,4 @@
-{
+
   "project_info": {
     "project_number": "858485245044",
     "project_id": "fazlaka",
@@ -7,30 +7,22 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:858485245044:android:a246eb7d59e6a9b0993d21",
+        "mobilesdk_app_id": "1:858485245044:android:2f2a715ef87c2e42993d21",
         "android_client_info": {
-          "package_name": "com.fazlaka.master.fazlaka_master"
+          "package_name": "com.fazlaka.master"
         }
       },
       "oauth_client": [
         {
-          "client_id": "858485245044-o42k1fn1m4uie48jd9e0a24fqf58jcjp.apps.googleusercontent.com",
+          "client_id": "858485245044-fjt5cje07gh8t4cccrvr6e7fobpagns3.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.fazlaka.master.fazlaka_master",
+            "package_name": "com.fazlaka.master",
             "certificate_hash": "0a126f1bfc1ab6c6997d492a0e854d77c3cc8583"
           }
         },
         {
-          "client_id": "858485245044-s2bftqnt9l7leojpkj130pkbfr6lcvoq.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.fazlaka.master.fazlaka_master",
-            "certificate_hash": "70eda3c55845571d1b6b6bcecff9539a0fd8a566"
-          }
-        },
-        {
-          "client_id": "858485245044-h7s8eq3vs0qgm78edej45fh2qeet9hgs.apps.googleusercontent.com",
+          "client_id": "858485245044-664hj8n2atpvibh9mkc8cq5mbk9snr30.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
@@ -43,7 +35,7 @@
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "858485245044-h7s8eq3vs0qgm78edej45fh2qeet9hgs.apps.googleusercontent.com",
+              "client_id": "858485245044-664hj8n2atpvibh9mkc8cq5mbk9snr30.apps.googleusercontent.com",
               "client_type": 3
             }
           ]
