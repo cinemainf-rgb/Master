@@ -63,8 +63,16 @@ class DbService {
   static String getAppPin() =>
       Hive.box(settingsBox).get('app_pin', defaultValue: '1234').toString();
 
-  static Future<void> setAppPin(String pin) async =>
-      await Hive.box(settingsBox).put('app_pin', pin);
+  static Future<void> setAppPin(String pin) async {
+    await Hive.box(settingsBox).put('app_pin', pin);
+    await Hive.box(settingsBox).put('pin_changed', true);
+  }
+
+  static bool isDefaultPinChanged() =>
+      Hive.box(settingsBox).get('pin_changed', defaultValue: false);
+
+  static Future<void> setDefaultPinChanged(bool changed) async =>
+      await Hive.box(settingsBox).put('pin_changed', changed);
 
   // ===== البحث =====
   static String _norm(String s) {
@@ -263,7 +271,6 @@ class DbService {
     if (cart.isEmpty) return 'السلة فاضية!';
     if (total <= 0) return 'الإجمالي لازم يكون أكبر من صفر!';
 
-    // 1. التحقق من المخزون
     final pBox = Hive.box(productsBox);
     for (var entry in cart.entries) {
       final pMap = pBox.get(entry.key);
@@ -275,21 +282,18 @@ class DbService {
       }
     }
 
-    // 2. التحقق من المحفظة (البيع بالمحفظة = فلوس داخلة للمحفظة)
     if (payMethod == 'محفظة') {
       if (walletId == null) return 'اختر المحفظة!';
       final wBox = Hive.box(walletsBox);
       if (wBox.get(walletId) == null) return 'المحفظة غير موجودة!';
     }
 
-    // 3. التحقق من العميل (البيع بالأجل = دين على العميل)
     if (payMethod == 'أجل') {
       if (customerId == null) return 'اختر العميل!';
       final cBox = Hive.box(customersBox);
       if (cBox.get(customerId) == null) return 'العميل غير موجود!';
     }
 
-    // 4. خصم المخزون
     for (var entry in cart.entries) {
       final pMap = pBox.get(entry.key);
       if (pMap != null) {
@@ -299,7 +303,6 @@ class DbService {
       }
     }
 
-    // 5. تحديث الخزنة / المحفظة / العميل
     if (payMethod == 'كاش') {
       await setCash(getCash() + total);
     } else if (payMethod == 'محفظة' && walletId != null) {
@@ -320,7 +323,6 @@ class DbService {
       }
     }
 
-    // 6. تسجيل العملية
     final t = Transaction(
       id: newId(),
       type: 'SALE',
@@ -664,7 +666,6 @@ class DbService {
         });
       }
 
-      // تنبيه للديون القديمة (أكتر من 30 يوم)
       if (c.remaining > 0 && c.date.isNotEmpty) {
         try {
           final debtDate = DateTime.parse(c.date);
