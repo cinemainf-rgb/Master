@@ -7,6 +7,7 @@ import '../../core/services/db_service.dart';
 import '../../core/services/sms_inbox_reader.dart';
 import '../../data/models/wallet.dart';
 import '../../data/models/transaction.dart';
+import '../../widgets/pin_guard.dart';
 
 class WalletsScreen extends StatefulWidget {
   const WalletsScreen({super.key});
@@ -77,7 +78,6 @@ class _WalletsScreenState extends State<WalletsScreen> {
     if (_syncing) return;
     setState(() => _syncing = true);
 
-    // نطلب استثناء البطارية أول مرة عشان التطبيق يفضل شغال في الخلفية
     await BatteryOptimizationService.requestIgnoreBatteryOptimizations();
 
     final res = await SmsInboxReader.syncLatest();
@@ -141,13 +141,13 @@ class _WalletsScreenState extends State<WalletsScreen> {
                     Navigator.pop(c);
                     _showHistory(wallet);
                   }),
-                  _buildBottomSheetAction(Icons.edit, 'تعديل', Colors.blueGrey, () {
+                  _buildBottomSheetAction(Icons.edit, 'تعديل', Colors.blueGrey, () async {
                     Navigator.pop(c);
-                    _editWalletDialog(wallet);
+                    if (await PinGuard.verify(context)) _editWalletDialog(wallet);
                   }),
-                  _buildBottomSheetAction(Icons.delete, 'حذف', AppColors.error, () {
+                  _buildBottomSheetAction(Icons.delete, 'حذف', AppColors.error, () async {
                     Navigator.pop(c);
-                    _deleteWalletDialog(wallet);
+                    if (await PinGuard.verify(context)) _deleteWalletDialog(wallet);
                   }),
                 ],
               ),
@@ -389,11 +389,18 @@ class _WalletsScreenState extends State<WalletsScreen> {
                               ),
                               IconButton(
                                 icon: const Icon(Icons.edit, color: Colors.blue, size: 20),
-                                onPressed: () => _editTransactionDialog(c, w, op, isIn),
+                                onPressed: () async {
+                                  if (await PinGuard.verify(context)) {
+                                    _editTransactionDialog(c, w, op, isIn);
+                                  }
+                                },
                               ),
                               IconButton(
                                 icon: const Icon(Icons.delete, color: AppColors.error, size: 20),
                                 onPressed: () async {
+                                  if (!await PinGuard.verify(context)) return;
+                                  if (!context.mounted) return;
+
                                   bool confirm = await showDialog(context: context, builder: (ctx) => AlertDialog(
                                     title: const Text('حذف العملية؟'),
                                     content: const Text('هيتم إرجاع الأرصدة لحالتها قبل العملية. هل أنت متأكد؟'),
