@@ -55,7 +55,13 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 date: DateFormat('yyyy-MM-dd').format(DateTime.now()),
               );
               await DbService.saveCustomer(newCustomer);
-              await DbService.addCustomerDebt(newCustomer, double.tryParse(amountCtrl.text) ?? 0, 'دين افتتاحي');
+              final err = await DbService.addCustomerDebt(newCustomer, double.tryParse(amountCtrl.text) ?? 0, 'دين افتتاحي');
+              if (err != null) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.error));
+                }
+                return;
+              }
               _loadData();
               if (context.mounted) Navigator.pop(context);
             },
@@ -83,7 +89,13 @@ class _CustomersScreenState extends State<CustomersScreen> {
             onPressed: () async {
               double amount = double.tryParse(amountCtrl.text) ?? 0;
               if (amount <= 0) return;
-              await DbService.payCustomerDebt(c.id, amount);
+              final err = await DbService.payCustomerDebt(c.id, amount);
+              if (err != null) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.error));
+                }
+                return;
+              }
               _loadData();
               if (context.mounted) Navigator.pop(context);
             },
@@ -114,7 +126,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
               Text('سجل حركات: ${c.name}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary)),
               const SizedBox(height: 16),
               Expanded(
-                child: ops.isEmpty 
+                child: ops.isEmpty
                   ? const Center(child: Text('لا يوجد حركات مسجلة', style: TextStyle(color: AppColors.textLight)))
                   : ListView.builder(
                       itemCount: ops.length,
