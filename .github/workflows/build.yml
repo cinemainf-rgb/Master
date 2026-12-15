@@ -23,15 +23,15 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
           
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2.21.0
         with:
-          flutter-version: '3.27.0'
+          flutter-version: '3.35.0'
           channel: 'stable'
           cache: true
           
       - name: Create app and Copy code
         run: |
-          flutter create --org com.fazlaka --project-name master fazlaka_master
+          flutter create --org com.fazlaka.master --project-name fazlaka_master fazlaka_master
           cp -r lib/* fazlaka_master/lib/
           cp pubspec.yaml fazlaka_master/pubspec.yaml
           if [ -d "assets" ]; then
@@ -47,47 +47,6 @@ jobs:
             echo "⚠️ google-services.json NOT FOUND"
           fi
 
-      - name: Force Upgrade AGP, Gradle, Kotlin & SDK
-        run: |
-          python3 << 'PY'
-          import pathlib, re
-
-          # 1. Upgrade AGP & Kotlin in settings.gradle(.kts) by only replacing version numbers
-          for path in ["fazlaka_master/android/settings.gradle.kts", "fazlaka_master/android/settings.gradle"]:
-              p = pathlib.Path(path)
-              if p.exists():
-                  text = p.read_text()
-                  # Replace old AGP versions (e.g. 8.1.0, 8.3.2) with 8.7.3
-                  text = re.sub(r'com\.android\.application[^"\' ]*["\']\s*[^"\' ]*["\']?\s*version\s*["\']?[0-9.]+["\']?',
-                                lambda m: m.group(0).replace(re.search(r'[0-9]+\.[0-9]+\.[0-9]+', m.group(0)).group(0), '8.7.3') if re.search(r'[0-9]+\.[0-9]+\.[0-9]+', m.group(0)) else m.group(0), text)
-                  text = re.sub(r'com\.android\.library[^"\' ]*["\']\s*[^"\' ]*["\']?\s*version\s*["\']?[0-9.]+["\']?',
-                                lambda m: m.group(0).replace(re.search(r'[0-9]+\.[0-9]+\.[0-9]+', m.group(0)).group(0), '8.7.3') if re.search(r'[0-9]+\.[0-9]+\.[0-9]+', m.group(0)) else m.group(0), text)
-                  text = re.sub(r'org\.jetbrains\.kotlin\.android[^"\' ]*["\']\s*[^"\' ]*["\']?\s*version\s*["\']?[0-9.]+["\']?',
-                                lambda m: m.group(0).replace(re.search(r'[0-9]+\.[0-9]+\.[0-9]+', m.group(0)).group(0), '2.0.21') if re.search(r'[0-9]+\.[0-9]+\.[0-9]+', m.group(0)) else m.group(0), text)
-                  p.write_text(text)
-                  print(f"✅ Upgraded AGP & Kotlin in {path}")
-
-          # 2. Upgrade Gradle wrapper to 8.9
-          wrapper = pathlib.Path("fazlaka_master/android/gradle/wrapper/gradle-wrapper.properties")
-          if wrapper.exists():
-              text = wrapper.read_text()
-              text = re.sub(r'distributionUrl=.*', 'distributionUrl=https\\://services.gradle.org/distributions/gradle-8.9-all.zip', text)
-              wrapper.write_text(text)
-              print("✅ Gradle wrapper upgraded to 8.9")
-
-          # 3. Force compileSdk & targetSdk to 35
-          for path in ["fazlaka_master/android/app/build.gradle.kts", "fazlaka_master/android/app/build.gradle"]:
-              p = pathlib.Path(path)
-              if p.exists():
-                  text = p.read_text()
-                  text = re.sub(r'compileSdk\s*=\s*[^\n]+', 'compileSdk = 35', text)
-                  text = re.sub(r'compileSdk\s+[^\n]+', 'compileSdk 35', text)
-                  text = re.sub(r'targetSdk\s*=\s*[^\n]+', 'targetSdk = 35', text)
-                  text = re.sub(r'targetSdk\s+[^\n]+', 'targetSdk 35', text)
-                  p.write_text(text)
-                  print(f"✅ SDK 35 set in {path}")
-          PY
-
       - name: Apply Google Services Plugin
         run: |
           SETTINGS_KTS="fazlaka_master/android/settings.gradle.kts"
@@ -95,51 +54,56 @@ jobs:
           APP_KTS="fazlaka_master/android/app/build.gradle.kts"
           APP_BUILD="fazlaka_master/android/app/build.gradle"
           if [ -f "$SETTINGS_KTS" ]; then
+            echo "Found settings.gradle.kts"
             if ! grep -q "google-services" "$SETTINGS_KTS"; then
               sed -i 's/plugins {/plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false/' "$SETTINGS_KTS"
+              echo "✅ Added to settings.gradle.kts"
             fi
           elif [ -f "$SETTINGS" ]; then
+            echo "Found settings.gradle"
             if ! grep -q "google-services" "$SETTINGS"; then
               sed -i 's/plugins {/plugins {\n    id "com.google.gms.google-services" version "4.4.2" apply false/' "$SETTINGS"
+              echo "✅ Added to settings.gradle"
             fi
           fi
           if [ -f "$APP_KTS" ]; then
+            echo "Found app/build.gradle.kts"
             if ! grep -q "google-services" "$APP_KTS"; then
               sed -i 's/plugins {/plugins {\n    id("com.google.gms.google-services")/' "$APP_KTS"
+              echo "✅ Applied in app/build.gradle.kts"
             fi
           elif [ -f "$APP_BUILD" ]; then
+            echo "Found app/build.gradle"
             if ! grep -q "google-services" "$APP_BUILD"; then
               sed -i 's/plugins {/plugins {\n    id "com.google.gms.google-services"/' "$APP_BUILD"
+              echo "✅ Applied in app/build.gradle"
             fi
           fi
 
-      - name: Fix Release Signing & Application ID
+      - name: Fix Release Signing
         run: |
           python3 << 'PY'
-          import pathlib, re
-
-          p_kts = pathlib.Path("fazlaka_master/android/app/build.gradle.kts")
-          p_groovy = pathlib.Path("fazlaka_master/android/app/build.gradle")
-          is_kts = p_kts.exists()
-          p = p_kts if is_kts else p_groovy
-
+          import pathlib
+          p = pathlib.Path("fazlaka_master/android/app/build.gradle.kts")
           text = p.read_text()
-          text = re.sub(r'namespace\s*[=]\s*"[^"]+"', 'namespace = "com.fazlaka.master"', text)
-          text = re.sub(r'applicationId\s*[=]\s*"[^"]+"', 'applicationId = "com.fazlaka.master"', text)
-
-          if is_kts:
-              if "import java.util.Properties" not in text:
-                  text = "import java.util.Properties\nimport java.io.FileInputStream\n" + text
-              if "keystoreProperties" not in text:
-                  text = text.replace("android {", """val keystoreProperties = Properties()
+          if "import java.util.Properties" not in text:
+              text = "import java.util.Properties\nimport java.io.FileInputStream\n" + text
+          if "keystoreProperties" not in text:
+              text = text.replace(
+                  "android {",
+                  """val keystoreProperties = Properties()
           val keystorePropertiesFile = rootProject.file("key.properties")
           if (keystorePropertiesFile.exists()) {
               keystoreProperties.load(FileInputStream(keystorePropertiesFile))
           }
 
-          android {""", 1)
-              if 'create("release")' not in text:
-                  text = text.replace("    buildTypes {", """    signingConfigs {
+          android {""",
+                  1
+              )
+          if 'create("release")' not in text:
+              text = text.replace(
+                  "    buildTypes {",
+                  """    signingConfigs {
               create("release") {
                   keyAlias = keystoreProperties["keyAlias"] as String
                   keyPassword = keystoreProperties["keyPassword"] as String
@@ -148,47 +112,16 @@ jobs:
               }
           }
 
-          buildTypes {""", 1)
-              text = text.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
-          else:
-              if "def keystoreProperties = new Properties()" not in text:
-                  text = text.replace("android {", """def keystoreProperties = new Properties()
-          def keystorePropertiesFile = rootProject.file('key.properties')
-          if (keystorePropertiesFile.exists()) {
-              keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
-          }
-
-          android {""", 1)
-              if "signingConfigs {" not in text:
-                  text = text.replace("    buildTypes {", """    signingConfigs {
-              release {
-                  keyAlias keystoreProperties['keyAlias']
-                  keyPassword keystoreProperties['keyPassword']
-                  storeFile file(keystoreProperties['storeFile'])
-                  storePassword keystoreProperties['storePassword']
-              }
-          }
-
-          buildTypes {""", 1)
-              text = text.replace('signingConfig signingConfigs.debug', 'signingConfig signingConfigs.release')
-
+          buildTypes {""",
+                  1
+              )
+          text = text.replace(
+              'signingConfig = signingConfigs.getByName("debug")',
+              'signingConfig = signingConfigs.getByName("release")'
+          )
           p.write_text(text)
-          print("✅ Release signing & applicationId fixed")
+          print("✅ Release signing fixed")
           PY
-
-      - name: Fix MainActivity Package
-        run: |
-          MAIN_DIR="fazlaka_master/android/app/src/main/kotlin"
-          rm -rf "$MAIN_DIR"/*
-          mkdir -p "$MAIN_DIR/com/fazlaka/master"
-          cat > "$MAIN_DIR/com/fazlaka/master/MainActivity.kt" << 'EOF'
-          package com.fazlaka.master
-
-          import io.flutter.embedding.android.FlutterFragmentActivity
-
-          class MainActivity : FlutterFragmentActivity()
-          EOF
-          echo "✅ MainActivity moved to com.fazlaka.master"
 
       - name: Create Release Keystore
         run: |
@@ -210,12 +143,28 @@ jobs:
           sed -i 's/android:label="[^"]*"/android:label="FAZLAKA"/' "$MANIFEST"
           sed -i '/<application/i \    <uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>\n    <uses-permission android:name="android.permission.USE_FINGERPRINT"/>\n    <uses-permission android:name="android.permission.BLUETOOTH"/>\n    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"/>\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>\n    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"/>\n    <uses-permission android:name="android.permission.READ_SMS"/>\n    <uses-permission android:name="android.permission.RECEIVE_SMS"/>' "$MANIFEST"
 
+      - name: Fix MainActivity (Biometrics Support)
+        run: |
+          MAIN_FILE=$(find fazlaka_master/android/app/src/main/kotlin -name "MainActivity.kt")
+          if [ -n "$MAIN_FILE" ]; then
+            PACKAGE_NAME=$(grep -oP 'package \K.*' "$MAIN_FILE")
+            printf "package $PACKAGE_NAME\nimport io.flutter.embedding.android.FlutterFragmentActivity\nclass MainActivity : FlutterFragmentActivity()\n" > "$MAIN_FILE"
+            echo "✅ MainActivity patched successfully."
+          else
+            echo "❌ MainActivity not found!"
+            exit 1
+          fi
+
       - name: Setup App Icon from app_icon.png
         run: |
           cd fazlaka_master
           if [ -f "assets/images/app_icon.png" ]; then
+            echo "Found app_icon.png - generating icon"
             flutter pub get
             dart run flutter_launcher_icons
+            echo "✅ App icon generated"
+          else
+            echo "⚠️ app_icon.png NOT FOUND - using old icon, build continues"
           fi
 
       - name: Build APK
