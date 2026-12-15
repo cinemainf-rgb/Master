@@ -50,11 +50,6 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             onPressed: () async {
               if (titleCtrl.text.isEmpty || amountCtrl.text.isEmpty) return;
               double amount = double.tryParse(amountCtrl.text) ?? 0;
-              
-              if (amount > DbService.getCash()) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الخزنة لا تكفي!'), backgroundColor: AppColors.error));
-                return;
-              }
 
               final newExpense = Expense(
                 id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -62,8 +57,15 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                 amount: amount,
                 date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
               );
-              
-              await DbService.addExpense(newExpense);
+
+              final err = await DbService.addExpense(newExpense);
+              if (err != null) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.error));
+                }
+                return;
+              }
+
               _loadData();
               if (context.mounted) Navigator.pop(context);
             },
