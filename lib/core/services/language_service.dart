@@ -15,8 +15,7 @@ class LanguageService {
     await sp.setBool('is_english', isEnglish.value);
   }
 
-  /// يترجم النص لو التطبيق بالإنجليزي
-  static String tr(String ar, String en) {
-    return isEnglish.value ? en : ar;
-  }
+  static String tr(String ar, String en) => isEnglish.value ? en : ar;
+
+  static TextDirection get dir => isEnglish.value ? TextDirection.ltr : TextDirection.rtl;
 }
