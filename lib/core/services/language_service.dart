@@ -14,4 +14,9 @@ class LanguageService {
     final sp = await SharedPreferences.getInstance();
     await sp.setBool('is_english', isEnglish.value);
   }
+
+  /// يترجم النص لو التطبيق بالإنجليزي
+  static String tr(String ar, String en) {
+    return isEnglish.value ? en : ar;
+  }
 }
