@@ -4,6 +4,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/battery_optimization_service.dart';
 import '../../core/services/db_service.dart';
+import '../../core/services/language_service.dart';
 import '../../core/services/sms_inbox_reader.dart';
 import '../../data/models/wallet.dart';
 import '../../data/models/transaction.dart';
@@ -37,21 +38,21 @@ class _WalletsScreenState extends State<WalletsScreen> {
       builder: (c) => AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('محفظة جديدة', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+        title: Text(LanguageService.tr('محفظة جديدة', 'New Wallet'), style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'اسم المحفظة')),
+              TextField(controller: nameCtrl, decoration: InputDecoration(labelText: LanguageService.tr('اسم المحفظة', 'Wallet Name'))),
               const SizedBox(height: 12),
-              TextField(controller: balCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الرصيد الافتتاحي')),
+              TextField(controller: balCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: LanguageService.tr('الرصيد الافتتاحي', 'Opening Balance'))),
               const SizedBox(height: 12),
-              TextField(controller: limitCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الليمت الشهري')),
+              TextField(controller: limitCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: LanguageService.tr('الليمت الشهري', 'Monthly Limit'))),
             ],
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء', style: TextStyle(color: Colors.grey))),
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(LanguageService.tr('إلغاء', 'Cancel'), style: const TextStyle(color: Colors.grey))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
             onPressed: () async {
@@ -67,7 +68,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
               _loadData();
               if (c.mounted) Navigator.pop(c);
             },
-            child: const Text('حفظ', style: TextStyle(color: Colors.white)),
+            child: Text(LanguageService.tr('حفظ', 'Save'), style: const TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -89,12 +90,21 @@ class _WalletsScreenState extends State<WalletsScreen> {
       SnackBar(
         content: Text(res),
         backgroundColor: res.startsWith('تم') ? AppColors.success : AppColors.warning,
+        duration: const Duration(seconds: 4),
       ),
     );
   }
 
+  Future<void> _onReorder(int oldIndex, int newIndex) async {
+    if (newIndex > oldIndex) newIndex--;
+    final item = _wallets.removeAt(oldIndex);
+    _wallets.insert(newIndex, item);
+    setState(() {});
+    await DbService.saveWalletsOrder(_wallets.map((w) => w.id).toList());
+  }
+
   void _showWalletOptions(Wallet wallet) {
-    final fmt = NumberFormat.currency(symbol: 'ج', decimalDigits: 0);
+    final fmt = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0);
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.background,
@@ -115,7 +125,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
                 ],
               ),
               const SizedBox(height: 8),
-              Text('الليمت المتبقي: ${fmt.format(wallet.remainingLimit)}', style: const TextStyle(color: AppColors.textLight, fontSize: 14)),
+              Text('${LanguageService.tr('الليمت المتبقي:', 'Remaining limit:')} ${fmt.format(wallet.remainingLimit)}', style: const TextStyle(color: AppColors.textLight, fontSize: 14)),
               const Divider(height: 30, color: Colors.black12),
               GridView.count(
                 shrinkWrap: true,
@@ -125,27 +135,27 @@ class _WalletsScreenState extends State<WalletsScreen> {
                 mainAxisSpacing: 16,
                 childAspectRatio: 1.1,
                 children: [
-                  _buildBottomSheetAction(Icons.arrow_downward, 'وارد', Colors.green, () {
+                  _buildBottomSheetAction(Icons.arrow_downward, LanguageService.tr('وارد', 'In'), Colors.green, () {
                     Navigator.pop(c);
                     _transactionDialog(wallet, true);
                   }),
-                  _buildBottomSheetAction(Icons.arrow_upward, 'صادر', Colors.redAccent, () {
+                  _buildBottomSheetAction(Icons.arrow_upward, LanguageService.tr('صادر', 'Out'), Colors.redAccent, () {
                     Navigator.pop(c);
                     _transactionDialog(wallet, false);
                   }),
-                  _buildBottomSheetAction(Icons.swap_horiz, 'تحويل', Colors.blue, () {
+                  _buildBottomSheetAction(Icons.swap_horiz, LanguageService.tr('تحويل', 'Transfer'), Colors.blue, () {
                     Navigator.pop(c);
                     _showTransferDialog(wallet);
                   }),
-                  _buildBottomSheetAction(Icons.receipt_long, 'كشف حساب', Colors.orange, () {
+                  _buildBottomSheetAction(Icons.receipt_long, LanguageService.tr('كشف حساب', 'History'), Colors.orange, () {
                     Navigator.pop(c);
                     _showHistory(wallet);
                   }),
-                  _buildBottomSheetAction(Icons.edit, 'تعديل', Colors.blueGrey, () async {
+                  _buildBottomSheetAction(Icons.edit, LanguageService.tr('تعديل', 'Edit'), Colors.blueGrey, () async {
                     Navigator.pop(c);
                     if (await PinGuard.verify(context)) _editWalletDialog(wallet);
                   }),
-                  _buildBottomSheetAction(Icons.delete, 'حذف', AppColors.error, () async {
+                  _buildBottomSheetAction(Icons.delete, LanguageService.tr('حذف', 'Delete'), AppColors.error, () async {
                     Navigator.pop(c);
                     if (await PinGuard.verify(context)) _deleteWalletDialog(wallet);
                   }),
@@ -189,17 +199,20 @@ class _WalletsScreenState extends State<WalletsScreen> {
       builder: (c) => AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(isIn ? 'وارد (تحويل لك)' : 'صادر (تحويل منك)', style: TextStyle(color: isIn ? AppColors.success : AppColors.error)),
+        title: Text(
+          isIn ? LanguageService.tr('وارد (تحويل لك)', 'In (Transfer to you)') : LanguageService.tr('صادر (تحويل منك)', 'Out (Transfer from you)'),
+          style: TextStyle(color: isIn ? AppColors.success : AppColors.error),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: amtCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ')),
+            TextField(controller: amtCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: LanguageService.tr('المبلغ', 'Amount'))),
             const SizedBox(height: 12),
-            TextField(controller: feeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'العمولة')),
+            TextField(controller: feeCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: LanguageService.tr('العمولة', 'Fee'))),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء', style: TextStyle(color: Colors.grey))),
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(LanguageService.tr('إلغاء', 'Cancel'), style: const TextStyle(color: Colors.grey))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
             onPressed: () async {
@@ -213,7 +226,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
                 if (c.mounted) Navigator.pop(c);
               }
             },
-            child: const Text('تأكيد', style: TextStyle(color: Colors.white)),
+            child: Text(LanguageService.tr('تأكيد', 'Confirm'), style: const TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -226,7 +239,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
     final feeCtrl = TextEditingController(text: '0');
     final otherWallets = _wallets.where((w) => w.id != fromWallet.id).toList();
     if (otherWallets.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مفيش محافظ تانية للتحويل!')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('مفيش محافظ تانية للتحويل!', 'No other wallets to transfer!'))));
       return;
     }
     showDialog(
@@ -236,24 +249,24 @@ class _WalletsScreenState extends State<WalletsScreen> {
           return AlertDialog(
             backgroundColor: Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: Text('تحويل من ${fromWallet.name}', style: const TextStyle(color: AppColors.primary, fontSize: 18)),
+            title: Text('${LanguageService.tr('تحويل من', 'Transfer from')} ${fromWallet.name}', style: const TextStyle(color: AppColors.primary, fontSize: 18)),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 DropdownButtonFormField<Wallet>(
                   value: toWallet,
-                  decoration: const InputDecoration(labelText: 'إلى محفظة'),
+                  decoration: InputDecoration(labelText: LanguageService.tr('إلى محفظة', 'To Wallet')),
                   items: otherWallets.map((w) => DropdownMenuItem(value: w, child: Text(w.name))).toList(),
                   onChanged: (v) => setSt(() => toWallet = v),
                 ),
                 const SizedBox(height: 12),
-                TextField(controller: amtCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ')),
+                TextField(controller: amtCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: LanguageService.tr('المبلغ', 'Amount'))),
                 const SizedBox(height: 12),
-                TextField(controller: feeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'العمولة')),
+                TextField(controller: feeCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: LanguageService.tr('العمولة', 'Fee'))),
               ],
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء', style: TextStyle(color: Colors.grey))),
+              TextButton(onPressed: () => Navigator.pop(c), child: Text(LanguageService.tr('إلغاء', 'Cancel'), style: const TextStyle(color: Colors.grey))),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
                 onPressed: () async {
@@ -268,9 +281,9 @@ class _WalletsScreenState extends State<WalletsScreen> {
                   await DbService.processWalletOp(toWallet!, true, amt, 0);
                   _loadData();
                   if (c.mounted) Navigator.pop(c);
-                  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم التحويل بنجاح ✅'), backgroundColor: AppColors.success));
+                  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('تم التحويل بنجاح ✅', 'Transfer completed ✅')), backgroundColor: AppColors.success));
                 },
-                child: const Text('تأكيد', style: TextStyle(color: Colors.white)),
+                child: Text(LanguageService.tr('تأكيد', 'Confirm'), style: const TextStyle(color: Colors.white)),
               ),
             ],
           );
@@ -287,17 +300,17 @@ class _WalletsScreenState extends State<WalletsScreen> {
       builder: (c) => AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('تعديل المحفظة', style: TextStyle(color: AppColors.primary)),
+        title: Text(LanguageService.tr('تعديل المحفظة', 'Edit Wallet'), style: const TextStyle(color: AppColors.primary)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'اسم المحفظة')),
+            TextField(controller: nameCtrl, decoration: InputDecoration(labelText: LanguageService.tr('اسم المحفظة', 'Wallet Name'))),
             const SizedBox(height: 12),
-            TextField(controller: limitCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الليمت الشهري')),
+            TextField(controller: limitCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: LanguageService.tr('الليمت الشهري', 'Monthly Limit'))),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء', style: TextStyle(color: Colors.grey))),
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(LanguageService.tr('إلغاء', 'Cancel'), style: const TextStyle(color: Colors.grey))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
             onPressed: () async {
@@ -307,7 +320,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
               _loadData();
               if (c.mounted) Navigator.pop(c);
             },
-            child: const Text('حفظ', style: TextStyle(color: Colors.white)),
+            child: Text(LanguageService.tr('حفظ', 'Save'), style: const TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -319,10 +332,10 @@ class _WalletsScreenState extends State<WalletsScreen> {
       context: context,
       builder: (c) => AlertDialog(
         backgroundColor: Colors.white,
-        title: const Text('حذف المحفظة؟', style: TextStyle(color: AppColors.error)),
-        content: Text('هيتم حذف ${wallet.name} نهائياً. هل أنت متأكد؟'),
+        title: Text(LanguageService.tr('حذف المحفظة؟', 'Delete wallet?'), style: const TextStyle(color: AppColors.error)),
+        content: Text(LanguageService.tr('هيتم حذف المحفظة نهائياً. هل أنت متأكد؟', 'This wallet will be permanently deleted. Are you sure?')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء', style: TextStyle(color: Colors.grey))),
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(LanguageService.tr('إلغاء', 'Cancel'), style: const TextStyle(color: Colors.grey))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () async {
@@ -330,7 +343,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
               _loadData();
               if (c.mounted) Navigator.pop(c);
             },
-            child: const Text('حذف', style: TextStyle(color: Colors.white)),
+            child: Text(LanguageService.tr('حذف', 'Delete'), style: const TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -346,18 +359,18 @@ class _WalletsScreenState extends State<WalletsScreen> {
       builder: (c) {
         var all = Hive.box('transactions').values.map((e) => Transaction.fromMap(e)).toList();
         var ops = all.where((t) => t.referenceId == w.id && t.method == 'WALLET').toList().reversed.toList();
-        final fmt = NumberFormat.currency(symbol: 'ج', decimalDigits: 0);
+        final fmt = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0);
         return Container(
           height: MediaQuery.of(context).size.height * 0.7,
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('سجل حركات: ${w.name}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary)),
+              Text('${LanguageService.tr('سجل حركات:', 'History:')} ${w.name}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary)),
               const SizedBox(height: 16),
               Expanded(
                 child: ops.isEmpty
-                  ? const Center(child: Text('لا يوجد حركات مسجلة', style: TextStyle(color: AppColors.textLight)))
+                  ? Center(child: Text(LanguageService.tr('لا يوجد حركات مسجلة', 'No transactions'), style: const TextStyle(color: AppColors.textLight)))
                   : ListView.builder(
                       itemCount: ops.length,
                       itemBuilder: (context, i) {
@@ -375,7 +388,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(isIn ? 'وارد' : 'صادر', style: TextStyle(color: isIn ? AppColors.success : AppColors.error, fontWeight: FontWeight.bold)),
+                                    Text(isIn ? LanguageService.tr('وارد', 'In') : LanguageService.tr('صادر', 'Out'), style: TextStyle(color: isIn ? AppColors.success : AppColors.error, fontWeight: FontWeight.bold)),
                                     Text(op.date, style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
                                   ],
                                 ),
@@ -384,7 +397,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   Text(fmt.format(op.amount), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
-                                  Text('عمولة: ${fmt.format(op.profit)}', style: const TextStyle(color: AppColors.textLight, fontSize: 11)),
+                                  Text('${LanguageService.tr('عمولة:', 'Fee:')} ${fmt.format(op.profit)}', style: const TextStyle(color: AppColors.textLight, fontSize: 11)),
                                 ],
                               ),
                               IconButton(
@@ -402,11 +415,11 @@ class _WalletsScreenState extends State<WalletsScreen> {
                                   if (!context.mounted) return;
 
                                   bool confirm = await showDialog(context: context, builder: (ctx) => AlertDialog(
-                                    title: const Text('حذف العملية؟'),
-                                    content: const Text('هيتم إرجاع الأرصدة لحالتها قبل العملية. هل أنت متأكد؟'),
+                                    title: Text(LanguageService.tr('حذف العملية؟', 'Delete transaction?')),
+                                    content: Text(LanguageService.tr('هيتم إرجاع الأرصدة لحالتها قبل العملية. هل أنت متأكد؟', 'Balances will be reverted. Are you sure?')),
                                     actions: [
-                                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-                                      TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف', style: TextStyle(color: AppColors.error))),
+                                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(LanguageService.tr('إلغاء', 'Cancel'))),
+                                      TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(LanguageService.tr('حذف', 'Delete'), style: const TextStyle(color: AppColors.error))),
                                     ]
                                   )) ?? false;
                                   if (confirm) {
@@ -434,13 +447,13 @@ class _WalletsScreenState extends State<WalletsScreen> {
     final feeCtrl = TextEditingController(text: op.profit.toString());
     showDialog(context: context, builder: (c) => AlertDialog(
       backgroundColor: Colors.white,
-      title: const Text('تعديل العملية', style: TextStyle(color: AppColors.primary)),
+      title: Text(LanguageService.tr('تعديل العملية', 'Edit Transaction'), style: const TextStyle(color: AppColors.primary)),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: amtCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ الجديد')),
-        TextField(controller: feeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'العمولة الجديدة')),
+        TextField(controller: amtCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: LanguageService.tr('المبلغ الجديد', 'New Amount'))),
+        TextField(controller: feeCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: LanguageService.tr('العمولة الجديدة', 'New Fee'))),
       ]),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
+        TextButton(onPressed: () => Navigator.pop(c), child: Text(LanguageService.tr('إلغاء', 'Cancel'))),
         ElevatedButton(onPressed: () async {
           double newAmt = double.tryParse(amtCtrl.text) ?? 0;
           double newFee = double.tryParse(feeCtrl.text) ?? 0;
@@ -452,18 +465,18 @@ class _WalletsScreenState extends State<WalletsScreen> {
             if (c.mounted) Navigator.pop(c);
             if (parentContext.mounted) Navigator.pop(parentContext);
           }
-        }, child: const Text('حفظ التعديل')),
+        }, child: Text(LanguageService.tr('حفظ التعديل', 'Save'))),
       ],
     ));
   }
 
   @override
   Widget build(BuildContext context) {
-    final fmt = NumberFormat.currency(symbol: 'ج', decimalDigits: 0);
+    final fmt = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0);
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('المحافظ'),
+        title: Text(LanguageService.tr('المحافظ', 'Wallets')),
         actions: [
           IconButton(
             icon: _syncing
@@ -475,13 +488,15 @@ class _WalletsScreenState extends State<WalletsScreen> {
       ),
       floatingActionButton: FloatingActionButton(backgroundColor: AppColors.primary, onPressed: _addWallet, child: const Icon(Icons.add, color: Colors.white)),
       body: _wallets.isEmpty
-          ? const Center(child: Text('لا يوجد محافظ مضافة', style: TextStyle(color: AppColors.textLight)))
-          : ListView.builder(
+          ? Center(child: Text(LanguageService.tr('لا يوجد محافظ مضافة', 'No wallets added'), style: const TextStyle(color: AppColors.textLight)))
+          : ReorderableListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: _wallets.length,
+              onReorder: _onReorder,
               itemBuilder: (c, i) {
                 final w = _wallets[i];
                 return InkWell(
+                  key: ValueKey(w.id),
                   onTap: () => _showWalletOptions(w),
                   borderRadius: BorderRadius.circular(16),
                   child: Container(
@@ -495,15 +510,17 @@ class _WalletsScreenState extends State<WalletsScreen> {
                     ),
                     child: Row(
                       children: [
+                        const Icon(Icons.drag_handle, color: Colors.grey),
+                        const SizedBox(width: 8),
                         CircleAvatar(backgroundColor: AppColors.background, radius: 24, child: const Icon(Icons.account_balance_wallet, color: AppColors.primary)),
-                        const SizedBox(width: 16),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(w.name, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 16)),
                               const SizedBox(height: 4),
-                              Text('الليمت المتبقي: ${fmt.format(w.remainingLimit)}', style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
+                              Text('${LanguageService.tr('الليمت المتبقي:', 'Remaining limit:')} ${fmt.format(w.remainingLimit)}', style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
                             ],
                           ),
                         ),
