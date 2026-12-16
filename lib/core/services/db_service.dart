@@ -93,10 +93,39 @@ class DbService {
 
   // ===== المحافظ =====
   static List<Wallet> getWallets() {
-    final list =
-        Hive.box(walletsBox).values.map((e) => Wallet.fromMap(e)).toList();
-    list.sort((a, b) => _norm(a.name).compareTo(_norm(b.name)));
+    final box = Hive.box(walletsBox);
+    final list = box.values.map((e) => Wallet.fromMap(e)).toList();
+
+    // تصفير الليمت تلقائياً لو الشهر اتغير
+    final currentMonth = getCurrentMonthKey();
+    for (int i = 0; i < list.length; i++) {
+      final w = list[i];
+      if (w.monthKey != currentMonth) {
+        w.usedLimit = 0;
+        w.monthKey = currentMonth;
+        box.put(w.id, w.toMap());
+      }
+    }
+
+    final orderStr = Hive.box(settingsBox).get('wallet_order', defaultValue: '') as String;
+    if (orderStr.isEmpty) {
+      list.sort((a, b) => _norm(a.name).compareTo(_norm(b.name)));
+      return list;
+    }
+    final order = orderStr.split(',');
+    list.sort((a, b) {
+      final ia = order.indexOf(a.id);
+      final ib = order.indexOf(b.id);
+      if (ia == -1 && ib == -1) return _norm(a.name).compareTo(_norm(b.name));
+      if (ia == -1) return 1;
+      if (ib == -1) return -1;
+      return ia.compareTo(ib);
+    });
     return list;
+  }
+
+  static Future<void> saveWalletsOrder(List<String> ids) async {
+    await Hive.box(settingsBox).put('wallet_order', ids.join(','));
   }
 
   static Future<void> saveWallet(Wallet wallet) async =>
@@ -122,7 +151,7 @@ class DbService {
       if (amount > wallet.remainingLimit) return 'تجاوزت الليمت الشهري!';
       wallet.balance -= amount;
       wallet.usedLimit += amount;
-      await setCash(getCash() + amount + fee);
+      await setCash(getCash() + amount);
     } else {
       wallet.balance += amount;
       await setCash(getCash() - (amount - fee));
@@ -134,7 +163,7 @@ class DbService {
       id: newId(),
       type: isIn ? 'WALLET_IN' : 'WALLET_OUT',
       amount: amount,
-      profit: fee,
+      profit: isIn ? fee : 0,
       date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
       method: 'WALLET',
       referenceId: wallet.id,
@@ -163,7 +192,7 @@ class DbService {
     } else {
       projectedBalance += oldAmount;
       projectedUsedLimit -= oldAmount;
-      projectedCash -= (oldAmount + oldFee);
+      projectedCash -= oldAmount;
     }
 
     if (!isIn) {
@@ -181,7 +210,7 @@ class DbService {
     } else {
       projectedBalance -= newAmount;
       projectedUsedLimit += newAmount;
-      projectedCash += (newAmount + newFee);
+      projectedCash += newAmount;
     }
 
     if (projectedBalance < 0) return 'رصيد المحفظة لا يكفي للتعديل!';
@@ -199,7 +228,7 @@ class DbService {
         id: oldOp.id,
         type: oldOp.type,
         amount: newAmount,
-        profit: newFee,
+        profit: isIn ? newFee : 0,
         date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
         method: oldOp.method,
         referenceId: oldOp.referenceId,
@@ -227,7 +256,7 @@ class DbService {
       } else {
         wallet.balance += amount;
         wallet.usedLimit -= amount;
-        await setCash(getCash() - (amount + fee));
+        await setCash(getCash() - amount);
       }
       await saveWallet(wallet);
       await tBox.delete(opId);
@@ -510,6 +539,7 @@ class DbService {
       id: newId(),
       machineId: machineId,
       service: service,
+      number: number,
       amount: grossAmount,
       commission: commission,
       date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
@@ -694,6 +724,7 @@ class DbService {
       if (m != null) {
         final w = Wallet.fromMap(m);
         w.usedLimit = 0;
+        w.monthKey = getCurrentMonthKey();
         await wBox.put(key, w.toMap());
       }
     }
