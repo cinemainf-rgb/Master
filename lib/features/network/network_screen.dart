@@ -51,26 +51,27 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
   Timer? _routerTimer;
   bool _wasDisconnected = false;
   final _player = AudioPlayer();
-  int _tabIndex = 2;
 
   late AnimationController _anim;
+  late TabController _tabController;
 
   @override
   void initState() {
     super.initState();
     _anim = AnimationController(vsync: this, duration: const Duration(seconds: 8))..repeat(reverse: true);
+    _tabController = TabController(length: 3, vsync: this, initialIndex: 2);
     _loadSavedCredentials();
   }
 
   @override
   void dispose() {
     _anim.dispose();
+    _tabController.dispose();
     _routerTimer?.cancel();
     _player.dispose();
     super.dispose();
   }
 
-  // Back يرجع للرئيسية بدل الخروج من البرنامج
   Future<bool> _onWillPop() async {
     if (_isConnected) {
       await _logout();
@@ -263,19 +264,21 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     setState(() { _isLoading = true; _connectionMsg = LanguageService.tr('جاري الاتصال بالراوتر...', 'Connecting to router...'); });
     try {
       await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/print');
+      if (!mounted) return;
       setState(() { _isConnected = true; _isLoading = false; _connectionMsg = ''; });
       _fetchData();
       _fetchHealth();
       _startRouterWatch();
-      PrinterService.autoConnect().then((_) => setState(() {}));
+      PrinterService.autoConnect().then((_) { if (mounted) setState(() {}); });
     } catch (e) {
-      setState(() { _isLoading = false; _connectionMsg = LanguageService.tr('تعذر الاتصال، تأكد من الـ IP والباسورد', 'Connection failed, check IP & password'); });
+      if (mounted) setState(() { _isLoading = false; _connectionMsg = LanguageService.tr('تعذر الاتصال، تأكد من الـ IP والباسورد', 'Connection failed, check IP & password'); });
     }
   }
 
   Future<void> _logout() async {
     _routerTimer?.cancel();
     await SecureStorageService.deleteRouterPass();
+    if (!mounted) return;
     setState(() {
       _isConnected = false;
       _passCtrl.clear();
@@ -290,10 +293,12 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     try {
       final active = await MikrotikService().getActiveUsers(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text);
       final all = await MikrotikService().getAllUsers(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text);
-      setState(() {
-        _activeUsers = active;
-        _allUsers = all;
-      });
+      if (mounted) {
+        setState(() {
+          _activeUsers = active;
+          _allUsers = all;
+        });
+      }
       _fetchHealth();
     } catch (e) {
       debugPrint('Fetch error: $e');
@@ -411,7 +416,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
           margin: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(color: AppColors.cardMint2, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.primary.withOpacity(0.25))),
           child: TabBar(
-            onTap: (i) => setState(() => _tabIndex = i),
+            controller: _tabController,
             labelColor: AppColors.textDark,
             unselectedLabelColor: AppColors.petrolSoft,
             indicatorColor: AppColors.primaryDark,
@@ -422,8 +427,8 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
         Expanded(
           child: _isLoading
             ? const Center(child: CircularProgressIndicator(color: AppColors.primaryDark))
-            : IndexedStack(
-                index: _tabIndex,
+            : TabBarView(
+                controller: _tabController,
                 children: [
                   _buildActiveTab(),
                   _buildAllCardsTab(),
@@ -692,6 +697,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
 
   Future<void> _pickPrinter() async {
     bool ok = await PrinterService.pickAndConnect();
+    if (!mounted) return;
     if (ok) {
       setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('تم الاتصال بالطابعة', 'Printer connected'))));
@@ -760,13 +766,13 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
       final sellErr = await DbService.sellNetCard(double.parse(effPrice) * _count);
       if (sellErr != null) throw Exception(sellErr);
 
-      setState(() { _created = names; _msg = '${LanguageService.tr('تم إنشاء', 'Created')} $_count ${LanguageService.tr('كارت بنجاح', 'cards successfully')}'; _lastPrice = effPrice; _lastQuota = effQuota; _lastDays = effDays.toString(); });
+      if (mounted) setState(() { _created = names; _msg = '${LanguageService.tr('تم إنشاء', 'Created')} $_count ${LanguageService.tr('كارت بنجاح', 'cards successfully')}'; _lastPrice = effPrice; _lastQuota = effQuota; _lastDays = effDays.toString(); });
       _playCardSound();
       _fetchData();
     } catch (_) {
-      setState(() => _msg = LanguageService.tr('تعذر إنشاء الكارت، تأكد من اتصال الراوتر', 'Failed to create card, check router'));
+      if (mounted) setState(() => _msg = LanguageService.tr('تعذر إنشاء الكارت، تأكد من اتصال الراوتر', 'Failed to create card, check router'));
     }
-    setState(() => _busy = false);
+    if (mounted) setState(() => _busy = false);
   }
 
   Future<void> _print() async {
@@ -777,6 +783,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     for (final num in _created) {
       await PrinterService.printNetCard(num, _lastPrice, _lastQuota, '$_lastDays ${LanguageService.tr('يوم', 'days')}');
     }
-    setState(() => _msg = LanguageService.tr('تمت الطباعة', 'Printed'));
+    if (mounted) setState(() => _msg = LanguageService.tr('تمت الطباعة', 'Printed'));
   }
 }
