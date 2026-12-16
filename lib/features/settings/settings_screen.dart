@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/google_drive_service.dart';
-import '../../core/services/snack_service.dart';
+import '../../core/services/language_service.dart';
+import '../../core/services/privacy_service.dart';
 import '../../core/services/sms_background_sync.dart';
+import '../../core/services/theme_service.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -29,164 +31,122 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _toggleSmsAuto(bool v) async {
     final ok = await SmsBackgroundSyncService.setEnabled(v);
     if (mounted) setState(() => _smsAuto = ok ? v : !v);
-    if (mounted) {
-      if (ok) {
-        SnackService.info(context, 'تم ${v ? "تشغيل" : "إيقاف"} المزامنة التلقائية');
-      } else {
-        SnackService.error(context, 'تعذر التغيير');
-      }
-    }
   }
 
   void _changePin() {
     final oldPinCtrl = TextEditingController();
     final newPinCtrl = TextEditingController();
-
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Colors.white,
-        title: const Text('تغيير الرقم السري', style: TextStyle(color: AppColors.primary)),
+        title: Text(LanguageService.tr('تغيير الرقم السري', 'Change PIN')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
-              controller: oldPinCtrl,
-              keyboardType: TextInputType.number,
-              maxLength: 4,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: 'الرقم القديم'),
-            ),
+            TextField(controller: oldPinCtrl, keyboardType: TextInputType.number, maxLength: 4, obscureText: true, decoration: InputDecoration(labelText: LanguageService.tr('الرقم القديم', 'Old PIN'))),
             const SizedBox(height: 12),
-            TextField(
-              controller: newPinCtrl,
-              keyboardType: TextInputType.number,
-              maxLength: 4,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: 'الرقم الجديد (4 أرقام)'),
-            ),
+            TextField(controller: newPinCtrl, keyboardType: TextInputType.number, maxLength: 4, obscureText: true, decoration: InputDecoration(labelText: LanguageService.tr('الرقم الجديد', 'New PIN'))),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(LanguageService.tr('إلغاء', 'Cancel'))),
           ElevatedButton(
             onPressed: () async {
               final oldPin = oldPinCtrl.text.trim();
               final newPin = newPinCtrl.text.trim();
-
-              if (oldPin.length != 4) {
-                SnackService.error(context, 'اكتب الرقم القديم صح (4 أرقام)');
-                return;
-              }
-              if (newPin.length != 4) {
-                SnackService.error(context, 'الرقم الجديد لازم 4 أرقام');
-                return;
-              }
-              if (oldPin == newPin) {
-                SnackService.error(context, 'الرقم الجديد زي القديم');
-                return;
-              }
-
-              final savedPin = DbService.getAppPin();
-              if (savedPin != oldPin) {
-                SnackService.error(context, 'الرقم القديم غلط');
-                return;
-              }
-
+              if (oldPin.length != 4 || newPin.length != 4) return;
+              if (DbService.getAppPin() != oldPin) return;
               await DbService.setAppPin(newPin);
               if (context.mounted) Navigator.pop(context);
-              if (context.mounted) SnackService.success(context, 'تم تغيير الرقم السري');
             },
-            child: const Text('حفظ'),
+            child: Text(LanguageService.tr('حفظ', 'Save')),
           )
         ],
       ),
     );
   }
 
-  void _backup() async {
+  Future<void> _backup() async {
     setState(() => _busy = true);
     String? error = await GoogleDriveService.backupData();
     if (!mounted) return;
     setState(() => _busy = false);
-
     if (error == null) {
-      SnackService.success(context, 'تم النسخ الاحتياطي');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('تم النسخ الاحتياطي', 'Backup done')), backgroundColor: AppColors.success));
     } else {
-      SnackService.error(context, 'فشل: $error');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error), backgroundColor: AppColors.error));
     }
   }
 
-  void _restore() async {
+  Future<void> _restore() async {
     setState(() => _busy = true);
     String? error = await GoogleDriveService.restoreData();
     if (!mounted) return;
     setState(() => _busy = false);
-
     if (error == null) {
-      SnackService.success(context, 'تم الاستعادة بنجاح (أعد تشغيل التطبيق)');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('تم الاستعادة بنجاح', 'Restore done')), backgroundColor: AppColors.success));
     } else {
-      SnackService.error(context, 'فشل: $error');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error), backgroundColor: AppColors.error));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: ThemeService.bg(context),
       appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image.asset('assets/images/logo.png', height: 30),
-            const SizedBox(width: 8),
-            const Text('الإعدادات والمزامنة'),
-          ],
-        ),
+        title: Text(LanguageService.tr('الإعدادات والمزامنة', 'Settings & Sync')),
       ),
-      body: Stack(
+      body: _busy ? const Center(child: CircularProgressIndicator()) : ListView(
+        padding: const EdgeInsets.all(16),
         children: [
-          ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              _buildTile(Icons.lock, 'تغيير الرقم السري', _changePin),
-              const SizedBox(height: 12),
-              SwitchListTile(
-                secondary: const Icon(Icons.sms, color: AppColors.primary),
-                title: const Text('مزامنة الرسايل تلقائياً', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
-                subtitle: const Text('تسجيل رسايل المحافظ أول ما توصل', style: TextStyle(color: AppColors.textLight, fontSize: 12)),
-                value: _smsAuto,
-                activeColor: AppColors.primary,
-                onChanged: _busy ? null : _toggleSmsAuto,
-              ),
-              const SizedBox(height: 12),
-              _buildTile(
-                Icons.cloud_upload,
-                'نسخة احتياطية (Google Drive)',
-                _busy ? null : _backup,
-                trailing: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary)) : null,
-              ),
-              const SizedBox(height: 12),
-              _buildTile(Icons.cloud_download, 'استعادة نسخة احتياطية', _busy ? null : _restore),
-            ],
+          _buildTile(Icons.lock, LanguageService.tr('تغيير الرقم السري', 'Change PIN'), _changePin),
+          const SizedBox(height: 12),
+          SwitchListTile(
+            secondary: const Icon(Icons.sms, color: AppColors.primary),
+            title: Text(LanguageService.tr('مزامنة الرسايل تلقائياً', 'Auto SMS Sync')),
+            value: _smsAuto,
+            activeColor: AppColors.primary,
+            onChanged: _busy ? null : _toggleSmsAuto,
           ),
-          if (_busy)
-            Container(
-              color: Colors.white.withOpacity(0.6),
-              child: const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-            ),
+          SwitchListTile(
+            secondary: const Icon(Icons.dark_mode, color: AppColors.primary),
+            title: Text(LanguageService.tr('الوضع الليلي', 'Dark Mode')),
+            value: ThemeService.isDark.value,
+            activeColor: AppColors.primary,
+            onChanged: (_) => ThemeService.toggle(),
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.visibility_off, color: AppColors.primary),
+            title: Text(LanguageService.tr('إخفاء الأرقام', 'Hide Numbers')),
+            value: PrivacyService.hide.value,
+            activeColor: AppColors.primary,
+            onChanged: (_) => PrivacyService.toggle(),
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.language, color: AppColors.primary),
+            title: Text(LanguageService.tr('English', 'العربية')),
+            value: LanguageService.isEnglish.value,
+            activeColor: AppColors.primary,
+            onChanged: (_) => LanguageService.toggleLanguage(),
+          ),
+          const SizedBox(height: 12),
+          _buildTile(Icons.cloud_upload, LanguageService.tr('نسخة احتياطية (Google Drive)', 'Backup (Google Drive)'), _backup),
+          const SizedBox(height: 12),
+          _buildTile(Icons.cloud_download, LanguageService.tr('استعادة نسخة احتياطية', 'Restore Backup'), _restore),
         ],
       ),
     );
   }
 
-  Widget _buildTile(IconData icon, String title, VoidCallback? onTap, {Widget? trailing}) {
+  Widget _buildTile(IconData icon, String title, VoidCallback onTap) {
     return Container(
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.black12)),
+      decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemeService.border(context))),
       child: ListTile(
         leading: Icon(icon, color: AppColors.primary),
-        title: Text(title, style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
-        trailing: trailing ?? const Icon(Icons.arrow_forward_ios, size: 16),
+        title: Text(title, style: TextStyle(color: ThemeService.text(context), fontWeight: FontWeight.bold)),
+        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
         onTap: onTap,
       ),
     );
