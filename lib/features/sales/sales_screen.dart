@@ -5,8 +5,6 @@ import '../../core/services/db_service.dart';
 import '../../core/services/language_service.dart';
 import '../../core/services/printer_service.dart';
 import '../../data/models/product.dart';
-import '../../data/models/wallet.dart';
-import '../../data/models/customer.dart';
 import '../../widgets/barcode_scanner.dart';
 
 class SalesScreen extends StatefulWidget {
@@ -39,6 +37,14 @@ class _SalesScreenState extends State<SalesScreen> {
   });
 
   void _addToCart(Product p) {
+    if (p.trackSerial) {
+      if (p.serials.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('لا يوجد سيريالات متاحة!', 'No serials available!')), backgroundColor: AppColors.error));
+        return;
+      }
+      setState(() => _cart[p.id] = (_cart[p.id] ?? 0) + 1);
+      return;
+    }
     if (p.qty <= (_cart[p.id] ?? 0)) return;
     setState(() => _cart[p.id] = (_cart[p.id] ?? 0) + 1);
   }
@@ -46,18 +52,112 @@ class _SalesScreenState extends State<SalesScreen> {
   void _openScanner() async {
     final scannedCode = await Navigator.push(context, MaterialPageRoute(builder: (c) => const BarcodeScannerScreen()));
     if (scannedCode != null && scannedCode is String) {
-      try {
-        final p = _products.firstWhere((e) => e.barcode == scannedCode);
-        _addToCart(p);
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${LanguageService.tr('تم إضافة', 'Added')} ${p.name}')));
-      } catch (e) {
+      // ابحث بالباركود أو السيريال
+      Product? found;
+      for (final p in _products) {
+        if (p.barcode == scannedCode || p.serials.contains(scannedCode)) {
+          found = p;
+          break;
+        }
+      }
+      if (found != null) {
+        _addToCart(found);
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${LanguageService.tr('تم إضافة', 'Added')} ${found.name}')));
+      } else {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('المنتج غير موجود!', 'Product not found!'))));
       }
     }
   }
 
+  Future<Map<String, List<String>>?> _pickSerials() async {
+    final Map<String, List<String>> chosen = {};
+    final serialProducts = _cart.keys.where((id) {
+      final p = _products.firstWhere((el) => el.id == id);
+      return p.trackSerial;
+    }).toList();
+    if (serialProducts.isEmpty) return chosen;
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (context, setSt) {
+          return AlertDialog(
+            backgroundColor: Colors.white,
+            title: Text(LanguageService.tr('اختر السيريالات', 'Select Serials')),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: ListView(
+                shrinkWrap: true,
+                children: serialProducts.map((pid) {
+                  final p = _products.firstWhere((el) => el.id == pid);
+                  final qtyNeeded = _cart[pid]!;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${p.name} ($qtyNeeded)', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: p.serials.map((s) {
+                          final isSelected = chosen[pid]?.contains(s) ?? false;
+                          return GestureDetector(
+                            onTap: () {
+                              setSt(() {
+                                chosen.putIfAbsent(pid, () => []);
+                                if (isSelected) {
+                                  chosen[pid]!.remove(s);
+                                } else if (chosen[pid]!.length < qtyNeeded) {
+                                  chosen[pid]!.add(s);
+                                }
+                              });
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: isSelected ? AppColors.primary : Colors.white,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: AppColors.primary),
+                              ),
+                              child: Text(s, style: TextStyle(color: isSelected ? Colors.white : AppColors.primary, fontSize: 12)),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      const Divider(height: 24),
+                    ],
+                  );
+                }).toList(),
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c, false), child: Text(LanguageService.tr('إلغاء', 'Cancel'))),
+              ElevatedButton(
+                onPressed: () {
+                  for (final pid in serialProducts) {
+                    if ((chosen[pid]?.length ?? 0) != _cart[pid]) {
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('اختر عدد السيريالات المطلوبة!', 'Select the required number of serials!'))));
+                      return;
+                    }
+                  }
+                  Navigator.pop(c, true);
+                },
+                child: Text(LanguageService.tr('تأكيد', 'Confirm')),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (ok != true) return null;
+    return chosen;
+  }
+
   void _checkout() async {
-    final fmt = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0);
+    final fmt = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0, locale: 'en_US');
+    final soldSerials = await _pickSerials();
+    if (soldSerials == null) return;
+
     String payMethod = LanguageService.tr('كاش', 'Cash');
     String? selectedWalletId;
     String? selectedCustomerId;
@@ -66,6 +166,7 @@ class _SalesScreenState extends State<SalesScreen> {
     final wallets = DbService.getWallets();
     final customers = DbService.getCustomers();
 
+    if (!mounted) return;
     showDialog(
       context: context,
       builder: (c) => StatefulBuilder(
@@ -75,7 +176,6 @@ class _SalesScreenState extends State<SalesScreen> {
 
           return AlertDialog(
             backgroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             title: Text(LanguageService.tr('تأكيد الدفع', 'Confirm Payment'), style: const TextStyle(color: AppColors.primary)),
             content: SingleChildScrollView(
               child: Column(
@@ -87,11 +187,7 @@ class _SalesScreenState extends State<SalesScreen> {
                     controller: discountCtrl,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(labelText: LanguageService.tr('الخصم', 'Discount')),
-                    onChanged: (v) {
-                      setSt(() {
-                        discount = double.tryParse(v) ?? 0;
-                      });
-                    },
+                    onChanged: (v) => setSt(() => discount = double.tryParse(v) ?? 0),
                   ),
                   if (discount > 0)
                     Padding(
@@ -148,6 +244,7 @@ class _SalesScreenState extends State<SalesScreen> {
                     walletId: selectedWalletId,
                     customerId: selectedCustomerId,
                     discount: discount,
+                    soldSerials: soldSerials,
                   );
                   if (err != null) {
                     if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.error));
@@ -156,7 +253,12 @@ class _SalesScreenState extends State<SalesScreen> {
 
                   final items = _cart.entries.map((e) {
                     final p = _products.firstWhere((el) => el.id == e.key);
-                    return {'name': p.name, 'qty': e.value, 'price': p.sellPrice};
+                    final serialList = soldSerials[p.id];
+                    return {
+                      'name': serialList != null && serialList.isNotEmpty ? '${p.name} [${serialList.join(",")}]' : p.name,
+                      'qty': e.value,
+                      'price': p.sellPrice,
+                    };
                   }).toList();
 
                   await PrinterService.printReceipt(
@@ -186,6 +288,7 @@ class _SalesScreenState extends State<SalesScreen> {
     String payMethod = LanguageService.tr('كاش', 'Cash');
     String? selectedWalletId;
     String? selectedCustomerId;
+    final List<String> returnSerials = [];
     final wallets = DbService.getWallets();
     final customers = DbService.getCustomers();
 
@@ -207,21 +310,60 @@ class _SalesScreenState extends State<SalesScreen> {
                     onChanged: (v) {
                       setSt(() {
                         selectedProduct = v;
-                        total = (v?.sellPrice ?? 0) * qty;
+                        returnSerials.clear();
+                        if (v != null && !v.trackSerial) {
+                          total = v.sellPrice * qty;
+                        } else {
+                          total = 0;
+                        }
                       });
                     },
                   ),
                   const SizedBox(height: 12),
-                  TextField(
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(labelText: LanguageService.tr('الكمية', 'Quantity')),
-                    onChanged: (v) {
-                      setSt(() {
-                        qty = int.tryParse(v) ?? 1;
-                        total = (selectedProduct?.sellPrice ?? 0) * qty;
-                      });
-                    },
-                  ),
+                  if (selectedProduct != null && !selectedProduct!.trackSerial) ...[
+                    TextField(
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(labelText: LanguageService.tr('الكمية', 'Quantity')),
+                      onChanged: (v) {
+                        setSt(() {
+                          qty = int.tryParse(v) ?? 1;
+                          total = (selectedProduct?.sellPrice ?? 0) * qty;
+                        });
+                      },
+                    ),
+                  ],
+                  if (selectedProduct != null && selectedProduct!.trackSerial) ...[
+                    Text(LanguageService.tr('اكتب السيريالات المرتجعة (واحد في كل مرة)', 'Enter returned serials (one at a time)'), style: const TextStyle(fontSize: 12, color: AppColors.textLight)),
+                    const SizedBox(height: 6),
+                    TextField(
+                      decoration: InputDecoration(labelText: LanguageService.tr('السيريال', 'Serial')),
+                      onSubmitted: (v) {
+                        final s = v.trim();
+                        if (s.isEmpty) return;
+                        setSt(() {
+                          if (!returnSerials.contains(s)) returnSerials.add(s);
+                          qty = returnSerials.length;
+                          total = (selectedProduct?.sellPrice ?? 0) * qty;
+                        });
+                      },
+                    ),
+                    if (returnSerials.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: returnSerials.map((s) => Chip(
+                            label: Text(s, style: const TextStyle(fontSize: 11)),
+                            onDeleted: () => setSt(() {
+                              returnSerials.remove(s);
+                              qty = returnSerials.length;
+                              total = (selectedProduct?.sellPrice ?? 0) * qty;
+                            }),
+                          )).toList(),
+                        ),
+                      ),
+                  ],
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     value: payMethod,
@@ -248,7 +390,7 @@ class _SalesScreenState extends State<SalesScreen> {
                       onChanged: (v) => setSt(() => selectedCustomerId = v),
                     ),
                   const SizedBox(height: 12),
-                  Text('${LanguageService.tr('الإجمالي:', 'Total:')} ${NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP')).format(total)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  Text('${LanguageService.tr('الإجمالي:', 'Total:')} ${NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), locale: 'en_US').format(total)}', style: const TextStyle(fontWeight: FontWeight.bold)),
                 ],
               ),
             ),
@@ -264,6 +406,7 @@ class _SalesScreenState extends State<SalesScreen> {
                     payMethod,
                     walletId: selectedWalletId,
                     customerId: selectedCustomerId,
+                    serials: returnSerials,
                   );
                   if (err != null) {
                     if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.error));
@@ -284,7 +427,7 @@ class _SalesScreenState extends State<SalesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final fmt = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0);
+    final fmt = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0, locale: 'en_US');
     final filtered = _products.where((p) => p.name.contains(_search) || p.barcode.contains(_search)).toList();
 
     return Scaffold(
@@ -317,6 +460,7 @@ class _SalesScreenState extends State<SalesScreen> {
           itemCount: filtered.length,
           itemBuilder: (c, i) {
             final p = filtered[i];
+            final qty = p.trackSerial ? p.serials.length : p.qty;
             return InkWell(
               onTap: () => _addToCart(p),
               child: Container(
@@ -326,7 +470,7 @@ class _SalesScreenState extends State<SalesScreen> {
                   const SizedBox(height: 8),
                   Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
                   Text(fmt.format(p.sellPrice), style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.bold)),
-                  Text('${LanguageService.tr('متاح:', 'Available:')} ${p.qty}', style: const TextStyle(fontSize: 11, color: AppColors.textLight)),
+                  Text('${LanguageService.tr('متاح:', 'Available:')} $qty', style: const TextStyle(fontSize: 11, color: AppColors.textLight)),
                 ]),
               ),
             );
