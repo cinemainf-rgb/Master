@@ -1,10 +1,13 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/language_service.dart';
+import '../../core/services/privacy_service.dart';
+import '../../core/services/theme_service.dart';
 import '../../core/theme/page_transitions.dart';
 import '../../data/models/product.dart';
 import '../../data/models/customer.dart';
@@ -80,10 +83,12 @@ class DashboardScreenState extends State<DashboardScreen>
   double _calcTodaySales() {
     final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
     double total = 0.0;
-    for (final t in Hive.box('transactions').values) {
-      final date = (t['date'] ?? '').toString();
-      if (date.startsWith(today) && t['type'] == 'SALE') {
-        total += (t['amount'] as num?)?.toDouble() ?? 0.0;
+    if (Hive.isBoxOpen('transactions')) {
+      for (final t in Hive.box('transactions').values) {
+        final date = (t['date'] ?? '').toString();
+        if (date.startsWith(today) && t['type'] == 'SALE') {
+          total += (t['amount'] as num?)?.toDouble() ?? 0.0;
+        }
       }
     }
     return total;
@@ -103,7 +108,7 @@ class DashboardScreenState extends State<DashboardScreen>
     final fmt = NumberFormat('#,##0', 'en_US');
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.background,
+      backgroundColor: ThemeService.bg(context),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (c) => Padding(
         padding: const EdgeInsets.all(24),
@@ -111,15 +116,18 @@ class DashboardScreenState extends State<DashboardScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(LanguageService.tr('تفاصيل الأصول', 'Assets Breakdown'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+            Text(LanguageService.tr('تفاصيل الأصول', 'Assets Breakdown'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: ThemeService.text(context))),
             const SizedBox(height: 16),
             ...breakdown.entries.map((e) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(e.key, style: const TextStyle(fontSize: 16, color: AppColors.textDark)),
-                  Text('${fmt.format(e.value)} ${LanguageService.tr('ج', 'EGP')}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+                  Text(e.key, style: TextStyle(fontSize: 16, color: ThemeService.text(context))),
+                  Text(
+                    PrivacyService.hide.value || _hide ? '****' : '${fmt.format(e.value)} ${LanguageService.tr('ج', 'EGP')}',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: ThemeService.text(context)),
+                  ),
                 ],
               ),
             )),
@@ -133,7 +141,7 @@ class DashboardScreenState extends State<DashboardScreen>
     final searchCtrl = TextEditingController();
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.background,
+      backgroundColor: ThemeService.bg(context),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (c) {
@@ -241,12 +249,13 @@ class DashboardScreenState extends State<DashboardScreen>
     final formatter = NumberFormat('#,##0', 'en_US');
     final favoriteServices = _allServicesData.where((s) => _favorites.contains(s['id'])).toList();
     final size = MediaQuery.of(context).size;
+    final isHide = _hide || PrivacyService.hide.value;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: ThemeService.bg(context),
       body: Stack(
         children: [
-          Container(color: AppColors.background),
+          Container(color: ThemeService.bg(context)),
           AnimatedBuilder(
             animation: _bgCtrl,
             builder: (context, _) {
@@ -363,47 +372,53 @@ class DashboardScreenState extends State<DashboardScreen>
                           children: [
                             Text(LanguageService.tr('إجمالي الأصول', 'Total Assets'), style: const TextStyle(color: Colors.white70, fontSize: 16)),
                             const SizedBox(height: 8),
-                            Text(_hide ? '****' : '${formatter.format(_totalAssets)} ${LanguageService.tr('ج', 'EGP')}', style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
+                            Text(
+                              isHide ? '****' : '${formatter.format(_totalAssets)} ${LanguageService.tr('ج', 'EGP')}',
+                              style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold),
+                            ),
                             const SizedBox(height: 8),
                             const Text('Fazlaka Master', style: TextStyle(color: Colors.white70, fontSize: 12)),
                           ],
                         ),
                       ),
                     ),
-                    // كارت الكاش في الدرج
+                    // الكاش في الدرج
                     Container(
                       margin: const EdgeInsets.symmetric(horizontal: 16),
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: ThemeService.card(context),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.primary.withOpacity(0.3)),
+                        border: Border.all(color: ThemeService.border(context)),
                       ),
                       child: Row(
                         children: [
                           const CircleAvatar(backgroundColor: AppColors.cardMint, child: Icon(Icons.payments, color: AppColors.primary)),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: Text(LanguageService.tr('الكاش في الدرج', 'Cash in Drawer'), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark, fontSize: 16)),
+                            child: Text(LanguageService.tr('الكاش في الدرج', 'Cash in Drawer'), style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context), fontSize: 16)),
                           ),
-                          Text(_hide ? '****' : '${formatter.format(DbService.getCash())} ${LanguageService.tr('ج', 'EGP')}', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 18)),
+                          Text(
+                            isHide ? '****' : '${formatter.format(DbService.getCash())} ${LanguageService.tr('ج', 'EGP')}',
+                            style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 18),
+                          ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 12),
-                    // كارت ملخص اليوم
+                    // ملخص اليوم
                     Container(
                       margin: const EdgeInsets.symmetric(horizontal: 16),
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: ThemeService.card(context),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.primary.withOpacity(0.3)),
+                        border: Border.all(color: ThemeService.border(context)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(LanguageService.tr('ملخص اليوم', 'Today\'s Summary'), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark, fontSize: 16)),
+                          Text(LanguageService.tr('ملخص اليوم', 'Today\'s Summary'), style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context), fontSize: 16)),
                           const SizedBox(height: 12),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -411,19 +426,19 @@ class DashboardScreenState extends State<DashboardScreen>
                               Column(
                                 children: [
                                   Text(LanguageService.tr('مبيعات', 'Sales'), style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
-                                  Text(_hide ? '****' : formatter.format(_todaySales), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.success, fontSize: 14)),
+                                  Text(isHide ? '****' : formatter.format(_todaySales), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.success, fontSize: 14)),
                                 ],
                               ),
                               Column(
                                 children: [
                                   Text(LanguageService.tr('مصروفات', 'Expenses'), style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
-                                  Text(_hide ? '****' : formatter.format(_todayExpenses), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.error, fontSize: 14)),
+                                  Text(isHide ? '****' : formatter.format(_todayExpenses), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.error, fontSize: 14)),
                                 ],
                               ),
                               Column(
                                 children: [
                                   Text(LanguageService.tr('صافي', 'Net'), style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
-                                  Text(_hide ? '****' : formatter.format(_todayProfit), style: TextStyle(fontWeight: FontWeight.bold, color: _todayProfit >= 0 ? AppColors.success : AppColors.error, fontSize: 14)),
+                                  Text(isHide ? '****' : formatter.format(_todayProfit), style: TextStyle(fontWeight: FontWeight.bold, color: _todayProfit >= 0 ? AppColors.success : AppColors.error, fontSize: 14)),
                                 ],
                               ),
                             ],
@@ -462,7 +477,7 @@ class DashboardScreenState extends State<DashboardScreen>
                       ),
                     ),
                     const SizedBox(height: 24),
-                    Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerRight, child: Text(LanguageService.tr('الفئات المفضلة', 'Favorite Services'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark)))),
+                    Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerRight, child: Text(LanguageService.tr('الفئات المفضلة', 'Favorite Services'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: ThemeService.text(context))))),
                     const SizedBox(height: 12),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -476,13 +491,13 @@ class DashboardScreenState extends State<DashboardScreen>
                             onTap: () async { await Navigator.push(context, SmoothPageRoute(page: s['screen'])); loadData(); },
                             borderRadius: BorderRadius.circular(16),
                             child: Container(
-                              decoration: BoxDecoration(color: AppColors.cardMint, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.primary.withOpacity(0.3))),
+                              decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.primary.withOpacity(0.3))),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   CircleAvatar(backgroundColor: (s['color'] as Color).withOpacity(0.15), child: Icon(s['icon'], color: s['color'])),
                                   const SizedBox(height: 8),
-                                  Text(LanguageService.tr(s['title'] ?? '', s['titleEn'] ?? s['title'] ?? ''), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark, fontSize: 12)),
+                                  Text(LanguageService.tr(s['title'] ?? '', s['titleEn'] ?? s['title'] ?? ''), style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context), fontSize: 12)),
                                 ],
                               ),
                             ),
