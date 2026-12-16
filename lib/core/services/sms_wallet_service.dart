@@ -6,8 +6,10 @@ class ParsedSms {
   final double amount;
   final double fee;
   final String phone;
+  final String customerName;
   final String opId;
   final String raw;
+  final String sender;
 
   ParsedSms({
     required this.type,
@@ -15,59 +17,79 @@ class ParsedSms {
     required this.amount,
     required this.fee,
     required this.phone,
+    required this.customerName,
     required this.opId,
     required this.raw,
+    required this.sender,
   });
 }
 
 class SmsWalletService {
   static ParsedSms? parse(String body, String sender) {
+    final b = body.trim();
     final s = sender.toLowerCase();
-    final b = body;
 
-    // لو مفيش مبلغ اصلا، سيبها
-    final amountReg = RegExp(r'(\d+(?:\.\d+)?)\s*(جنيه|EGP|LE|ج\.م)');
-    final amountMatch = amountReg.firstMatch(b);
-    if (amountMatch == null) return null;
+    // ===== إنستاباي =====
+    if (b.contains('تحويل لحظي') && b.contains('بطاقتكم مسبقة الدفع')) {
+      bool isIn = b.contains('إضافة تحويل لحظي');
+      final amountMatch = RegExp(r'(\d+(?:\.\d+)?)\s*جم').firstMatch(b);
+      final amount = double.tryParse(amountMatch?.group(1) ?? '') ?? 0;
+      if (amount <= 0) return null;
 
-    final amount = double.tryParse(amountMatch.group(1) ?? '0') ?? 0;
-    if (amount <= 0) return null;
-
-    // نوع المحفظة من اسم المرسل
-    SmsWalletType type = SmsWalletType.vf;
-    if (s.contains('insta') || s.contains('ip') || b.toLowerCase().contains('instapay')) {
-      type = SmsWalletType.ip;
-    }
-
-    // وارد ولا صادر
-    bool isIn = true;
-    final lowerB = b.toLowerCase();
-    if (lowerB.contains('تحويل') && (lowerB.contains('تم تحويل') || lowerB.contains('لرقم') || lowerB.contains('الى'))) {
-      // لو فيها "تم تحويل لرقم" يبقى صادر
-      if (!lowerB.contains('استلام') && !lowerB.contains('وصل')) {
-        isIn = false;
+      String customerName = '';
+      if (isIn) {
+        final m = RegExp(r'من\s+([A-Za-z\s]+)\s*رقم').firstMatch(b);
+        customerName = m?.group(1)?.trim() ?? '';
+      } else {
+        final m = RegExp(r'إلى\s+([A-Za-z\s]+?)\s+مرجعي').firstMatch(b);
+        customerName = m?.group(1)?.replaceAll('*', '').trim() ?? '';
       }
-    }
-    if (lowerB.contains('استلام') || lowerB.contains('وصل') || lowerB.contains('تم ايداع') || lowerB.contains('received')) {
-      isIn = true;
-    }
-    if (lowerB.contains('sent') || lowerB.contains('you sent')) {
-      isIn = false;
+
+      return ParsedSms(
+        type: SmsWalletType.ip,
+        isIn: isIn,
+        amount: amount,
+        fee: 0,
+        phone: '',
+        customerName: customerName,
+        opId: '${SmsWalletType.ip.name}-$amount-${customerName.hashCode}-${b.hashCode}',
+        raw: b,
+        sender: sender,
+      );
     }
 
-    // رقم الموبايل
-    final phoneReg = RegExp(r'(01\d{9})');
-    final phoneMatch = phoneReg.firstMatch(b);
-    final phone = phoneMatch?.group(1) ?? '';
+    // ===== فودافون كاش =====
+    final isVF = s.contains('vodafone') || s.contains('فودافون') || b.contains('فودافون') || b.contains('كاش');
+    if (isVF) {
+      bool? isIn;
+      if (b.contains('تم استلام مبلغ')) isIn = true;
+      if (b.contains('تم تحويل') && b.contains('لرقم')) isIn = false;
+      if (isIn == null) return null;
 
-    return ParsedSms(
-      type: type,
-      isIn: isIn,
-      amount: amount,
-      fee: 0,
-      phone: phone,
-      opId: '${type.name}-$amount-$phone-${b.hashCode}',
-      raw: b,
-    );
+      final amountMatch = RegExp(r'(?:مبلغ|تحويل)\s+(\d+(?:\.\d+)?)\s*جنيه').firstMatch(b);
+      final amount = double.tryParse(amountMatch?.group(1) ?? '') ?? 0;
+      if (amount <= 0) return null;
+
+      final phoneMatch = RegExp(r'(01\d{9})').firstMatch(b);
+      final phone = phoneMatch?.group(1) ?? '';
+
+      double fee = 0;
+      final feeMatch = RegExp(r'مصاريف الخدمة\s+(\d+(?:\.\d+)?)').firstMatch(b);
+      if (feeMatch != null) fee = double.tryParse(feeMatch.group(1) ?? '0') ?? 0;
+
+      return ParsedSms(
+        type: SmsWalletType.vf,
+        isIn: isIn,
+        amount: amount,
+        fee: fee,
+        phone: phone,
+        customerName: '',
+        opId: '${SmsWalletType.vf.name}-$amount-$phone-${b.hashCode}',
+        raw: b,
+        sender: sender,
+      );
+    }
+
+    return null;
   }
 }
