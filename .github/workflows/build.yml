@@ -129,11 +129,11 @@ jobs:
             cp release.keystore fazlaka_master/android/app/release.keystore
             echo "✅ Reused existing release.keystore"
           else
-            keytool -genkey -v -keystore fazlaka_master/android/app/release.keystore -alias fazlaka -keyalg RSA -keysize 2048 -validity 10000 -storepass Fazlaka123 -keypass Fazlaka123 -dname "CN=Fazlaka, OU=Fazlaka, O=Fazlaka, L=Cairo, ST=Cairo, C=EG"
+            keytool -genkey -v -keystore fazlaka_master/android/app/release.keystore -alias fazlaka -keyalg RSA -keysize 2048 -validity 10000 -storepass ${{ secrets.KEYSTORE_PASSWORD }} -keypass ${{ secrets.KEYSTORE_PASSWORD }} -dname "CN=Fazlaka, OU=Fazlaka, O=Fazlaka, L=Cairo, ST=Cairo, C=EG"
             echo "✅ New Release Keystore Created"
           fi
-          echo "storePassword=Fazlaka123" > fazlaka_master/android/key.properties
-          echo "keyPassword=Fazlaka123" >> fazlaka_master/android/key.properties
+          echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}" > fazlaka_master/android/key.properties
+          echo "keyPassword=${{ secrets.KEYSTORE_PASSWORD }}" >> fazlaka_master/android/key.properties
           echo "keyAlias=fazlaka" >> fazlaka_master/android/key.properties
           echo "storeFile=release.keystore" >> fazlaka_master/android/key.properties
 
@@ -292,7 +292,7 @@ jobs:
 
       - name: Get SHA1 - Release Keystore
         run: |
-          keytool -list -v -keystore fazlaka_master/android/app/release.keystore -alias fazlaka -storepass Fazlaka123 -keypass Fazlaka123 | grep SHA1
+          keytool -list -v -keystore fazlaka_master/android/app/release.keystore -alias fazlaka -storepass ${{ secrets.KEYSTORE_PASSWORD }} -keypass ${{ secrets.KEYSTORE_PASSWORD }} | grep SHA1
 
       - name: Create Release with APK
         uses: softprops/action-gh-release@v2
