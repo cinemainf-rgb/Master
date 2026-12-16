@@ -17,7 +17,7 @@ class SmsAutoSync {
     if (sms.type == SmsWalletType.ip) {
       for (final w in wallets) {
         final n = w.name.toLowerCase();
-        if (n.contains('ip') || n.contains('انستا')) {
+        if (n.contains('ip') || n.contains('انستا') || n.contains('insta')) {
           target = w;
           break;
         }
@@ -27,13 +27,13 @@ class SmsAutoSync {
 
     if (sms.type == SmsWalletType.vf) {
       for (final w in wallets) {
-        if (sms.phone.isNotEmpty && w.name.contains(sms.phone)) {
+        if (sms.phone.isNotEmpty && (w.name.contains(sms.phone) || w.phone.contains(sms.phone))) {
           target = w;
           break;
         }
       }
       target ??= wallets.firstWhere(
-        (w) => !w.name.toLowerCase().contains('ip'),
+        (w) => !w.name.toLowerCase().contains('ip') && !w.name.contains('انستا'),
         orElse: () => wallets.first,
       );
     }
