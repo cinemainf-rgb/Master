@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
+import '../../core/services/language_service.dart';
 import '../../core/theme/page_transitions.dart';
 import '../../data/models/product.dart';
 import '../../data/models/customer.dart';
@@ -32,19 +33,22 @@ class DashboardScreenState extends State<DashboardScreen>
   double _totalAssets = 0.0;
   int _alertsCount = 0;
   List<String> _favorites = [];
+  double _todaySales = 0.0;
+  double _todayExpenses = 0.0;
+  double _todayProfit = 0.0;
 
   late final AnimationController _bgCtrl;
 
   final List<Map<String, dynamic>> _allServicesData = [
-    {'id': 'sales', 'title': 'المبيعات', 'icon': Icons.storefront, 'color': Color(0xFF0F766E), 'screen': const SalesScreen()},
-    {'id': 'wallets', 'title': 'المحافظ', 'icon': Icons.account_balance_wallet, 'color': Color(0xFF0E7490), 'screen': const WalletsScreen()},
-    {'id': 'network', 'title': 'الشبكة', 'icon': Icons.wifi, 'color': Color(0xFF0891B2), 'screen': const NetworkScreen()},
-    {'id': 'machines', 'title': 'المكن', 'icon': Icons.point_of_sale, 'color': Color(0xFF0D9488), 'screen': const MachinesScreen()},
-    {'id': 'customers', 'title': 'العملاء', 'icon': Icons.people, 'color': Color(0xFF155E75), 'screen': const CustomersScreen()},
-    {'id': 'inventory', 'title': 'المخزون', 'icon': Icons.inventory_2, 'color': Color(0xFF0F766E), 'screen': const InventoryScreen()},
-    {'id': 'expenses', 'title': 'المصروفات', 'icon': Icons.money_off, 'color': Color(0xFFBE123C), 'screen': const ExpensesScreen()},
-    {'id': 'reports', 'title': 'التقارير', 'icon': Icons.bar_chart, 'color': Color(0xFF0D9488), 'screen': const ReportsScreen()},
-    {'id': 'audit', 'title': 'سجل التعديلات', 'icon': Icons.history, 'color': Color(0xFF475569), 'screen': const AuditLogScreen()},
+    {'id': 'sales', 'title': 'المبيعات', 'titleEn': 'Sales', 'icon': Icons.storefront, 'color': Color(0xFF0F766E), 'screen': const SalesScreen()},
+    {'id': 'wallets', 'title': 'المحافظ', 'titleEn': 'Wallets', 'icon': Icons.account_balance_wallet, 'color': Color(0xFF0E7490), 'screen': const WalletsScreen()},
+    {'id': 'network', 'title': 'الشبكة', 'titleEn': 'Network', 'icon': Icons.wifi, 'color': Color(0xFF0891B2), 'screen': const NetworkScreen()},
+    {'id': 'machines', 'title': 'المكن', 'titleEn': 'Machines', 'icon': Icons.point_of_sale, 'color': Color(0xFF0D9488), 'screen': const MachinesScreen()},
+    {'id': 'customers', 'title': 'العملاء', 'titleEn': 'Customers', 'icon': Icons.people, 'color': Color(0xFF155E75), 'screen': const CustomersScreen()},
+    {'id': 'inventory', 'title': 'المخزون', 'titleEn': 'Inventory', 'icon': Icons.inventory_2, 'color': Color(0xFF0F766E), 'screen': const InventoryScreen()},
+    {'id': 'expenses', 'title': 'المصروفات', 'titleEn': 'Expenses', 'icon': Icons.money_off, 'color': Color(0xFFBE123C), 'screen': const ExpensesScreen()},
+    {'id': 'reports', 'title': 'التقارير', 'titleEn': 'Reports', 'icon': Icons.bar_chart, 'color': Color(0xFF0D9488), 'screen': const ReportsScreen()},
+    {'id': 'audit', 'title': 'سجل التعديلات', 'titleEn': 'Audit Log', 'icon': Icons.history, 'color': Color(0xFF475569), 'screen': const AuditLogScreen()},
   ];
 
   @override
@@ -67,7 +71,31 @@ class DashboardScreenState extends State<DashboardScreen>
       _totalAssets = DbService.getTotalAssets();
       _alertsCount = DbService.getAlerts().length;
       _favorites = sp.getStringList('fav_services') ?? ['sales', 'network', 'wallets'];
+      _todaySales = _calcTodaySales();
+      _todayExpenses = _calcTodayExpenses();
+      _todayProfit = _todaySales - _todayExpenses;
     });
+  }
+
+  double _calcTodaySales() {
+    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    double total = 0.0;
+    for (final t in Hive.box('transactions').values) {
+      final date = (t['date'] ?? '').toString();
+      if (date.startsWith(today) && t['type'] == 'SALE') {
+        total += (t['amount'] as num?)?.toDouble() ?? 0.0;
+      }
+    }
+    return total;
+  }
+
+  double _calcTodayExpenses() {
+    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    double total = 0.0;
+    for (final e in DbService.getExpenses()) {
+      if (e.date.startsWith(today)) total += e.amount;
+    }
+    return total;
   }
 
   void _showAssetsBreakdown() {
@@ -83,7 +111,7 @@ class DashboardScreenState extends State<DashboardScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('تفاصيل الأصول', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+            Text(LanguageService.tr('تفاصيل الأصول', 'Assets Breakdown'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textDark)),
             const SizedBox(height: 16),
             ...breakdown.entries.map((e) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -91,7 +119,7 @@ class DashboardScreenState extends State<DashboardScreen>
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(e.key, style: const TextStyle(fontSize: 16, color: AppColors.textDark)),
-                  Text('${fmt.format(e.value)} EGP', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+                  Text('${fmt.format(e.value)} ${LanguageService.tr('ج', 'EGP')}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark)),
                 ],
               ),
             )),
@@ -127,7 +155,7 @@ class DashboardScreenState extends State<DashboardScreen>
                 children: [
                   Row(
                     children: [
-                      const Text('بحث', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+                      Text(LanguageService.tr('بحث', 'Search'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark)),
                       const Spacer(),
                       IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(c)),
                     ],
@@ -137,7 +165,7 @@ class DashboardScreenState extends State<DashboardScreen>
                     autofocus: true,
                     onChanged: (v) => setSt(() {}),
                     decoration: InputDecoration(
-                      hintText: 'ابحث عن منتج / عميل / محفظة...',
+                      hintText: LanguageService.tr('ابحث عن منتج / عميل / محفظة...', 'Search product / customer / wallet...'),
                       prefixIcon: const Icon(Icons.search, color: AppColors.primary),
                       filled: true,
                       fillColor: AppColors.cardMint,
@@ -146,14 +174,14 @@ class DashboardScreenState extends State<DashboardScreen>
                   ),
                   const SizedBox(height: 12),
                   if (q.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Text('اكتب اسم منتج أو عميل أو محفظة', style: TextStyle(color: AppColors.textLight)),
+                    Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Text(LanguageService.tr('اكتب اسم منتج أو عميل أو محفظة', 'Type a product, customer or wallet'), style: const TextStyle(color: AppColors.textLight)),
                     )
                   else if (products.isEmpty && customers.isEmpty && wallets.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Text('لا يوجد نتائج', style: TextStyle(color: AppColors.textLight)),
+                    Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Text(LanguageService.tr('لا يوجد نتائج', 'No results'), style: const TextStyle(color: AppColors.textLight)),
                     )
                   else
                     Flexible(
@@ -161,11 +189,11 @@ class DashboardScreenState extends State<DashboardScreen>
                         shrinkWrap: true,
                         children: [
                           if (products.isNotEmpty) ...[
-                            const Align(alignment: Alignment.centerRight, child: Padding(padding: EdgeInsets.only(top: 8, bottom: 4), child: Text('منتجات', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark)))),
+                            Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: Text(LanguageService.tr('منتجات', 'Products'), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark)))),
                             ...products.map((p) => ListTile(
                               leading: const CircleAvatar(backgroundColor: AppColors.cardMint, child: Icon(Icons.inventory_2, color: AppColors.primary)),
                               title: Text(p.name, style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)),
-                              subtitle: Text('سعر: ${p.sellPrice} ج | متاح: ${p.qty}', style: const TextStyle(color: AppColors.textLight)),
+                              subtitle: Text('${LanguageService.tr('سعر:', 'Price:')} ${p.sellPrice} ${LanguageService.tr('ج', 'EGP')} | ${LanguageService.tr('متاح:', 'Available:')} ${p.qty}', style: const TextStyle(color: AppColors.textLight)),
                               onTap: () {
                                 Navigator.pop(c);
                                 Navigator.push(context, SmoothPageRoute(page: const InventoryScreen()));
@@ -173,11 +201,11 @@ class DashboardScreenState extends State<DashboardScreen>
                             )),
                           ],
                           if (customers.isNotEmpty) ...[
-                            const Align(alignment: Alignment.centerRight, child: Padding(padding: EdgeInsets.only(top: 8, bottom: 4), child: Text('عملاء', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark)))),
+                            Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: Text(LanguageService.tr('عملاء', 'Customers'), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark)))),
                             ...customers.map((cu) => ListTile(
                               leading: const CircleAvatar(backgroundColor: AppColors.cardMint, child: Icon(Icons.person, color: AppColors.primary)),
                               title: Text(cu.name, style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)),
-                              subtitle: Text('عليه: ${cu.remaining} ج', style: const TextStyle(color: AppColors.textLight)),
+                              subtitle: Text('${LanguageService.tr('عليه:', 'Owes:')} ${cu.remaining} ${LanguageService.tr('ج', 'EGP')}', style: const TextStyle(color: AppColors.textLight)),
                               onTap: () {
                                 Navigator.pop(c);
                                 Navigator.push(context, SmoothPageRoute(page: const CustomersScreen()));
@@ -185,11 +213,11 @@ class DashboardScreenState extends State<DashboardScreen>
                             )),
                           ],
                           if (wallets.isNotEmpty) ...[
-                            const Align(alignment: Alignment.centerRight, child: Padding(padding: EdgeInsets.only(top: 8, bottom: 4), child: Text('محافظ', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark)))),
+                            Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: Text(LanguageService.tr('محافظ', 'Wallets'), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark)))),
                             ...wallets.map((w) => ListTile(
                               leading: const CircleAvatar(backgroundColor: AppColors.cardMint, child: Icon(Icons.account_balance_wallet, color: AppColors.primary)),
                               title: Text(w.name, style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)),
-                              subtitle: Text('رصيد: ${w.balance} ج', style: const TextStyle(color: AppColors.textLight)),
+                              subtitle: Text('${LanguageService.tr('رصيد:', 'Balance:')} ${w.balance} ${LanguageService.tr('ج', 'EGP')}', style: const TextStyle(color: AppColors.textLight)),
                               onTap: () {
                                 Navigator.pop(c);
                                 Navigator.push(context, SmoothPageRoute(page: const WalletsScreen()));
@@ -333,15 +361,77 @@ class DashboardScreenState extends State<DashboardScreen>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('إجمالي الأصول', style: TextStyle(color: Colors.white70, fontSize: 16)),
+                            Text(LanguageService.tr('إجمالي الأصول', 'Total Assets'), style: const TextStyle(color: Colors.white70, fontSize: 16)),
                             const SizedBox(height: 8),
-                            Text(_hide ? '****' : '${formatter.format(_totalAssets)} EGP', style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
+                            Text(_hide ? '****' : '${formatter.format(_totalAssets)} ${LanguageService.tr('ج', 'EGP')}', style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
                             const SizedBox(height: 8),
                             const Text('Fazlaka Master', style: TextStyle(color: Colors.white70, fontSize: 12)),
                           ],
                         ),
                       ),
                     ),
+                    // كارت الكاش في الدرج
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 16),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.primary.withOpacity(0.3)),
+                      ),
+                      child: Row(
+                        children: [
+                          const CircleAvatar(backgroundColor: AppColors.cardMint, child: Icon(Icons.payments, color: AppColors.primary)),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(LanguageService.tr('الكاش في الدرج', 'Cash in Drawer'), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark, fontSize: 16)),
+                          ),
+                          Text(_hide ? '****' : '${formatter.format(DbService.getCash())} ${LanguageService.tr('ج', 'EGP')}', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 18)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    // كارت ملخص اليوم
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 16),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.primary.withOpacity(0.3)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(LanguageService.tr('ملخص اليوم', 'Today\'s Summary'), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark, fontSize: 16)),
+                          const SizedBox(height: 12),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceAround,
+                            children: [
+                              Column(
+                                children: [
+                                  Text(LanguageService.tr('مبيعات', 'Sales'), style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
+                                  Text(_hide ? '****' : formatter.format(_todaySales), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.success, fontSize: 14)),
+                                ],
+                              ),
+                              Column(
+                                children: [
+                                  Text(LanguageService.tr('مصروفات', 'Expenses'), style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
+                                  Text(_hide ? '****' : formatter.format(_todayExpenses), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.error, fontSize: 14)),
+                                ],
+                              ),
+                              Column(
+                                children: [
+                                  Text(LanguageService.tr('صافي', 'Net'), style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
+                                  Text(_hide ? '****' : formatter.format(_todayProfit), style: TextStyle(fontWeight: FontWeight.bold, color: _todayProfit >= 0 ? AppColors.success : AppColors.error, fontSize: 14)),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: GestureDetector(
@@ -350,7 +440,7 @@ class DashboardScreenState extends State<DashboardScreen>
                           child: TextField(
                             style: const TextStyle(color: AppColors.textDark),
                             decoration: InputDecoration(
-                              hintText: 'ابحث عن منتج / عميل / محفظة...', hintStyle: const TextStyle(color: AppColors.textDark),
+                              hintText: LanguageService.tr('ابحث عن منتج / عميل / محفظة...', 'Search product / customer / wallet...'), hintStyle: const TextStyle(color: AppColors.textDark),
                               prefixIcon: const Icon(Icons.search, color: AppColors.primary), filled: true, fillColor: AppColors.cardMint,
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
                             ),
@@ -363,16 +453,16 @@ class DashboardScreenState extends State<DashboardScreen>
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Row(
                         children: [
-                          _buildBigBtn('الشبكة', Icons.wifi, AppColors.petrolSoft, () async { await Navigator.push(context, SmoothPageRoute(page: const NetworkScreen())); loadData(); }),
+                          _buildBigBtn(LanguageService.tr('الشبكة', 'Network'), Icons.wifi, AppColors.petrolSoft, () async { await Navigator.push(context, SmoothPageRoute(page: const NetworkScreen())); loadData(); }),
                           const SizedBox(width: 12),
-                          _buildBigBtn('المحافظ', Icons.account_balance_wallet, AppColors.primary, () async { await Navigator.push(context, SmoothPageRoute(page: const WalletsScreen())); loadData(); }),
+                          _buildBigBtn(LanguageService.tr('المحافظ', 'Wallets'), Icons.account_balance_wallet, AppColors.primary, () async { await Navigator.push(context, SmoothPageRoute(page: const WalletsScreen())); loadData(); }),
                           const SizedBox(width: 12),
-                          _buildBigBtn('المبيعات', Icons.storefront, AppColors.textDark, () async { await Navigator.push(context, SmoothPageRoute(page: const SalesScreen())); loadData(); }),
+                          _buildBigBtn(LanguageService.tr('المبيعات', 'Sales'), Icons.storefront, AppColors.textDark, () async { await Navigator.push(context, SmoothPageRoute(page: const SalesScreen())); loadData(); }),
                         ],
                       ),
                     ),
                     const SizedBox(height: 24),
-                    const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerRight, child: Text('الفئات المفضلة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark)))),
+                    Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerRight, child: Text(LanguageService.tr('الفئات المفضلة', 'Favorite Services'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark)))),
                     const SizedBox(height: 12),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -392,7 +482,7 @@ class DashboardScreenState extends State<DashboardScreen>
                                 children: [
                                   CircleAvatar(backgroundColor: (s['color'] as Color).withOpacity(0.15), child: Icon(s['icon'], color: s['color'])),
                                   const SizedBox(height: 8),
-                                  Text(s['title'], style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark, fontSize: 12)),
+                                  Text(LanguageService.tr(s['title'] ?? '', s['titleEn'] ?? s['title'] ?? ''), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark, fontSize: 12)),
                                 ],
                               ),
                             ),
