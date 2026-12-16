@@ -54,29 +54,21 @@ jobs:
           APP_KTS="fazlaka_master/android/app/build.gradle.kts"
           APP_BUILD="fazlaka_master/android/app/build.gradle"
           if [ -f "$SETTINGS_KTS" ]; then
-            echo "Found settings.gradle.kts"
             if ! grep -q "google-services" "$SETTINGS_KTS"; then
               sed -i 's/plugins {/plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false/' "$SETTINGS_KTS"
-              echo "✅ Added to settings.gradle.kts"
             fi
           elif [ -f "$SETTINGS" ]; then
-            echo "Found settings.gradle"
             if ! grep -q "google-services" "$SETTINGS"; then
               sed -i 's/plugins {/plugins {\n    id "com.google.gms.google-services" version "4.4.2" apply false/' "$SETTINGS"
-              echo "✅ Added to settings.gradle"
             fi
           fi
           if [ -f "$APP_KTS" ]; then
-            echo "Found app/build.gradle.kts"
             if ! grep -q "google-services" "$APP_KTS"; then
               sed -i 's/plugins {/plugins {\n    id("com.google.gms.google-services")/' "$APP_KTS"
-              echo "✅ Applied in app/build.gradle.kts"
             fi
           elif [ -f "$APP_BUILD" ]; then
-            echo "Found app/build.gradle"
             if ! grep -q "google-services" "$APP_BUILD"; then
               sed -i 's/plugins {/plugins {\n    id "com.google.gms.google-services"/' "$APP_BUILD"
-              echo "✅ Applied in app/build.gradle"
             fi
           fi
 
@@ -127,23 +119,21 @@ jobs:
         run: |
           if [ -f "release.keystore" ]; then
             cp release.keystore fazlaka_master/android/app/release.keystore
-            echo "✅ Reused existing release.keystore"
           else
             keytool -genkey -v -keystore fazlaka_master/android/app/release.keystore -alias fazlaka -keyalg RSA -keysize 2048 -validity 10000 -storepass ${{ secrets.KEYSTORE_PASSWORD }} -keypass ${{ secrets.KEYSTORE_PASSWORD }} -dname "CN=Fazlaka, OU=Fazlaka, O=Fazlaka, L=Cairo, ST=Cairo, C=EG"
-            echo "✅ New Release Keystore Created"
           fi
           echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}" > fazlaka_master/android/key.properties
           echo "keyPassword=${{ secrets.KEYSTORE_PASSWORD }}" >> fazlaka_master/android/key.properties
           echo "keyAlias=fazlaka" >> fazlaka_master/android/key.properties
           echo "storeFile=release.keystore" >> fazlaka_master/android/key.properties
 
-      - name: Fix Android Manifest (Permissions & Label)
+      - name: Fix Android Manifest
         run: |
           MANIFEST="fazlaka_master/android/app/src/main/AndroidManifest.xml"
           sed -i 's/android:label="[^"]*"/android:label="FAZLAKA"/' "$MANIFEST"
           sed -i '/<application/i \    <uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>\n    <uses-permission android:name="android.permission.USE_FINGERPRINT"/>\n    <uses-permission android:name="android.permission.BLUETOOTH"/>\n    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"/>\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>\n    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"/>\n    <uses-permission android:name="android.permission.READ_SMS"/>\n    <uses-permission android:name="android.permission.RECEIVE_SMS"/>\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>\n    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>' "$MANIFEST"
 
-      - name: Fix MainActivity (Biometrics + Battery + SMS Channels)
+      - name: Fix MainActivity
         run: |
           MAIN_FILE=$(find fazlaka_master/android/app/src/main/kotlin -name "MainActivity.kt")
           if [ -n "$MAIN_FILE" ]; then
@@ -223,13 +213,12 @@ jobs:
               }
           }
           EOF
-            echo "✅ MainActivity patched successfully."
           else
             echo "❌ MainActivity not found!"
             exit 1
           fi
 
-      - name: Add SMS Broadcast Receiver
+      - name: Add SMS Receiver
         run: |
           RECEIVER_FILE="fazlaka_master/android/app/src/main/kotlin/$(grep -oP 'package \K.*' $(find fazlaka_master/android/app/src/main/kotlin -name 'MainActivity.kt') | tr '.' '/')/SmsReceiver.kt"
           cat > "$RECEIVER_FILE" << 'EOF'
@@ -267,21 +256,14 @@ jobs:
           MANIFEST="fazlaka_master/android/app/src/main/AndroidManifest.xml"
           if ! grep -q "SmsReceiver" "$MANIFEST"; then
             sed -i 's|</application>|        <receiver android:name=".SmsReceiver" android:exported="true">\n            <intent-filter android:priority="999">\n                <action android:name="android.provider.Telephony.SMS_RECEIVED" />\n            </intent-filter>\n        </receiver>\n    </application>|' "$MANIFEST"
-            echo "✅ SmsReceiver registered inside application"
-          else
-            echo "⚠️ SmsReceiver already registered"
           fi
 
-      - name: Setup App Icon from app_icon.png
+      - name: Setup App Icon
         run: |
           cd fazlaka_master
           if [ -f "assets/images/app_icon.png" ]; then
-            echo "Found app_icon.png - generating icon"
             flutter pub get
             dart run flutter_launcher_icons
-            echo "✅ App icon generated"
-          else
-            echo "⚠️ app_icon.png NOT FOUND - using old icon, build continues"
           fi
 
       - name: Build APK
@@ -290,7 +272,7 @@ jobs:
           flutter pub get
           flutter build apk --release
 
-      - name: Get SHA1 - Release Keystore
+      - name: Get SHA1
         run: |
           keytool -list -v -keystore fazlaka_master/android/app/release.keystore -alias fazlaka -storepass ${{ secrets.KEYSTORE_PASSWORD }} -keypass ${{ secrets.KEYSTORE_PASSWORD }} | grep SHA1
 
