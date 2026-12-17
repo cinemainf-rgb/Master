@@ -1,17 +1,16 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
-import 'dart:math';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:audioplayers/audioplayers.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/mikrotik_service.dart';
 import '../../core/services/printer_service.dart';
-import '../../core/services/db_service.dart';
 import '../../core/services/language_service.dart';
 import '../../core/services/secure_storage_service.dart';
-import '../../data/models/net_card.dart';
+import 'network_login_view.dart';
+import 'network_active_tab.dart';
+import 'network_cards_tab.dart';
+import 'network_create_tab.dart';
 
 class NetworkScreen extends StatefulWidget {
   const NetworkScreen({super.key});
@@ -28,45 +27,25 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
   final _userCtrl = TextEditingController(text: 'admin');
   final _passCtrl = TextEditingController();
 
-  String _profile = '20';
-  int _count = 1;
-  List<String> _created = [];
-  String _msg = '';
-  bool _busy = false;
-
-  bool _isCustom = false;
-  final _customPriceCtrl = TextEditingController();
-  final _customQuotaCtrl = TextEditingController();
-  final _customDaysCtrl = TextEditingController();
-  String _lastPrice = '20';
-  String _lastQuota = '2';
-  String _lastDays = '3';
-
   List<Map<String, dynamic>> _activeUsers = [];
   List<Map<String, dynamic>> _allUsers = [];
 
-  String _searchActive = '';
-  String _searchCards = '';
-  String _cardsFilter = 'all'; // all | active | expired
   String _healthText = 'CPU: --';
   Timer? _routerTimer;
   bool _wasDisconnected = false;
   final _player = AudioPlayer();
 
   late TabController _tabController;
-  late AnimationController _anim;
 
   @override
   void initState() {
     super.initState();
-    _anim = AnimationController(vsync: this, duration: const Duration(seconds: 8))..repeat(reverse: true);
     _tabController = TabController(length: 3, vsync: this, initialIndex: 2);
     _loadSavedCredentials();
   }
 
   @override
   void dispose() {
-    _anim.dispose();
     _tabController.dispose();
     _routerTimer?.cancel();
     _player.dispose();
@@ -81,24 +60,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     }
     return true;
   }
-
-  BoxDecoration _glass({Color? color}) => BoxDecoration(
-    color: color ?? AppColors.cardMint2,
-    borderRadius: BorderRadius.circular(16),
-    border: Border.all(color: AppColors.primary.withOpacity(0.25)),
-  );
-
-  InputDecoration _field(String label, {IconData? icon}) => InputDecoration(
-    labelText: label,
-    labelStyle: const TextStyle(color: AppColors.petrolSoft, fontWeight: FontWeight.bold),
-    prefixIcon: icon != null ? Icon(icon, color: AppColors.primaryDark) : null,
-    filled: true,
-    fillColor: Colors.white.withOpacity(0.65),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: AppColors.primary.withOpacity(0.35))),
-    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: AppColors.primary.withOpacity(0.35))),
-    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.primaryDark, width: 1.6)),
-  );
 
   Future<void> _playCardSound() async {
     try { await _player.play(AssetSource('sounds/success.mp3')); } catch (_) {}
@@ -123,107 +84,19 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
       } catch (_) {
         if (!_wasDisconnected && mounted) {
           _wasDisconnected = true;
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('الراوتر فصل!', 'Router disconnected!')), backgroundColor: Colors.red));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(LanguageService.tr('الراوتر فصل!', 'Router disconnected!')), backgroundColor: Colors.red),
+          );
         }
       }
     });
   }
 
-  Map<String, dynamic> _cardRemaining(Map<String, dynamic> u) {
-    final limitBytes = double.tryParse('${u['limit-bytes-total'] ?? 0}') ?? 0;
-    final bytesOut = double.tryParse('${u['bytes-out'] ?? 0}') ?? 0;
-    final bytesIn = double.tryParse('${u['bytes-in'] ?? 0}') ?? 0;
-    final used = bytesIn + bytesOut;
-    final remainingGB = limitBytes > 0 ? (limitBytes - used) / 1073741824 : 0.0;
-    final limitUptime = _parseUptime('${u['limit-uptime'] ?? ''}');
-    final uptime = _parseUptime('${u['uptime'] ?? ''}');
-    final remainingDays = limitUptime > 0 ? ((limitUptime - uptime) / 86400).ceil() : 0;
-    return {
-      'remainingGB': remainingGB < 0 ? 0.0 : remainingGB,
-      'usedGB': used / 1073741824,
-      'remainingDays': remainingDays < 0 ? 0 : remainingDays,
-    };
-  }
-
-  int _parseUptime(String s) {
-    if (s.isEmpty) return 0;
-    int total = 0;
-    for (final m in RegExp(r'(\d+)([dhms])').allMatches(s)) {
-      final v = int.parse(m.group(1)!);
-      if (m.group(2) == 'd') total += v * 86400;
-      if (m.group(2) == 'h') total += v * 3600;
-      if (m.group(2) == 'm') total += v * 60;
-      if (m.group(2) == 's') total += v;
-    }
-    return total;
-  }
-
-  Future<void> _shareCardWhatsApp({required String number, required String price, required String quota, required String validity}) async {
-    final msg = 'FAZLAKA WIFI\n'
-        '${LanguageService.tr('رقم الكارت', 'Card Number')}: $number\n'
-        '${LanguageService.tr('السعر', 'Price')}: $price\n'
-        '${LanguageService.tr('الباقة', 'Quota')}: $quota\n'
-        '${LanguageService.tr('الصلاحية', 'Validity')}: $validity\n'
-        '${LanguageService.tr('للتفعيل: افتح الواي فاي واكتب رقم الكارت فقط.', 'To activate: connect to WiFi and enter the card number.')}';
-    try {
-      await Share.share(msg);
-    } catch (_) {
-      final uri = Uri.parse('https://wa.me/?text=${Uri.encodeComponent(msg)}');
-      if (await canLaunchUrl(uri)) await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
-
-  String _priceForCard(Map<String, dynamic> u) {
-    final p = '${u['profile'] ?? ''}';
-    if (p == '20' || p == '50' || p == '100' || p == '200') return p;
-    return '';
-  }
-
-  String _quotaForCard(Map<String, dynamic> u) {
-    final limit = double.tryParse('${u['limit-bytes-total'] ?? 0}') ?? 0;
-    if (limit > 0) return (limit / 1073741824).toStringAsFixed(0);
-    return '';
-  }
-
-  int _daysForCard(Map<String, dynamic> u) {
-    final up = _parseUptime('${u['limit-uptime'] ?? ''}');
-    return up > 0 ? (up / 86400).ceil() : 0;
-  }
-
-  void _showCardDetails(Map<String, dynamic> u) {
-    final name = '${u['name'] ?? ''}';
-    final r = _cardRemaining(u);
-    final price = _priceForCard(u);
-    final quota = _quotaForCard(u);
-    final days = _daysForCard(u);
-    showDialog(context: context, builder: (_) => AlertDialog(
-      backgroundColor: AppColors.cardMint2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: Text('${LanguageService.tr('كارت', 'Card')} $name', style: const TextStyle(color: AppColors.textDark)),
-      content: Text(
-        '${LanguageService.tr('فاضل', 'Remaining')}: ${(r['remainingGB'] as double).toStringAsFixed(2)} GB\n'
-        '${LanguageService.tr('فاضل', 'Remaining')}: ${r['remainingDays']} ${LanguageService.tr('يوم', 'days')}\n'
-        '${LanguageService.tr('استهلك', 'Used')}: ${(r['usedGB'] as double).toStringAsFixed(2)} GB',
-        style: const TextStyle(color: AppColors.petrolSoft),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () {
-            Navigator.pop(context);
-            _shareCardWhatsApp(number: name, price: price, quota: '${quota}GB', validity: '$days ${LanguageService.tr('يوم', 'days')}');
-          },
-          child: Text(LanguageService.tr('واتساب', 'WhatsApp'), style: const TextStyle(color: AppColors.primaryDark)),
-        ),
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(LanguageService.tr('تمام', 'OK'), style: const TextStyle(color: AppColors.textDark))),
-      ],
-    ));
-  }
-
   Future<void> _disconnectAll() async {
     final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(
-      backgroundColor: AppColors.cardMint2,
-      title: Text(LanguageService.tr('فصل الكل؟', 'Disconnect all?'), style: const TextStyle(color: AppColors.textDark)),
-      content: Text(LanguageService.tr('هتفصل كل المتصلين دلوقتي', 'All active users will be disconnected'), style: const TextStyle(color: AppColors.petrolSoft)),
+      backgroundColor: Colors.white,
+      title: Text(LanguageService.tr('فصل الكل؟', 'Disconnect all?')),
+      content: Text(LanguageService.tr('هتفصل كل المتصلين دلوقتي', 'All active users will be disconnected')),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: Text(LanguageService.tr('لا', 'No'))),
         TextButton(onPressed: () => Navigator.pop(context, true), child: Text(LanguageService.tr('اه افصل', 'Yes'), style: const TextStyle(color: Colors.red))),
@@ -242,9 +115,9 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
 
   Future<void> _rebootRouter() async {
     final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(
-      backgroundColor: AppColors.cardMint2,
-      title: Text(LanguageService.tr('إعادة تشغيل الراوتر؟', 'Reboot router?'), style: const TextStyle(color: AppColors.textDark)),
-      content: Text(LanguageService.tr('الراوتر هيفصل دقيقتين ويرجع', 'Router will be back in 2 minutes'), style: const TextStyle(color: AppColors.petrolSoft)),
+      backgroundColor: Colors.white,
+      title: Text(LanguageService.tr('إعادة تشغيل الراوتر؟', 'Reboot router?')),
+      content: Text(LanguageService.tr('الراوتر هيفصل دقيقتين ويرجع', 'Router will be back in 2 minutes')),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: Text(LanguageService.tr('لا', 'No'))),
         TextButton(onPressed: () => Navigator.pop(context, true), child: Text(LanguageService.tr('اه', 'Yes'), style: const TextStyle(color: Colors.orange))),
@@ -315,81 +188,17 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     if (mounted) setState(() => _isLoading = false);
   }
 
-  Future<void> _deleteExpired() async {
-    setState(() => _isLoading = true);
-    int deleted = 0;
-    for (var user in _allUsers) {
-      final isDisabled = (user['disabled'] ?? 'false') == 'true';
-      final id = user['.id']?.toString() ?? '';
-      if (isDisabled && id.isNotEmpty) {
-        try {
-          await MikrotikService().removeUser(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, id);
-          deleted++;
-        } catch (_) {}
-      }
-    }
-    await _fetchData();
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${LanguageService.tr('تم حذف', 'Deleted')} $deleted ${LanguageService.tr('كارت منتهي ✅', 'expired cards ✅')}'), backgroundColor: AppColors.success));
-  }
-
-  Widget _buildLoginView() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(color: AppColors.primary.withOpacity(0.18), shape: BoxShape.circle, border: Border.all(color: AppColors.primary.withOpacity(0.4))),
-            child: const Icon(Icons.router, size: 64, color: AppColors.primaryDark),
-          ),
-          const SizedBox(height: 20),
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: _glass(),
-            child: Column(children: [
-              TextField(controller: _hostCtrl, decoration: _field('Server IP', icon: Icons.language)),
-              const SizedBox(height: 16),
-              TextField(controller: _userCtrl, decoration: _field(LanguageService.tr('اسم المستخدم', 'Username'), icon: Icons.person)),
-              const SizedBox(height: 16),
-              TextField(controller: _passCtrl, obscureText: true, decoration: _field(LanguageService.tr('كلمة السر', 'Password'), icon: Icons.lock)),
-            ]),
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity, height: 52,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-              onPressed: _isLoading ? null : _doLogin,
-              child: _isLoading ? const CircularProgressIndicator(color: Colors.white) : Text(LanguageService.tr('دخول / CONNECT', 'CONNECT'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity, height: 48,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.primaryDark), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-              onPressed: _saveCredentials,
-              icon: const Icon(Icons.save, color: AppColors.primaryDark),
-              label: Text(LanguageService.tr('حفظ البيانات', 'Save Credentials'), style: const TextStyle(color: AppColors.textDark, fontSize: 15, fontWeight: FontWeight.bold)),
-            ),
-          ),
-          if (_connectionMsg.isNotEmpty) Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Text(_connectionMsg, style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildMainView() {
     return Column(
       children: [
-        // هيدر صغير وأنيق
         Container(
           margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: _glass(),
+          decoration: BoxDecoration(
+            color: AppColors.cardMint2,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.primary.withOpacity(0.25)),
+          ),
           child: Column(
             children: [
               Row(
@@ -417,7 +226,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
             ],
           ),
         ),
-        // تابات
         Container(
           margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(color: AppColors.cardMint2, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.primary.withOpacity(0.25))),
@@ -442,9 +250,12 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
               : TabBarView(
                   controller: _tabController,
                   children: [
-                    _buildActiveTab(),
-                    _buildAllCardsTab(),
-                    _buildCreateTab(),
+                    NetworkActiveTab(activeUsers: _activeUsers, allUsers: _allUsers, host: _hostCtrl.text.trim(), user: _userCtrl.text.trim(), pass: _passCtrl.text, onRefresh: _fetchData),
+                    NetworkCardsTab(allUsers: _allUsers, onRefresh: _fetchData, host: _hostCtrl.text.trim(), user: _userCtrl.text.trim(), pass: _passCtrl.text),
+                    NetworkCreateTab(host: _hostCtrl.text.trim(), user: _userCtrl.text.trim(), pass: _passCtrl.text, onCreated: (cards, price, quota, days) {
+                      _playCardSound();
+                      _fetchData();
+                    }),
                   ],
                 ),
         ),
@@ -458,11 +269,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
       borderRadius: BorderRadius.circular(20),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: color.withOpacity(0.08),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: color.withOpacity(0.4)),
-        ),
+        decoration: BoxDecoration(color: color.withOpacity(0.08), borderRadius: BorderRadius.circular(20), border: Border.all(color: color.withOpacity(0.4))),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -471,328 +278,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
             Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color)),
           ],
         ),
-      ),
-    );
-  }
-
-  // ===== تاب المتصلين الآن =====
-  Widget _buildActiveTab() {
-    final filtered = _searchActive.isEmpty
-        ? _activeUsers
-        : _activeUsers.where((u) {
-            final name = '${u['user'] ?? u['name'] ?? ''}'.toLowerCase();
-            final ip = '${u['address'] ?? ''}'.toLowerCase();
-            final q = _searchActive.toLowerCase();
-            return name.contains(q) || ip.contains(q);
-          }).toList();
-
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: TextField(
-            decoration: _field(LanguageService.tr('ابحث بالاسم أو IP...', 'Search by name or IP...'), icon: Icons.search),
-            onChanged: (v) => setState(() => _searchActive = v),
-          ),
-        ),
-        Expanded(
-          child: filtered.isEmpty
-              ? Center(child: Text(LanguageService.tr('لا يوجد متصلين حالياً', 'No active users'), style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)))
-              : ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1, color: Colors.black12),
-                  itemBuilder: (c, i) {
-                    final u = filtered[i];
-                    final name = '${u['user'] ?? u['name'] ?? 'Unknown'}';
-                    final match = _allUsers.where((x) => '${x['name']}' == name).toList();
-                    final rem = match.isNotEmpty ? _cardRemaining(match.first) : {'remainingGB': 0.0, 'usedGB': 0.0};
-                    final usedGB = rem['usedGB'] as double;
-                    return ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                      leading: const CircleAvatar(radius: 18, backgroundColor: Color(0xFFD0F5E9), child: Icon(Icons.wifi, color: AppColors.primaryDark, size: 18)),
-                      title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark, fontSize: 14)),
-                      subtitle: Text(
-                        'IP: ${u['address']}  •  ${LanguageService.tr('استهلك', 'Used')}: ${usedGB.toStringAsFixed(2)}GB  •  ${LanguageService.tr('فاضل', 'Left')}: ${(rem['remainingGB'] as double).toStringAsFixed(2)}GB',
-                        style: const TextStyle(color: AppColors.petrolSoft, fontSize: 11),
-                      ),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.logout, color: Colors.red, size: 20),
-                        onPressed: () async {
-                          final id = u['.id']?.toString() ?? '';
-                          if (id.isNotEmpty) {
-                            await MikrotikService().kickUser(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, id);
-                            _fetchData();
-                          }
-                        },
-                      ),
-                    );
-                  },
-                ),
-        ),
-      ],
-    );
-  }
-
-  // ===== تاب كل الكروت =====
-  Widget _buildAllCardsTab() {
-    final filtered = _allUsers.where((u) {
-      final isDis = (u['disabled'] ?? 'false') == 'true';
-      if (_cardsFilter == 'active' && isDis) return false;
-      if (_cardsFilter == 'expired' && !isDis) return false;
-      if (_searchCards.isNotEmpty) {
-        final n = '${u['name'] ?? ''}'.toLowerCase();
-        return n.contains(_searchCards.toLowerCase());
-      }
-      return true;
-    }).toList();
-
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: TextField(
-            decoration: _field(LanguageService.tr('ابحث برقم الكارت...', 'Search by card number...'), icon: Icons.search),
-            onChanged: (v) => setState(() => _searchCards = v),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(
-            children: [
-              _filterChip(LanguageService.tr('الكل', 'All'), 'all'),
-              const SizedBox(width: 6),
-              _filterChip(LanguageService.tr('شغال', 'Active'), 'active'),
-              const SizedBox(width: 6),
-              _filterChip(LanguageService.tr('منتهي', 'Expired'), 'expired'),
-              const Spacer(),
-              TextButton.icon(
-                onPressed: _deleteExpired,
-                icon: const Icon(Icons.delete_sweep, size: 16, color: Colors.red),
-                label: Text(LanguageService.tr('حذف المنتهي', 'Delete Expired'), style: const TextStyle(fontSize: 11, color: Colors.red)),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: filtered.isEmpty
-              ? Center(child: Text(LanguageService.tr('لا يوجد كروت', 'No cards'), style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)))
-              : ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1, color: Colors.black12),
-                  itemBuilder: (c, i) {
-                    final u = filtered[i];
-                    final isDis = (u['disabled'] ?? 'false') == 'true';
-                    final r = _cardRemaining(u);
-                    final name = '${u['name'] ?? ''}';
-                    return ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                      leading: CircleAvatar(
-                        radius: 18,
-                        backgroundColor: isDis ? Colors.red.withOpacity(0.15) : AppColors.primary.withOpacity(0.15),
-                        child: Icon(Icons.card_membership, color: isDis ? Colors.red : AppColors.primaryDark, size: 18),
-                      ),
-                      title: Text(name, style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold, fontSize: 14)),
-                      subtitle: Text(
-                        '${isDis ? LanguageService.tr('منتهي', 'Expired') : LanguageService.tr('شغال', 'Active')}  •  ${LanguageService.tr('فاضل', 'Left')}: ${(r['remainingGB'] as double).toStringAsFixed(2)}GB  •  ${r['remainingDays']} ${LanguageService.tr('يوم', 'd')}',
-                        style: TextStyle(color: isDis ? Colors.red : AppColors.primaryDark, fontSize: 11),
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.share, color: AppColors.primaryDark, size: 20),
-                            tooltip: LanguageService.tr('مشاركة واتساب', 'Share WhatsApp'),
-                            onPressed: () {
-                              _shareCardWhatsApp(
-                                number: name,
-                                price: _priceForCard(u),
-                                quota: '${_quotaForCard(u)}GB',
-                                validity: '${_daysForCard(u)} ${LanguageService.tr('يوم', 'days')}',
-                              );
-                            },
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.info_outline, color: AppColors.primaryDark, size: 20),
-                            onPressed: () => _showCardDetails(u),
-                          ),
-                        ],
-                      ),
-                      onTap: () => _showCardDetails(u),
-                    );
-                  },
-                ),
-        ),
-      ],
-    );
-  }
-
-  Widget _filterChip(String label, String value) {
-    final active = _cardsFilter == value;
-    return GestureDetector(
-      onTap: () => setState(() => _cardsFilter = value),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: active ? AppColors.primary : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.primary.withOpacity(0.4)),
-        ),
-        child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: active ? Colors.white : AppColors.textDark)),
-      ),
-    );
-  }
-
-  // ===== تاب إنشاء كروت =====
-  Widget _buildCreateTab() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: _glass(),
-            child: Column(
-              children: [
-                Text(LanguageService.tr('اختر فئة الكارت', 'Choose Card Category'), style: const TextStyle(color: AppColors.textDark, fontSize: 15, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 12),
-                // الأرقام بترتيب صحيح حسب اتجاه اللغة (20 أولاً)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: ['20', '50', '100', '200'].map((p) => Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: GestureDetector(
-                        onTap: () => setState(() { _profile = p; _isCustom = false; }),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: !_isCustom && _profile == p ? AppColors.primary : Colors.white.withOpacity(0.6),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: AppColors.primary.withOpacity(0.4)),
-                          ),
-                          child: Text(p, style: TextStyle(color: !_isCustom && _profile == p ? Colors.white : AppColors.textDark, fontWeight: FontWeight.bold, fontSize: 15)),
-                        ),
-                      ),
-                    ),
-                  )).toList(),
-                ),
-                const SizedBox(height: 10),
-                GestureDetector(
-                  onTap: () => setState(() => _isCustom = !_isCustom),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    decoration: BoxDecoration(
-                      color: _isCustom ? AppColors.primary : Colors.white.withOpacity(0.6),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppColors.primaryDark),
-                    ),
-                    child: Text(LanguageService.tr('باقة مخصوص', 'Custom Package'), textAlign: TextAlign.center, style: TextStyle(color: _isCustom ? Colors.white : AppColors.textDark, fontWeight: FontWeight.bold, fontSize: 14)),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                if (_isCustom) ...[
-                  TextField(controller: _customPriceCtrl, keyboardType: TextInputType.number, decoration: _field(LanguageService.tr('السعر', 'Price'))),
-                  const SizedBox(height: 8),
-                  TextField(controller: _customQuotaCtrl, keyboardType: TextInputType.number, decoration: _field(LanguageService.tr('الجيجا', 'Quota (GB)'))),
-                  const SizedBox(height: 8),
-                  TextField(controller: _customDaysCtrl, keyboardType: TextInputType.number, decoration: _field(LanguageService.tr('الأيام', 'Days'))),
-                  const SizedBox(height: 8),
-                ] else ...[
-                  Text('${quotaFor(_profile)} ${LanguageService.tr('جيجا', 'GB')} - ${daysForProfile(_profile)} ${LanguageService.tr('يوم', 'days')}', style: const TextStyle(color: AppColors.petrolSoft, fontSize: 12, fontWeight: FontWeight.bold)),
-                ],
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text('${LanguageService.tr('عدد الكروت', 'Count')}:', style: const TextStyle(color: AppColors.textDark, fontSize: 13, fontWeight: FontWeight.bold)),
-                    const SizedBox(width: 12),
-                    // الزائد على اليمين والناقص على الشمال في العربي (Row بيتقلب تلقائياً مع Directionality)
-                    IconButton(icon: const Icon(Icons.add_circle, color: AppColors.primaryDark), onPressed: () => setState(() => _count++)),
-                    Text('$_count', style: const TextStyle(color: AppColors.textDark, fontSize: 18, fontWeight: FontWeight.bold)),
-                    IconButton(icon: const Icon(Icons.remove_circle, color: Colors.red), onPressed: () { if (_count > 1) setState(() => _count--); }),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity, height: 46,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                    onPressed: _busy ? null : _create,
-                    child: Text(_busy ? '...' : LanguageService.tr('إنشاء', 'Create'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          // زراير الطباعة والطابعة جنب بعض
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.primaryDark), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), padding: const EdgeInsets.symmetric(vertical: 12)),
-                  onPressed: _print,
-                  icon: const Icon(Icons.print, color: AppColors.textDark, size: 18),
-                  label: Text(LanguageService.tr('طباعة', 'Print'), style: const TextStyle(color: AppColors.textDark, fontSize: 14, fontWeight: FontWeight.bold)),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.cardMint, foregroundColor: AppColors.textDark, side: const BorderSide(color: AppColors.primaryDark), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), padding: const EdgeInsets.symmetric(vertical: 12)),
-                  onPressed: _pickPrinter,
-                  icon: const Icon(Icons.bluetooth, color: AppColors.primaryDark, size: 18),
-                  label: Text(
-                    PrinterService.printerName == 'غير متصلة' ? LanguageService.tr('الطابعة', 'Printer') : PrinterService.printerName,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (_msg.isNotEmpty) Text(_msg, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark)),
-          if (_created.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: _glass(),
-              child: Column(
-                children: [
-                  Align(alignment: Alignment.centerRight, child: Text(LanguageService.tr('الكروت الجاهزة', 'Generated Cards'), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark))),
-                  const SizedBox(height: 6),
-                  ..._created.map((c) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Column(
-                      children: [
-                        const Text('FAZLAKA', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: 2, color: AppColors.textDark)),
-                        Text(c, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textDark)),
-                        Text('${LanguageService.tr('السعر', 'Price')}: $_lastPrice  |  ${LanguageService.tr('الباقة', 'Quota')}: ${_lastQuota}GB  |  ${LanguageService.tr('الصلاحية', 'Validity')}: $_lastDays ${LanguageService.tr('يوم', 'days')}', style: const TextStyle(color: AppColors.petrolSoft, fontSize: 11)),
-                        const SizedBox(height: 4),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            TextButton.icon(
-                              onPressed: () => _shareCardWhatsApp(number: c, price: _lastPrice, quota: '${_lastQuota}GB', validity: '$_lastDays ${LanguageService.tr('يوم', 'days')}'),
-                              icon: const Icon(Icons.share, size: 16, color: AppColors.primaryDark),
-                              label: Text(LanguageService.tr('واتساب', 'WhatsApp'), style: const TextStyle(fontSize: 12, color: AppColors.primaryDark)),
-                            ),
-                          ],
-                        ),
-                        const Divider(),
-                      ],
-                    ),
-                  )),
-                ],
-              ),
-            ),
-          ],
-        ],
       ),
     );
   }
@@ -815,104 +300,16 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
             ]
           ],
         ),
-        body: _isConnected ? _buildMainView() : _buildLoginView(),
+        body: _isConnected ? _buildMainView() : NetworkLoginView(
+          hostCtrl: _hostCtrl,
+          userCtrl: _userCtrl,
+          passCtrl: _passCtrl,
+          isLoading: _isLoading,
+          connectionMsg: _connectionMsg,
+          onLogin: _doLogin,
+          onSave: _saveCredentials,
+        ),
       ),
     );
-  }
-
-  Future<void> _pickPrinter() async {
-    bool ok = await PrinterService.pickAndConnect();
-    if (ok) {
-      setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('تم الاتصال بالطابعة', 'Printer connected'))));
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('تعذر الاتصال', 'Connection failed'))));
-    }
-  }
-
-  Future<void> _create() async {
-    String effProfile;
-    String effPrice;
-    String effQuota;
-    int effDays;
-    String effBytes;
-
-    if (_isCustom) {
-      if (_customPriceCtrl.text.trim().isEmpty || _customQuotaCtrl.text.trim().isEmpty || _customDaysCtrl.text.trim().isEmpty) {
-        setState(() => _msg = LanguageService.tr('اكتب السعر والجيجا والأيام', 'Enter price, quota, and days'));
-        return;
-      }
-      effProfile = 'custom';
-      effPrice = _customPriceCtrl.text.trim();
-      effQuota = _customQuotaCtrl.text.trim();
-      effDays = int.tryParse(_customDaysCtrl.text.trim()) ?? 30;
-      effBytes = (double.parse(effQuota) * 1024 * 1024 * 1024).toInt().toString();
-    } else {
-      effProfile = _profile;
-      effPrice = _profile;
-      effQuota = quotaFor(_profile);
-      effDays = daysForProfile(_profile);
-      effBytes = bytesFor(_profile);
-    }
-
-    setState(() { _busy = true; _msg = ''; _created = []; });
-    try {
-      final rnd = Random();
-      final names = <String>[];
-      for (int i = 0; i < _count; i++) {
-        names.add('${1000000 + rnd.nextInt(9000000)}');
-      }
-      final todayStr = DateTime.now().toIso8601String().substring(0, 10);
-
-      for (final name in names) {
-        final res = await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/add', ['=name=$name', '=password=', '=profile=$effProfile', '=server=all', '=comment=created:$todayStr']);
-        if (res.any((m) => m['__type__'] == '!trap')) throw Exception('create failed');
-
-        final check = await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/print');
-        final found = check.where((m) => m['name'] == name).toList();
-        if (found.isEmpty) throw Exception('not found');
-
-        final id = found.first['.id']?.toString() ?? '';
-        if (id.isNotEmpty) {
-          await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/set', ['=numbers=$id', '=limit-uptime=${effDays}d', '=limit-bytes-total=$effBytes']);
-        }
-
-        final card = NetCard(
-          id: DateTime.now().millisecondsSinceEpoch.toString() + name,
-          username: name,
-          password: '',
-          profile: effProfile,
-          date: todayStr,
-        );
-        await DbService.saveNetCard(card);
-      }
-
-      final sellErr = await DbService.sellNetCard(double.parse(effPrice) * _count);
-      if (sellErr != null) throw Exception(sellErr);
-
-      setState(() {
-        _created = names;
-        _msg = '${LanguageService.tr('تم إنشاء', 'Created')} $_count ${LanguageService.tr('كارت بنجاح', 'cards successfully')}';
-        _lastPrice = effPrice;
-        _lastQuota = effQuota;
-        _lastDays = effDays.toString();
-      });
-      _playCardSound();
-      _fetchData();
-    } catch (_) {
-      setState(() => _msg = LanguageService.tr('تعذر إنشاء الكارت، تأكد من اتصال الراوتر', 'Failed to create card, check router'));
-    }
-    setState(() => _busy = false);
-  }
-
-  Future<void> _print() async {
-    if (_created.isEmpty) {
-      setState(() => _msg = LanguageService.tr('أنشئ كارت أولاً', 'Create a card first'));
-      return;
-    }
-    for (final num in _created) {
-      await PrinterService.printNetCard(num, _lastPrice, _lastQuota, '$_lastDays ${LanguageService.tr('يوم', 'days')}');
-    }
-    setState(() => _msg = LanguageService.tr('تمت الطباعة', 'Printed'));
   }
 }
