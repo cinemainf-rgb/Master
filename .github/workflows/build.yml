@@ -115,6 +115,36 @@ jobs:
           print("✅ Release signing fixed")
           PY
 
+      - name: Enable Core Library Desugaring
+        run: |
+          python3 << 'PY'
+          import pathlib
+
+          p = pathlib.Path("fazlaka_master/android/app/build.gradle.kts")
+          text = p.read_text()
+
+          if "isCoreLibraryDesugaringEnabled" not in text:
+              text = text.replace(
+                  "compileOptions {",
+                  """compileOptions {
+              isCoreLibraryDesugaringEnabled = true
+              sourceCompatibility = JavaVersion.VERSION_17
+              targetCompatibility = JavaVersion.VERSION_17""",
+                  1
+              )
+
+          if "coreLibraryDesugaring" not in text:
+              text = text.replace(
+                  "dependencies {",
+                  """dependencies {
+              coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")""",
+                  1
+              )
+
+          p.write_text(text)
+          print("✅ Core library desugaring enabled")
+          PY
+
       - name: Create Release Keystore
         run: |
           if [ -f "release.keystore" ]; then
