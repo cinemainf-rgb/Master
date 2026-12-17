@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
+import '../../core/services/language_service.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -15,9 +16,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('التنبيهات')),
+      appBar: AppBar(title: Text(LanguageService.tr('التنبيهات', 'Notifications'))),
       body: alerts.isEmpty
-          ? const Center(child: Text('لا يوجد تنبيهات حالياً ✅', style: TextStyle(color: AppColors.textLight, fontSize: 16)))
+          ? Center(child: Text(LanguageService.tr('لا يوجد تنبيهات حالياً ✅', 'No notifications currently ✅'), style: const TextStyle(color: AppColors.textLight, fontSize: 16)))
           : ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: alerts.length,
