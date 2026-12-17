@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
+import '../../core/services/language_service.dart';
 import '../../data/models/audit_log.dart';
 
 class AuditLogScreen extends StatefulWidget {
@@ -19,9 +20,9 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('سجل التعديلات')),
+      appBar: AppBar(title: Text(LanguageService.tr('سجل التعديلات', 'Audit Log'))),
       body: _logs.isEmpty
-          ? const Center(child: Text('لا يوجد تعديلات مسجلة', style: TextStyle(color: AppColors.textLight)))
+          ? Center(child: Text(LanguageService.tr('لا يوجد تعديلات مسجلة', 'No changes recorded'), style: const TextStyle(color: AppColors.textLight)))
           : ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: _logs.length,
