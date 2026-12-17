@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
+import '../../core/services/language_service.dart';
 import '../../data/models/expense.dart';
 
 class ExpensesScreen extends StatefulWidget {
@@ -34,30 +35,28 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('إضافة مصروف جديد', style: TextStyle(color: AppColors.primary)),
+        title: Text(LanguageService.tr('إضافة مصروف جديد', 'Add New Expense'), style: const TextStyle(color: AppColors.primary)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'بند المصروف')),
+            TextField(controller: titleCtrl, decoration: InputDecoration(labelText: LanguageService.tr('بند المصروف', 'Expense Title'))),
             const SizedBox(height: 12),
-            TextField(controller: amountCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ')),
+            TextField(controller: amountCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: LanguageService.tr('المبلغ', 'Amount'))),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء', style: TextStyle(color: Colors.grey))),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(LanguageService.tr('إلغاء', 'Cancel'), style: const TextStyle(color: Colors.grey))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
             onPressed: () async {
               if (titleCtrl.text.isEmpty || amountCtrl.text.isEmpty) return;
               double amount = double.tryParse(amountCtrl.text) ?? 0;
-
               final newExpense = Expense(
                 id: DateTime.now().millisecondsSinceEpoch.toString(),
                 title: titleCtrl.text,
                 amount: amount,
                 date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
               );
-
               final err = await DbService.addExpense(newExpense);
               if (err != null) {
                 if (context.mounted) {
@@ -65,11 +64,10 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                 }
                 return;
               }
-
               _loadData();
               if (context.mounted) Navigator.pop(context);
             },
-            child: const Text('حفظ', style: TextStyle(color: Colors.white)),
+            child: Text(LanguageService.tr('حفظ', 'Save'), style: const TextStyle(color: Colors.white)),
           )
         ],
       ),
@@ -78,12 +76,12 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final formatter = NumberFormat.currency(symbol: 'ج', decimalDigits: 0, locale: 'ar_EG');
+    final formatter = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0, locale: 'en_US');
     final total = _expenses.fold(0.0, (sum, e) => sum + e.amount);
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('المصروفات')),
+      appBar: AppBar(title: Text(LanguageService.tr('المصروفات', 'Expenses'))),
       floatingActionButton: FloatingActionButton(
         backgroundColor: AppColors.primary,
         onPressed: _showAddExpenseDialog,
@@ -99,7 +97,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('إجمالي المصروفات', style: TextStyle(color: Colors.white70, fontSize: 16)),
+                Text(LanguageService.tr('إجمالي المصروفات', 'Total Expenses'), style: const TextStyle(color: Colors.white70, fontSize: 16)),
                 const SizedBox(height: 8),
                 Text(formatter.format(total), style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold)),
               ],
@@ -107,7 +105,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           ),
           Expanded(
             child: _expenses.isEmpty
-                ? const Center(child: Text('لا يوجد مصروفات', style: TextStyle(color: AppColors.textLight)))
+                ? Center(child: Text(LanguageService.tr('لا يوجد مصروفات', 'No expenses'), style: const TextStyle(color: AppColors.textLight)))
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     itemCount: _expenses.length,
