@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/services/language_service.dart';
 import '../../core/theme/page_transitions.dart';
 import '../sales/sales_screen.dart';
 import '../wallets/wallets_screen.dart';
@@ -22,16 +23,16 @@ class ServicesScreen extends StatefulWidget {
 class _ServicesScreenState extends State<ServicesScreen> {
   List<String> _favorites = [];
   final List<Map<String, dynamic>> _allServices = [
-    {'id': 'sales', 'title': 'المبيعات', 'icon': Icons.storefront, 'color': Colors.green, 'page': const SalesScreen()},
-    {'id': 'wallets', 'title': 'المحافظ', 'icon': Icons.account_balance_wallet, 'color': Colors.purple, 'page': const WalletsScreen()},
-    {'id': 'network', 'title': 'الشبكة', 'icon': Icons.wifi, 'color': Colors.cyan, 'page': const NetworkScreen()},
-    {'id': 'machines', 'title': 'المكن', 'icon': Icons.point_of_sale, 'color': Colors.orange, 'page': const MachinesScreen()},
-    {'id': 'customers', 'title': 'العملاء', 'icon': Icons.people, 'color': Colors.blue, 'page': const CustomersScreen()},
-    {'id': 'inventory', 'title': 'المخزون', 'icon': Icons.inventory_2, 'color': Colors.teal, 'page': const InventoryScreen()},
-    {'id': 'expenses', 'title': 'المصروفات', 'icon': Icons.money_off, 'color': Colors.redAccent, 'page': const ExpensesScreen()},
-    {'id': 'reports', 'title': 'التقارير', 'icon': Icons.bar_chart, 'color': Colors.amber, 'page': const ReportsScreen()},
-    {'id': 'audit', 'title': 'سجل التعديلات', 'icon': Icons.history, 'color': Colors.blueGrey, 'page': const AuditLogScreen()},
-    {'id': 'settings', 'title': 'الإعدادات', 'icon': Icons.settings, 'color': Colors.grey, 'page': const SettingsScreen()},
+    {'id': 'sales', 'title': 'المبيعات', 'titleEn': 'Sales', 'icon': Icons.storefront, 'color': Colors.green, 'page': const SalesScreen()},
+    {'id': 'wallets', 'title': 'المحافظ', 'titleEn': 'Wallets', 'icon': Icons.account_balance_wallet, 'color': Colors.purple, 'page': const WalletsScreen()},
+    {'id': 'network', 'title': 'الشبكة', 'titleEn': 'Network', 'icon': Icons.wifi, 'color': Colors.cyan, 'page': const NetworkScreen()},
+    {'id': 'machines', 'title': 'المكن', 'titleEn': 'Machines', 'icon': Icons.point_of_sale, 'color': Colors.orange, 'page': const MachinesScreen()},
+    {'id': 'customers', 'title': 'العملاء', 'titleEn': 'Customers', 'icon': Icons.people, 'color': Colors.blue, 'page': const CustomersScreen()},
+    {'id': 'inventory', 'title': 'المخزون', 'titleEn': 'Inventory', 'icon': Icons.inventory_2, 'color': Colors.teal, 'page': const InventoryScreen()},
+    {'id': 'expenses', 'title': 'المصروفات', 'titleEn': 'Expenses', 'icon': Icons.money_off, 'color': Colors.redAccent, 'page': const ExpensesScreen()},
+    {'id': 'reports', 'title': 'التقارير', 'titleEn': 'Reports', 'icon': Icons.bar_chart, 'color': Colors.amber, 'page': const ReportsScreen()},
+    {'id': 'audit', 'title': 'سجل التعديلات', 'titleEn': 'Audit Log', 'icon': Icons.history, 'color': Colors.blueGrey, 'page': const AuditLogScreen()},
+    {'id': 'settings', 'title': 'الإعدادات', 'titleEn': 'Settings', 'icon': Icons.settings, 'color': Colors.grey, 'page': const SettingsScreen()},
   ];
 
   @override
@@ -70,7 +71,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
           children: [
             Image.asset('assets/images/logo.png', height: 30),
             const SizedBox(width: 8),
-            const Text('كل الخدمات'),
+            Text(LanguageService.tr('كل الخدمات', 'All Services')),
           ],
         ),
       ),
@@ -110,7 +111,11 @@ class _ServicesScreenState extends State<ServicesScreen> {
                           child: Icon(service['icon'], color: service['color'], size: 28),
                         ),
                         const SizedBox(height: 12),
-                        Text(service['title'], textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 13)),
+                        Text(
+                          LanguageService.tr(service['title'], service['titleEn'] ?? service['title']),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 13),
+                        ),
                       ],
                     ),
                   ),
