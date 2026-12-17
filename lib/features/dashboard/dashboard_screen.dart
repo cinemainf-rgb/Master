@@ -9,9 +9,6 @@ import '../../core/services/language_service.dart';
 import '../../core/services/privacy_service.dart';
 import '../../core/services/theme_service.dart';
 import '../../core/theme/page_transitions.dart';
-import '../../data/models/product.dart';
-import '../../data/models/customer.dart';
-import '../../data/models/wallet.dart';
 import '../auth/lock_screen.dart';
 import '../network/network_screen.dart';
 import '../wallets/wallets_screen.dart';
@@ -23,6 +20,8 @@ import '../expenses/expenses_screen.dart';
 import '../audit/audit_log_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../reports/reports_screen.dart';
+import 'dashboard_assets_sheet.dart';
+import 'dashboard_search_sheet.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -103,147 +102,6 @@ class DashboardScreenState extends State<DashboardScreen>
     return total;
   }
 
-  void _showAssetsBreakdown() {
-    final breakdown = DbService.getAssetsBreakdown();
-    final fmt = NumberFormat('#,##0', 'en_US');
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: ThemeService.bg(context),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (c) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(LanguageService.tr('تفاصيل الأصول', 'Assets Breakdown'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: ThemeService.text(context))),
-            const SizedBox(height: 16),
-            ...breakdown.entries.map((e) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(e.key, style: TextStyle(fontSize: 16, color: ThemeService.text(context))),
-                  Text(
-                    PrivacyService.hide.value || _hide ? '****' : '${fmt.format(e.value)} ${LanguageService.tr('ج', 'EGP')}',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: ThemeService.text(context)),
-                  ),
-                ],
-              ),
-            )),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _openSearch() {
-    final searchCtrl = TextEditingController();
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: ThemeService.bg(context),
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (c) {
-        return StatefulBuilder(
-          builder: (context, setSt) {
-            final q = searchCtrl.text.trim();
-
-            final products = q.isEmpty ? <Product>[] : DbService.searchProducts(q);
-            final customers = q.isEmpty ? <Customer>[] : DbService.searchCustomers(q);
-            final wallets = q.isEmpty ? <Wallet>[] : DbService.searchWallets(q);
-
-            return Padding(
-              padding: EdgeInsets.only(
-                left: 16, right: 16, top: 16,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      Text(LanguageService.tr('بحث', 'Search'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark)),
-                      const Spacer(),
-                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(c)),
-                    ],
-                  ),
-                  TextField(
-                    controller: searchCtrl,
-                    autofocus: true,
-                    onChanged: (v) => setSt(() {}),
-                    decoration: InputDecoration(
-                      hintText: LanguageService.tr('ابحث عن منتج / عميل / محفظة...', 'Search product / customer / wallet...'),
-                      prefixIcon: const Icon(Icons.search, color: AppColors.primary),
-                      filled: true,
-                      fillColor: AppColors.cardMint,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (q.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Text(LanguageService.tr('اكتب اسم منتج أو عميل أو محفظة', 'Type a product, customer or wallet'), style: const TextStyle(color: AppColors.textLight)),
-                    )
-                  else if (products.isEmpty && customers.isEmpty && wallets.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Text(LanguageService.tr('لا يوجد نتائج', 'No results'), style: const TextStyle(color: AppColors.textLight)),
-                    )
-                  else
-                    Flexible(
-                      child: ListView(
-                        shrinkWrap: true,
-                        children: [
-                          if (products.isNotEmpty) ...[
-                            Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: Text(LanguageService.tr('منتجات', 'Products'), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark)))),
-                            ...products.map((p) => ListTile(
-                              leading: const CircleAvatar(backgroundColor: AppColors.cardMint, child: Icon(Icons.inventory_2, color: AppColors.primary)),
-                              title: Text(p.name, style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)),
-                              subtitle: Text('${LanguageService.tr('سعر:', 'Price:')} ${p.sellPrice} ${LanguageService.tr('ج', 'EGP')} | ${LanguageService.tr('متاح:', 'Available:')} ${p.qty}', style: const TextStyle(color: AppColors.textLight)),
-                              onTap: () {
-                                Navigator.pop(c);
-                                Navigator.push(context, SmoothPageRoute(page: const InventoryScreen()));
-                              },
-                            )),
-                          ],
-                          if (customers.isNotEmpty) ...[
-                            Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: Text(LanguageService.tr('عملاء', 'Customers'), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark)))),
-                            ...customers.map((cu) => ListTile(
-                              leading: const CircleAvatar(backgroundColor: AppColors.cardMint, child: Icon(Icons.person, color: AppColors.primary)),
-                              title: Text(cu.name, style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)),
-                              subtitle: Text('${LanguageService.tr('عليه:', 'Owes:')} ${cu.remaining} ${LanguageService.tr('ج', 'EGP')}', style: const TextStyle(color: AppColors.textLight)),
-                              onTap: () {
-                                Navigator.pop(c);
-                                Navigator.push(context, SmoothPageRoute(page: const CustomersScreen()));
-                              },
-                            )),
-                          ],
-                          if (wallets.isNotEmpty) ...[
-                            Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: Text(LanguageService.tr('محافظ', 'Wallets'), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark)))),
-                            ...wallets.map((w) => ListTile(
-                              leading: const CircleAvatar(backgroundColor: AppColors.cardMint, child: Icon(Icons.account_balance_wallet, color: AppColors.primary)),
-                              title: Text(w.name, style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)),
-                              subtitle: Text('${LanguageService.tr('رصيد:', 'Balance:')} ${w.balance} ${LanguageService.tr('ج', 'EGP')}', style: const TextStyle(color: AppColors.textLight)),
-                              onTap: () {
-                                Navigator.pop(c);
-                                Navigator.push(context, SmoothPageRoute(page: const WalletsScreen()));
-                              },
-                            )),
-                          ],
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final formatter = NumberFormat('#,##0', 'en_US');
@@ -320,13 +178,13 @@ class DashboardScreenState extends State<DashboardScreen>
                                 child: ClipRRect(borderRadius: BorderRadius.circular(50), child: Image.asset('assets/images/logo.png', height: 35, width: 35, fit: BoxFit.cover)),
                               ),
                               const SizedBox(width: 12),
-                              const Text('Fazlaka', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+                              Text('Fazlaka', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: ThemeService.text(context))),
                             ],
                           ),
                           Row(
                             children: [
                               IconButton(
-                                icon: const Icon(Icons.logout, color: AppColors.textDark),
+                                icon: Icon(Icons.logout, color: ThemeService.text(context)),
                                 onPressed: () async {
                                   await DbService.setAppLocked(true);
                                   if (context.mounted) {
@@ -334,11 +192,14 @@ class DashboardScreenState extends State<DashboardScreen>
                                   }
                                 },
                               ),
-                              IconButton(icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: AppColors.textDark), onPressed: () => setState(() => _hide = !_hide)),
+                              IconButton(
+                                icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: ThemeService.text(context)),
+                                onPressed: () => setState(() => _hide = !_hide),
+                              ),
                               Stack(
                                 children: [
                                   IconButton(
-                                    icon: const Icon(Icons.notifications, color: AppColors.textDark, size: 28),
+                                    icon: Icon(Icons.notifications, color: ThemeService.text(context), size: 28),
                                     onPressed: () async {
                                       await Navigator.push(context, SmoothPageRoute(page: const NotificationsScreen()));
                                       loadData();
@@ -357,7 +218,7 @@ class DashboardScreenState extends State<DashboardScreen>
                       ),
                     ),
                     GestureDetector(
-                      onTap: _showAssetsBreakdown,
+                      onTap: () => DashboardAssetsSheet.show(context, _hide),
                       child: Container(
                         margin: const EdgeInsets.all(16),
                         width: double.infinity,
@@ -382,31 +243,6 @@ class DashboardScreenState extends State<DashboardScreen>
                         ),
                       ),
                     ),
-                    // الكاش في الدرج
-                    Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 16),
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: ThemeService.card(context),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: ThemeService.border(context)),
-                      ),
-                      child: Row(
-                        children: [
-                          const CircleAvatar(backgroundColor: AppColors.cardMint, child: Icon(Icons.payments, color: AppColors.primary)),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(LanguageService.tr('الكاش في الدرج', 'Cash in Drawer'), style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context), fontSize: 16)),
-                          ),
-                          Text(
-                            isHide ? '****' : '${formatter.format(DbService.getCash())} ${LanguageService.tr('ج', 'EGP')}',
-                            style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 18),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    // ملخص اليوم
                     Container(
                       margin: const EdgeInsets.symmetric(horizontal: 16),
                       padding: const EdgeInsets.all(16),
@@ -450,13 +286,16 @@ class DashboardScreenState extends State<DashboardScreen>
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: GestureDetector(
-                        onTap: _openSearch,
+                        onTap: () => DashboardSearchSheet.show(context),
                         child: AbsorbPointer(
                           child: TextField(
-                            style: const TextStyle(color: AppColors.textDark),
+                            style: TextStyle(color: ThemeService.text(context)),
                             decoration: InputDecoration(
-                              hintText: LanguageService.tr('ابحث عن منتج / عميل / محفظة...', 'Search product / customer / wallet...'), hintStyle: const TextStyle(color: AppColors.textDark),
-                              prefixIcon: const Icon(Icons.search, color: AppColors.primary), filled: true, fillColor: AppColors.cardMint,
+                              hintText: LanguageService.tr('ابحث عن منتج / عميل / محفظة...', 'Search product / customer / wallet...'),
+                              hintStyle: const TextStyle(color: AppColors.textLight),
+                              prefixIcon: const Icon(Icons.search, color: AppColors.primary),
+                              filled: true,
+                              fillColor: ThemeService.card(context),
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
                             ),
                           ),
