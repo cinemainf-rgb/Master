@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/language_service.dart';
+import '../../core/services/theme_service.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../services/services_screen.dart';
 import '../reports/reports_screen.dart';
@@ -18,55 +19,62 @@ class _MainNavScreenState extends State<MainNavScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isEn = LanguageService.isEnglish.value;
-    final items = [
-      BottomNavigationBarItem(icon: const Icon(Icons.home_filled), label: LanguageService.tr('الرئيسية', 'Home')),
-      BottomNavigationBarItem(icon: const Icon(Icons.grid_view_rounded), label: LanguageService.tr('خدمات', 'Services')),
-      BottomNavigationBarItem(icon: const Icon(Icons.bar_chart_rounded), label: LanguageService.tr('تقارير', 'Reports')),
-      BottomNavigationBarItem(icon: const Icon(Icons.person), label: LanguageService.tr('الحساب', 'Account')),
-    ];
-    return WillPopScope(
-      onWillPop: () async {
-        if (_currentIndex != 0) {
-          setState(() => _currentIndex = 0);
-          _dashboardKey.currentState?.loadData();
-          return false;
-        }
-        return true;
-      },
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        body: IndexedStack(
-          index: _currentIndex,
-          children: [
-            DashboardScreen(key: _dashboardKey),
-            const ServicesScreen(),
-            const ReportsScreen(),
-            const SettingsScreen(),
-          ],
-        ),
-        bottomNavigationBar: Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -5))],
-          ),
-          child: SafeArea(
-            child: BottomNavigationBar(
-              currentIndex: _currentIndex,
-              backgroundColor: Colors.white,
-              selectedItemColor: AppColors.primary,
-              unselectedItemColor: Colors.grey,
-              type: BottomNavigationBarType.fixed,
-              elevation: 0,
-              onTap: (index) {
-                setState(() => _currentIndex = isEn ? index : 3 - index);
-                _dashboardKey.currentState?.loadData();
-              },
-              items: isEn ? items : items.reversed.toList(),
+    return ValueListenableBuilder<bool>(
+      valueListenable: LanguageService.isEnglish,
+      builder: (context, isEn, _) {
+        final pages = [
+          DashboardScreen(key: _dashboardKey),
+          const ServicesScreen(),
+          const ReportsScreen(),
+          const SettingsScreen(),
+        ];
+
+        final items = [
+          BottomNavigationBarItem(icon: const Icon(Icons.home_filled), label: LanguageService.tr('الرئيسية', 'Home')),
+          BottomNavigationBarItem(icon: const Icon(Icons.grid_view_rounded), label: LanguageService.tr('خدمات', 'Services')),
+          BottomNavigationBarItem(icon: const Icon(Icons.bar_chart_rounded), label: LanguageService.tr('تقارير', 'Reports')),
+          BottomNavigationBarItem(icon: const Icon(Icons.person), label: LanguageService.tr('الحساب', 'Account')),
+        ];
+
+        return WillPopScope(
+          onWillPop: () async {
+            if (_currentIndex != 0) {
+              setState(() => _currentIndex = 0);
+              _dashboardKey.currentState?.loadData();
+              return false;
+            }
+            return true;
+          },
+          child: Scaffold(
+            backgroundColor: ThemeService.bg(context),
+            body: IndexedStack(
+              index: _currentIndex,
+              children: pages,
+            ),
+            bottomNavigationBar: Container(
+              decoration: BoxDecoration(
+                color: ThemeService.card(context),
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -5))],
+              ),
+              child: SafeArea(
+                child: BottomNavigationBar(
+                  currentIndex: _currentIndex,
+                  backgroundColor: ThemeService.card(context),
+                  selectedItemColor: AppColors.primary,
+                  unselectedItemColor: Colors.grey,
+                  type: BottomNavigationBarType.fixed,
+                  elevation: 0,
+                  onTap: (index) {
+                    setState(() => _currentIndex = index);
+                    _dashboardKey.currentState?.loadData();
+                  },
+                  items: items,
+                ),
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
