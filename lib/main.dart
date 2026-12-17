@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'core/constants/app_colors.dart';
+import 'core/services/auto_backup_service.dart';
 import 'core/services/db_service.dart';
 import 'core/services/language_service.dart';
+import 'core/services/notification_service.dart';
 import 'core/services/privacy_service.dart';
 import 'core/services/theme_service.dart';
 import 'features/auth/lock_screen.dart';
@@ -12,6 +14,9 @@ void main() async {
   await LanguageService.init();
   await ThemeService.init();
   await PrivacyService.init();
+  await NotificationService.init();
+  AutoBackupService.checkAndRun();
+  NotificationService.checkAndNotify();
   runApp(const FazlakaApp());
 }
 
