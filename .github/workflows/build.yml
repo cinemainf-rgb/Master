@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest-4-cores
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -307,6 +307,13 @@ jobs:
             flutter pub get
             dart run flutter_launcher_icons
           fi
+
+      - name: Reduce Gradle Memory
+        run: |
+          echo "org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=512m" >> fazlaka_master/android/gradle.properties
+          echo "org.gradle.daemon=false" >> fazlaka_master/android/gradle.properties
+          echo "org.gradle.parallel=false" >> fazlaka_master/android/gradle.properties
+          echo "org.gradle.caching=false" >> fazlaka_master/android/gradle.properties
 
       - name: Build APK
         run: |
