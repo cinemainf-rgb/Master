@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/language_service.dart';
+import '../../core/services/theme_service.dart';
 import '../../data/models/product.dart';
 import '../../widgets/barcode_scanner.dart';
 import 'sales_checkout_dialog.dart';
@@ -82,7 +83,7 @@ class _SalesScreenState extends State<SalesScreen> {
       builder: (c) => StatefulBuilder(
         builder: (context, setSt) {
           return AlertDialog(
-            backgroundColor: Colors.white,
+            backgroundColor: ThemeService.card(context),
             title: Text(LanguageService.tr('اختر السيريالات', 'Select Serials')),
             content: SizedBox(
               width: double.maxFinite,
@@ -115,7 +116,7 @@ class _SalesScreenState extends State<SalesScreen> {
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                               decoration: BoxDecoration(
-                                color: isSelected ? AppColors.primary : Colors.white,
+                                color: isSelected ? AppColors.primary : ThemeService.card(context),
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(color: AppColors.primary),
                               ),
@@ -186,9 +187,9 @@ class _SalesScreenState extends State<SalesScreen> {
     final filtered = _products.where((p) => p.name.contains(_search) || p.barcode.contains(_search)).toList();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: ThemeService.bg(context),
       appBar: AppBar(
-        title: Text(LanguageService.tr('الكاشير', 'Cashier')),
+        title: Text(LanguageService.tr('الكاشير', 'Cashier'), style: TextStyle(color: ThemeService.text(context))),
         actions: [
           IconButton(
             icon: const Icon(Icons.assignment_return, color: AppColors.primary, size: 28),
@@ -205,8 +206,16 @@ class _SalesScreenState extends State<SalesScreen> {
         Padding(
           padding: const EdgeInsets.all(12),
           child: TextField(
+            style: TextStyle(color: ThemeService.text(context)),
             onChanged: (v) => setState(() => _search = v),
-            decoration: InputDecoration(hintText: LanguageService.tr('بحث بالاسم أو الباركود...', 'Search by name or barcode...'), prefixIcon: const Icon(Icons.search))
+            decoration: InputDecoration(
+              hintText: LanguageService.tr('بحث بالاسم أو الباركود...', 'Search by name or barcode...'),
+              hintStyle: TextStyle(color: ThemeService.textLight(context)),
+              prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: ThemeService.card(context),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: ThemeService.border(context))),
+            ),
           ),
         ),
         Expanded(child: GridView.builder(
@@ -219,13 +228,13 @@ class _SalesScreenState extends State<SalesScreen> {
             return InkWell(
               onTap: () => _addToCart(p),
               child: Container(
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.black12)),
+                decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(16), border: Border.all(color: ThemeService.border(context))),
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                   const Icon(Icons.inventory_2, size: 32, color: AppColors.primary),
                   const SizedBox(height: 8),
-                  Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
+                  Text(p.name, style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context))),
                   Text(fmt.format(p.sellPrice), style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.bold)),
-                  Text('${LanguageService.tr('متاح:', 'Available:')} $qty', style: const TextStyle(fontSize: 11, color: AppColors.textLight)),
+                  Text('${LanguageService.tr('متاح:', 'Available:')} $qty', style: TextStyle(fontSize: 11, color: ThemeService.textLight(context))),
                 ]),
               ),
             );
