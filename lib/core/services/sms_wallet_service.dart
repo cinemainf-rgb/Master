@@ -7,6 +7,8 @@ class ParsedSms {
   final double fee;
   final String phone;
   final String customerName;
+  final String walletPhone;
+  final double? walletBalance;
   final String opId;
   final String raw;
   final String sender;
@@ -18,6 +20,8 @@ class ParsedSms {
     required this.fee,
     required this.phone,
     required this.customerName,
+    required this.walletPhone,
+    required this.walletBalance,
     required this.opId,
     required this.raw,
     required this.sender,
@@ -45,6 +49,9 @@ class SmsWalletService {
         customerName = m?.group(1)?.replaceAll('*', '').trim() ?? '';
       }
 
+      final txIdMatch = RegExp(r'مرجعي\s+(\d+)').firstMatch(b);
+      final txId = txIdMatch?.group(1) ?? b.hashCode.toString();
+
       return ParsedSms(
         type: SmsWalletType.ip,
         isIn: isIn,
@@ -52,7 +59,9 @@ class SmsWalletService {
         fee: 0,
         phone: '',
         customerName: customerName,
-        opId: '${SmsWalletType.ip.name}-$amount-${customerName.hashCode}-${b.hashCode}',
+        walletPhone: '',
+        walletBalance: null,
+        opId: '${SmsWalletType.ip.name}-$txId',
         raw: b,
         sender: sender,
       );
@@ -70,21 +79,40 @@ class SmsWalletService {
       final amount = double.tryParse(amountMatch?.group(1) ?? '') ?? 0;
       if (amount <= 0) return null;
 
-      final phoneMatch = RegExp(r'(01\d{9})').firstMatch(b);
-      final phone = phoneMatch?.group(1) ?? '';
+      String customerPhone = '';
+      String walletPhone = '';
+
+      if (isIn) {
+        final fromMatch = RegExp(r'من رقم\s+(01\d{9})').firstMatch(b);
+        customerPhone = fromMatch?.group(1) ?? '';
+        final walletMatch = RegExp(r'على رقم محفظتك\s+(01\d{9})').firstMatch(b);
+        walletPhone = walletMatch?.group(1) ?? '';
+      } else {
+        final toMatch = RegExp(r'لرقم\s+(01\d{9})').firstMatch(b);
+        customerPhone = toMatch?.group(1) ?? '';
+      }
 
       double fee = 0;
       final feeMatch = RegExp(r'مصاريف الخدمة\s+(\d+(?:\.\d+)?)').firstMatch(b);
       if (feeMatch != null) fee = double.tryParse(feeMatch.group(1) ?? '0') ?? 0;
+
+      double? walletBalance;
+      final balMatch = RegExp(r'رصيد حسابك في فودافون كاش الحالي\s+(\d+(?:\.\d+)?)').firstMatch(b);
+      if (balMatch != null) walletBalance = double.tryParse(balMatch.group(1) ?? '');
+
+      final txIdMatch = RegExp(r'رقم العملية:\s*(\d+)').firstMatch(b);
+      final txId = txIdMatch?.group(1) ?? b.hashCode.toString();
 
       return ParsedSms(
         type: SmsWalletType.vf,
         isIn: isIn,
         amount: amount,
         fee: fee,
-        phone: phone,
+        phone: customerPhone,
         customerName: '',
-        opId: '${SmsWalletType.vf.name}-$amount-$phone-${b.hashCode}',
+        walletPhone: walletPhone,
+        walletBalance: walletBalance,
+        opId: '${SmsWalletType.vf.name}-$txId',
         raw: b,
         sender: sender,
       );
