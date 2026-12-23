@@ -4,6 +4,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/language_service.dart';
+import '../../core/services/theme_service.dart';
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
@@ -39,9 +40,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
     double netIncome = totalProfits - expenses;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: ThemeService.bg(context),
       appBar: AppBar(
-        title: Text(LanguageService.tr('التقارير والأرباح', 'Reports & Profits'), style: const TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(LanguageService.tr('التقارير والأرباح', 'Reports & Profits'), style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context))),
         actions: [
           IconButton(
             icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: AppColors.primary),
@@ -122,15 +123,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ThemeService.card(context),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.black12)
+        border: Border.all(color: ThemeService.border(context))
       ),
       child: Row(
         children: [
           CircleAvatar(backgroundColor: color.withOpacity(0.1), child: Icon(icon, color: color)),
           const SizedBox(width: 16),
-          Expanded(child: Text(title, style: const TextStyle(color: AppColors.primary, fontSize: 16, fontWeight: FontWeight.bold))),
+          Expanded(child: Text(title, style: TextStyle(color: ThemeService.text(context), fontSize: 16, fontWeight: FontWeight.bold))),
           Text(hide ? '****' : formatter.format(value), style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 18)),
         ],
       ),
@@ -141,9 +142,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
     showDialog(
       context: context,
       builder: (c) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: ThemeService.card(c),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(LanguageService.tr('تقفيل الشهر', 'Close Month'), style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+        title: Text(LanguageService.tr('تقفيل الشهر', 'Close Month'), style: TextStyle(color: ThemeService.text(c), fontWeight: FontWeight.bold)),
         content: Text(LanguageService.tr('هل أنت متأكد؟\nهيتم تصفير الأرباح والمصروفات والحركات لبدء شهر جديد. الفلوس في الخزنة والمحافظ هتفضل زي ما هي.', 'Are you sure?\nProfits, expenses and transactions will be cleared for a new month. Cash and wallets remain.')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: Text(LanguageService.tr('إلغاء', 'Cancel'), style: const TextStyle(color: Colors.grey))),
