@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/language_service.dart';
+import '../../core/services/theme_service.dart';
 import '../../data/models/expense.dart';
 
 class ExpensesScreen extends StatefulWidget {
@@ -29,11 +30,10 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   void _showAddExpenseDialog() {
     final titleCtrl = TextEditingController();
     final amountCtrl = TextEditingController();
-
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: ThemeService.card(context),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(LanguageService.tr('إضافة مصروف جديد', 'Add New Expense'), style: const TextStyle(color: AppColors.primary)),
         content: Column(
@@ -59,9 +59,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               );
               final err = await DbService.addExpense(newExpense);
               if (err != null) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.error));
-                }
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.error));
                 return;
               }
               _loadData();
@@ -80,13 +78,9 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     final total = _expenses.fold(0.0, (sum, e) => sum + e.amount);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(LanguageService.tr('المصروفات', 'Expenses'))),
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: AppColors.primary,
-        onPressed: _showAddExpenseDialog,
-        child: const Icon(Icons.add, color: Colors.white),
-      ),
+      backgroundColor: ThemeService.bg(context),
+      appBar: AppBar(title: Text(LanguageService.tr('المصروفات', 'Expenses'), style: TextStyle(color: ThemeService.text(context)))),
+      floatingActionButton: FloatingActionButton(backgroundColor: AppColors.primary, onPressed: _showAddExpenseDialog, child: const Icon(Icons.add, color: Colors.white)),
       body: Column(
         children: [
           Container(
@@ -105,7 +99,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           ),
           Expanded(
             child: _expenses.isEmpty
-                ? Center(child: Text(LanguageService.tr('لا يوجد مصروفات', 'No expenses'), style: const TextStyle(color: AppColors.textLight)))
+                ? Center(child: Text(LanguageService.tr('لا يوجد مصروفات', 'No expenses'), style: TextStyle(color: ThemeService.textLight(context))))
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     itemCount: _expenses.length,
@@ -114,7 +108,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                       return Container(
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.black12)),
+                        decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(16), border: Border.all(color: ThemeService.border(context))),
                         child: Row(
                           children: [
                             CircleAvatar(backgroundColor: AppColors.error.withOpacity(0.1), child: const Icon(Icons.money_off, color: AppColors.error)),
@@ -123,8 +117,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(e.title, style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 16)),
-                                  Text(e.date, style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
+                                  Text(e.title, style: TextStyle(color: ThemeService.text(context), fontWeight: FontWeight.bold, fontSize: 16)),
+                                  Text(e.date, style: TextStyle(color: ThemeService.textLight(context), fontSize: 12)),
                                 ],
                               ),
                             ),
