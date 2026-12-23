@@ -56,3 +56,65 @@ class DashboardSearchSheet {
                   ),
                   const SizedBox(height: 12),
                   if (q.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Text(LanguageService.tr('اكتب اسم منتج أو عميل أو محفظة', 'Type a product, customer or wallet'), style: TextStyle(color: AppColors.textLight)),
+                    )
+                  else if (products.isEmpty && customers.isEmpty && wallets.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Text(LanguageService.tr('لا يوجد نتائج', 'No results'), style: TextStyle(color: AppColors.textLight)),
+                    )
+                  else
+                    Flexible(
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: [
+                          if (products.isNotEmpty) ...[
+                            Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: Text(LanguageService.tr('منتجات', 'Products'), style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark)))),
+                            ...products.map((p) => ListTile(
+                              leading: CircleAvatar(backgroundColor: AppColors.cardMint, child: const Icon(Icons.inventory_2, color: AppColors.primary)),
+                              title: Text(p.name, style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)),
+                              subtitle: Text('${LanguageService.tr('سعر:', 'Price:')} ${p.sellPrice} ${LanguageService.tr('ج', 'EGP')} | ${LanguageService.tr('متاح:', 'Available:')} ${p.qty}', style: TextStyle(color: AppColors.textLight)),
+                              onTap: () {
+                                Navigator.pop(c);
+                                Navigator.push(context, SmoothPageRoute(page: const InventoryScreen()));
+                              },
+                            )),
+                          ],
+                          if (customers.isNotEmpty) ...[
+                            Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: Text(LanguageService.tr('عملاء', 'Customers'), style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark)))),
+                            ...customers.map((cu) => ListTile(
+                              leading: CircleAvatar(backgroundColor: AppColors.cardMint, child: const Icon(Icons.person, color: AppColors.primary)),
+                              title: Text(cu.name, style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)),
+                              subtitle: Text('${LanguageService.tr('عليه:', 'Owes:')} ${cu.remaining} ${LanguageService.tr('ج', 'EGP')}', style: TextStyle(color: AppColors.textLight)),
+                              onTap: () {
+                                Navigator.pop(c);
+                                Navigator.push(context, SmoothPageRoute(page: const CustomersScreen()));
+                              },
+                            )),
+                          ],
+                          if (wallets.isNotEmpty) ...[
+                            Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: Text(LanguageService.tr('محافظ', 'Wallets'), style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark)))),
+                            ...wallets.map((w) => ListTile(
+                              leading: CircleAvatar(backgroundColor: AppColors.cardMint, child: const Icon(Icons.account_balance_wallet, color: AppColors.primary)),
+                              title: Text(w.name, style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)),
+                              subtitle: Text('${LanguageService.tr('رصيد:', 'Balance:')} ${w.balance} ${LanguageService.tr('ج', 'EGP')}', style: TextStyle(color: AppColors.textLight)),
+                              onTap: () {
+                                Navigator.pop(c);
+                                Navigator.push(context, SmoothPageRoute(page: const WalletsScreen()));
+                              },
+                            )),
+                          ],
+                        ],
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}
