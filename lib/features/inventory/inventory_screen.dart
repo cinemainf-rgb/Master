@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/language_service.dart';
+import '../../core/services/theme_service.dart';
 import '../../data/models/product.dart';
 import '../../widgets/pin_guard.dart';
 import 'add_product_screen.dart';
@@ -33,8 +34,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
     final formatter = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0, locale: 'en_US');
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(LanguageService.tr('المخزون والمنتجات', 'Inventory & Products'))),
+      backgroundColor: ThemeService.bg(context),
+      appBar: AppBar(title: Text(LanguageService.tr('المخزون والمنتجات', 'Inventory & Products'), style: TextStyle(color: ThemeService.text(context)))),
       floatingActionButton: FloatingActionButton(
         backgroundColor: AppColors.primary,
         onPressed: () async {
@@ -44,7 +45,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
         child: const Icon(Icons.add, color: Colors.white),
       ),
       body: _products.isEmpty
-          ? Center(child: Text(LanguageService.tr('لا يوجد منتجات، اضغط + للإضافة', 'No products, tap + to add'), style: const TextStyle(color: AppColors.textLight)))
+          ? Center(child: Text(LanguageService.tr('لا يوجد منتجات، اضغط + للإضافة', 'No products, tap + to add'), style: TextStyle(color: ThemeService.textLight(context))))
           : ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: _products.length,
@@ -55,14 +56,14 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: ThemeService.card(context),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: qty <= 2 ? AppColors.error.withOpacity(0.5) : Colors.black12),
+                    border: Border.all(color: qty <= 2 ? AppColors.error.withOpacity(0.5) : ThemeService.border(context)),
                   ),
                   child: Row(
                     children: [
                       CircleAvatar(
-                        backgroundColor: qty <= 2 ? AppColors.error.withOpacity(0.1) : AppColors.background,
+                        backgroundColor: qty <= 2 ? AppColors.error.withOpacity(0.1) : ThemeService.bg(context),
                         child: Text('$qty', style: TextStyle(color: qty <= 2 ? AppColors.error : AppColors.primary, fontWeight: FontWeight.bold)),
                       ),
                       const SizedBox(width: 16),
@@ -70,8 +71,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(p.name, style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 16)),
-                            Text('${LanguageService.tr('بيع:', 'Sell:')} ${formatter.format(p.sellPrice)}', style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
+                            Text(p.name, style: TextStyle(color: ThemeService.text(context), fontWeight: FontWeight.bold, fontSize: 16)),
+                            Text('${LanguageService.tr('بيع:', 'Sell:')} ${formatter.format(p.sellPrice)}', style: TextStyle(color: ThemeService.textLight(context), fontSize: 12)),
                             if (p.trackSerial) Text('${LanguageService.tr('سيريالات:', 'Serials:')} ${p.serials.length}', style: const TextStyle(color: AppColors.primary, fontSize: 11)),
                           ],
                         ),
