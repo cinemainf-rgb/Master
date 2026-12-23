@@ -262,9 +262,11 @@ jobs:
 
       - name: Add SMS Receiver
         run: |
-          RECEIVER_FILE="fazlaka_master/android/app/src/main/kotlin/$(grep -oP 'package \K.*' $(find fazlaka_master/android/app/src/main/kotlin -name 'MainActivity.kt') | tr '.' '/')/SmsReceiver.kt"
-          cat > "$RECEIVER_FILE" << 'EOF'
-          package com.fazlaka.master
+          PKG_PATH="$(grep -oP 'package \K.*' $(find fazlaka_master/android/app/src/main/kotlin -name 'MainActivity.kt') | tr '.' '/')"
+          PKG_NAME="$(grep -oP 'package \K.*' $(find fazlaka_master/android/app/src/main/kotlin -name 'MainActivity.kt'))"
+          RECEIVER_FILE="fazlaka_master/android/app/src/main/kotlin/$PKG_PATH/SmsReceiver.kt"
+          cat > "$RECEIVER_FILE" << EOF
+          package $PKG_NAME
 
           import android.content.BroadcastReceiver
           import android.content.Context
@@ -297,7 +299,7 @@ jobs:
 
           MANIFEST="fazlaka_master/android/app/src/main/AndroidManifest.xml"
           if ! grep -q "SmsReceiver" "$MANIFEST"; then
-            sed -i 's|</application>|        <receiver android:name=".SmsReceiver" android:exported="true">\n            <intent-filter android:priority="999">\n                <action android:name="android.provider.Telephony.SMS_RECEIVED" />\n            </intent-filter>\n        </receiver>\n    </application>|' "$MANIFEST"
+            sed -i "s|</application>|        <receiver android:name=\"$PKG_NAME.SmsReceiver\" android:exported=\"true\">\n            <intent-filter android:priority=\"999\">\n                <action android:name=\"android.provider.Telephony.SMS_RECEIVED\" />\n            </intent-filter>\n        </receiver>\n    </application>|" "$MANIFEST"
           fi
 
       - name: Setup App Icon
