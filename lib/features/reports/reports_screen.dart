@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
+import '../../core/services/language_service.dart';
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
@@ -15,7 +16,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final formatter = NumberFormat.currency(symbol: 'ج', decimalDigits: 0, locale: 'ar_EG');
+    final formatter = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0, locale: 'en_US');
     final hideText = '****';
 
     double posProfit = 0.0;
@@ -34,14 +35,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
 
     double expenses = DbService.getTotalExpenses();
-
     double totalProfits = posProfit + machineProfit + netCardProfit + walletProfit;
     double netIncome = totalProfits - expenses;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('التقارير والأرباح', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(LanguageService.tr('التقارير والأرباح', 'Reports & Profits'), style: const TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
             icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: AppColors.primary),
@@ -64,15 +64,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ),
               child: Column(
                 children: [
-                  const Text('صافي الدخل (أرباح - مصروفات)', style: TextStyle(color: Colors.white70, fontSize: 16)),
+                  Text(LanguageService.tr('صافي الدخل (أرباح - مصروفات)', 'Net Income (Profits - Expenses)'), style: const TextStyle(color: Colors.white70, fontSize: 16)),
                   const SizedBox(height: 8),
                   Text(_hide ? hideText : formatter.format(netIncome), style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _buildStat('إجمالي الأرباح', totalProfits, Colors.greenAccent, formatter, _hide),
-                      _buildStat('إجمالي المصروفات', expenses, Colors.redAccent, formatter, _hide),
+                      _buildStat(LanguageService.tr('إجمالي الأرباح', 'Total Profits'), totalProfits, Colors.greenAccent, formatter, _hide),
+                      _buildStat(LanguageService.tr('إجمالي المصروفات', 'Total Expenses'), expenses, Colors.redAccent, formatter, _hide),
                     ],
                   )
                 ],
@@ -80,12 +80,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
             const SizedBox(height: 24),
 
-            const Text('تفاصيل أرباح الأقسام', style: TextStyle(color: AppColors.primary, fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(LanguageService.tr('تفاصيل أرباح الأقسام', 'Profits Breakdown'), style: const TextStyle(color: AppColors.primary, fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
-            _buildSectionCard('أرباح المبيعات (الكاشير)', posProfit, Icons.storefront, Colors.green, formatter, _hide),
-            _buildSectionCard('أرباح المكن (العمولات)', machineProfit, Icons.point_of_sale, Colors.blue, formatter, _hide),
-            _buildSectionCard('أرباح المحافظ (العمولات)', walletProfit, Icons.account_balance_wallet, Colors.purple, formatter, _hide),
-            _buildSectionCard('أرباح كروت الشبكة', netCardProfit, Icons.wifi, Colors.orange, formatter, _hide),
+            _buildSectionCard(LanguageService.tr('أرباح المبيعات (الكاشير)', 'Sales Profit (Cashier)'), posProfit, Icons.storefront, Colors.green, formatter, _hide),
+            _buildSectionCard(LanguageService.tr('أرباح المكن (العمولات)', 'Machines Profit (Commissions)'), machineProfit, Icons.point_of_sale, Colors.blue, formatter, _hide),
+            _buildSectionCard(LanguageService.tr('أرباح المحافظ (العمولات)', 'Wallets Profit (Commissions)'), walletProfit, Icons.account_balance_wallet, Colors.purple, formatter, _hide),
+            _buildSectionCard(LanguageService.tr('أرباح كروت الشبكة', 'Network Cards Profit'), netCardProfit, Icons.wifi, Colors.orange, formatter, _hide),
 
             const SizedBox(height: 32),
 
@@ -99,7 +99,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 ),
                 onPressed: () => _showCloseMonthDialog(context),
                 icon: const Icon(Icons.lock_clock),
-                label: const Text('تقفيل الشهر (بدء شهر جديد)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                label: Text(LanguageService.tr('تقفيل الشهر (بدء شهر جديد)', 'Close Month (Start New Month)'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
             )
           ],
@@ -143,21 +143,21 @@ class _ReportsScreenState extends State<ReportsScreen> {
       builder: (c) => AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('تقفيل الشهر', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
-        content: const Text('هل أنت متأكد؟\nهيتم تصفير الأرباح والمصروفات والحركات لبدء شهر جديد. الفلوس في الخزنة والمحافظ هتفضل زي ما هي.'),
+        title: Text(LanguageService.tr('تقفيل الشهر', 'Close Month'), style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
+        content: Text(LanguageService.tr('هل أنت متأكد؟\nهيتم تصفير الأرباح والمصروفات والحركات لبدء شهر جديد. الفلوس في الخزنة والمحافظ هتفضل زي ما هي.', 'Are you sure?\nProfits, expenses and transactions will be cleared for a new month. Cash and wallets remain.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء', style: TextStyle(color: Colors.grey))),
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(LanguageService.tr('إلغاء', 'Cancel'), style: const TextStyle(color: Colors.grey))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () async {
               await DbService.closeMonth();
               if (c.mounted) Navigator.pop(c);
               if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تقفيل الشهر بنجاح ✅'), backgroundColor: AppColors.success));
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('تم تقفيل الشهر بنجاح ✅', 'Month closed successfully ✅')), backgroundColor: AppColors.success));
                 setState(() {});
               }
             },
-            child: const Text('تأكيد', style: TextStyle(color: Colors.white)),
+            child: Text(LanguageService.tr('تأكيد', 'Confirm'), style: const TextStyle(color: Colors.white)),
           )
         ],
       ),
