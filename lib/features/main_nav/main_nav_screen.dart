@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/language_service.dart';
+import '../../core/services/sms_inbox_reader.dart';
 import '../../core/services/theme_service.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../services/services_screen.dart';
@@ -16,6 +17,20 @@ class MainNavScreen extends StatefulWidget {
 class _MainNavScreenState extends State<MainNavScreen> {
   int _currentIndex = 0;
   final GlobalKey<DashboardScreenState> _dashboardKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _autoSync();
+  }
+
+  Future<void> _autoSync() async {
+    await Future.delayed(const Duration(milliseconds: 800));
+    try {
+      await SmsInboxReader.syncSilently();
+      _dashboardKey.currentState?.loadData();
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,27 +64,26 @@ class _MainNavScreenState extends State<MainNavScreen> {
                 return true;
               },
               child: Scaffold(
-                backgroundColor: AppColors.background,
+                backgroundColor: ThemeService.bg(context),
                 body: IndexedStack(
                   index: _currentIndex,
-                  children: isEn ? pages : pages.reversed.toList(),
+                  children: pages,
                 ),
                 bottomNavigationBar: Container(
                   decoration: BoxDecoration(
-                    color: AppColors.card,
+                    color: ThemeService.card(context),
                     boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -5))],
                   ),
                   child: SafeArea(
                     child: BottomNavigationBar(
-                      currentIndex: isEn ? _currentIndex : 3 - _currentIndex,
-                      backgroundColor: AppColors.card,
+                      currentIndex: _currentIndex,
+                      backgroundColor: ThemeService.card(context),
                       selectedItemColor: isDark ? AppColors.gold : AppColors.primary,
                       unselectedItemColor: isDark ? const Color(0xFF6B8A86) : Colors.grey,
                       type: BottomNavigationBarType.fixed,
                       elevation: 0,
                       onTap: (index) {
-                        final realIndex = isEn ? index : 3 - index;
-                        setState(() => _currentIndex = realIndex);
+                        setState(() => _currentIndex = index);
                         _dashboardKey.currentState?.loadData();
                       },
                       items: items,
