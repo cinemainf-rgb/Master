@@ -4,6 +4,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/language_service.dart';
 import '../../core/services/printer_service.dart';
+import '../../core/services/theme_service.dart';
 import '../../data/models/machine.dart';
 
 class MachineHistorySheet {
@@ -13,7 +14,7 @@ class MachineHistorySheet {
 
     await showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.background,
+      backgroundColor: ThemeService.bg(context),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (c) {
@@ -25,15 +26,15 @@ class MachineHistorySheet {
             children: [
               Row(
                 children: [
-                  Text(LanguageService.tr('سجل عمليات المكن', 'Machines Operations'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                  Text(LanguageService.tr('سجل عمليات المكن', 'Machines Operations'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: ThemeService.text(context))),
                   const Spacer(),
-                  IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(c)),
+                  IconButton(icon: Icon(Icons.close, color: ThemeService.text(context)), onPressed: () => Navigator.pop(c)),
                 ],
               ),
               const SizedBox(height: 12),
               Expanded(
                 child: ops.isEmpty
-                  ? Center(child: Text(LanguageService.tr('لا يوجد عمليات مسجلة', 'No operations recorded'), style: const TextStyle(color: AppColors.textLight)))
+                  ? Center(child: Text(LanguageService.tr('لا يوجد عمليات مسجلة', 'No operations recorded'), style: TextStyle(color: ThemeService.textLight(context))))
                   : ListView.builder(
                       itemCount: ops.length,
                       itemBuilder: (context, i) {
@@ -44,9 +45,9 @@ class MachineHistorySheet {
                           margin: const EdgeInsets.only(bottom: 10),
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: ThemeService.card(context),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.black12),
+                            border: Border.all(color: ThemeService.border(context)),
                           ),
                           child: Row(
                             children: [
@@ -56,10 +57,10 @@ class MachineHistorySheet {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text('${op.service} - $machineName', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
-                                    Text('${LanguageService.tr('رقم:', 'Number:')} ${op.number}', style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
-                                    Text('${LanguageService.tr('المبلغ:', 'Amount:')} ${fmt.format(op.amount)} | ${LanguageService.tr('العمولة:', 'Fee:')} ${fmt.format(op.commission)}', style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
-                                    Text(op.date, style: const TextStyle(color: AppColors.textLight, fontSize: 11)),
+                                    Text('${op.service} - $machineName', style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context))),
+                                    Text('${LanguageService.tr('رقم:', 'Number:')} ${op.number}', style: TextStyle(color: ThemeService.textLight(context), fontSize: 12)),
+                                    Text('${LanguageService.tr('المبلغ:', 'Amount:')} ${fmt.format(op.amount)} | ${LanguageService.tr('العمولة:', 'Fee:')} ${fmt.format(op.commission)}', style: TextStyle(color: ThemeService.textLight(context), fontSize: 12)),
+                                    Text(op.date, style: TextStyle(color: ThemeService.textLight(context), fontSize: 11)),
                                   ],
                                 ),
                               ),
