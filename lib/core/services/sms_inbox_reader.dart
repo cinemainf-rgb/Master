@@ -30,6 +30,15 @@ class SmsInboxReader {
     } catch (_) {}
   }
 
+  /// مزامنة صامتة (بدون طلب صلاحيات أو رسائل). تُستخدم عند فتح التطبيق.
+  static Future<void> syncSilently() async {
+    final status = await Permission.sms.status;
+    if (!status.isGranted) return;
+    try {
+      await syncLatest();
+    } catch (_) {}
+  }
+
   static Future<String> syncLatest() async {
     final status = await Permission.sms.status;
 
