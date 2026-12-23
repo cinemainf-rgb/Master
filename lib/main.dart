@@ -42,7 +42,9 @@ class FazlakaApp extends StatelessWidget {
               },
               theme: ThemeData(
                 brightness: isDark ? Brightness.dark : Brightness.light,
-                scaffoldBackgroundColor: isDark ? AppColors.darkBg : AppColors.background,
+                scaffoldBackgroundColor: isDark
+                    ? const Color(0xFF062E2A)
+                    : const Color(0xFFF0FDF9),
                 primaryColor: AppColors.primary,
                 colorScheme: ColorScheme.fromSeed(
                   seedColor: AppColors.primary,
@@ -51,7 +53,9 @@ class FazlakaApp extends StatelessWidget {
                 appBarTheme: AppBarTheme(
                   backgroundColor: Colors.transparent,
                   elevation: 0,
-                  iconTheme: IconThemeData(color: isDark ? AppColors.darkText : AppColors.primary),
+                  iconTheme: IconThemeData(
+                    color: isDark ? const Color(0xFFE3FFF6) : AppColors.primary,
+                  ),
                 ),
                 pageTransitionsTheme: const PageTransitionsTheme(
                   builders: {
