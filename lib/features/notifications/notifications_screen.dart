@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/language_service.dart';
+import '../../core/services/theme_service.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -15,10 +16,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final alerts = DbService.getAlerts();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(LanguageService.tr('التنبيهات', 'Notifications'))),
+      backgroundColor: ThemeService.bg(context),
+      appBar: AppBar(title: Text(LanguageService.tr('التنبيهات', 'Notifications'), style: TextStyle(color: ThemeService.text(context)))),
       body: alerts.isEmpty
-          ? Center(child: Text(LanguageService.tr('لا يوجد تنبيهات حالياً ✅', 'No notifications currently ✅'), style: const TextStyle(color: AppColors.textLight, fontSize: 16)))
+          ? Center(child: Text(LanguageService.tr('لا يوجد تنبيهات حالياً ✅', 'No notifications currently ✅'), style: TextStyle(color: ThemeService.textLight(context), fontSize: 16)))
           : ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: alerts.length,
@@ -31,7 +32,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: ThemeService.card(context),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: color.withOpacity(0.3)),
                     boxShadow: [BoxShadow(color: color.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))],
@@ -49,7 +50,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           children: [
                             Text(alert['title']!, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 16)),
                             const SizedBox(height: 4),
-                            Text(alert['message']!, style: const TextStyle(color: AppColors.primary, fontSize: 14)),
+                            Text(alert['message']!, style: TextStyle(color: ThemeService.text(context), fontSize: 14)),
                           ],
                         ),
                       ),
