@@ -64,75 +64,80 @@ class _ServicesScreenState extends State<ServicesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: ThemeService.bg(context),
-      appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image.asset('assets/images/logo.png', height: 30),
-            const SizedBox(width: 8),
-            Text(LanguageService.tr('كل الخدمات', 'All Services'), style: TextStyle(color: ThemeService.text(context))),
-          ],
-        ),
-      ),
-      body: GridView.builder(
-        padding: const EdgeInsets.all(16),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 3,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: 0.85,
-        ),
-        itemCount: _allServices.length,
-        itemBuilder: (context, index) {
-          final service = _allServices[index];
-          final isFav = _favorites.contains(service['id']);
-
-          return GestureDetector(
-            onTap: () {
-              Navigator.push(context, SmoothPageRoute(page: service['page'])).then((_) => _loadFavorites());
-            },
-            child: Container(
-              decoration: BoxDecoration(
-                color: ThemeService.card(context),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: ThemeService.border(context)),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))],
-              ),
-              child: Stack(
-                children: [
-                  Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        CircleAvatar(
-                          backgroundColor: service['color'].withOpacity(0.1),
-                          radius: 24,
-                          child: Icon(service['icon'], color: service['color'], size: 28),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          LanguageService.tr(service['title'], service['titleEn'] ?? service['title']),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context), fontSize: 13),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Positioned(
-                    top: 0, right: 0,
-                    child: IconButton(
-                      icon: Icon(isFav ? Icons.star : Icons.star_border, color: isFav ? Colors.amber : Colors.grey, size: 24),
-                      onPressed: () => _toggleFavorite(service['id']),
-                    ),
-                  )
-                ],
-              ),
+    return ValueListenableBuilder<bool>(
+      valueListenable: ThemeService.isDark,
+      builder: (context, isDark, _) {
+        return Scaffold(
+          backgroundColor: ThemeService.bg(context),
+          appBar: AppBar(
+            title: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Image.asset('assets/images/logo.png', height: 30),
+                const SizedBox(width: 8),
+                Text(LanguageService.tr('كل الخدمات', 'All Services'), style: TextStyle(color: ThemeService.text(context))),
+              ],
             ),
-          );
-        },
-      ),
+          ),
+          body: GridView.builder(
+            padding: const EdgeInsets.all(16),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              childAspectRatio: 0.85,
+            ),
+            itemCount: _allServices.length,
+            itemBuilder: (context, index) {
+              final service = _allServices[index];
+              final isFav = _favorites.contains(service['id']);
+
+              return GestureDetector(
+                onTap: () {
+                  Navigator.push(context, SmoothPageRoute(page: service['page'])).then((_) => _loadFavorites());
+                },
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: ThemeService.card(context),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: ThemeService.border(context)),
+                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))],
+                  ),
+                  child: Stack(
+                    children: [
+                      Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            CircleAvatar(
+                              backgroundColor: service['color'].withOpacity(0.1),
+                              radius: 24,
+                              child: Icon(service['icon'], color: service['color'], size: 28),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              LanguageService.tr(service['title'], service['titleEn'] ?? service['title']),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context), fontSize: 13),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Positioned(
+                        top: 0, right: 0,
+                        child: IconButton(
+                          icon: Icon(isFav ? Icons.star : Icons.star_border, color: isFav ? Colors.amber : Colors.grey, size: 24),
+                          onPressed: () => _toggleFavorite(service['id']),
+                        ),
+                      )
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }
