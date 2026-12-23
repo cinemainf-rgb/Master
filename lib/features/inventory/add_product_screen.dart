@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/language_service.dart';
+import '../../core/services/theme_service.dart';
 import '../../data/models/product.dart';
 import '../../widgets/barcode_scanner.dart';
 
@@ -76,8 +77,10 @@ class _AddProductScreenState extends State<AddProductScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text(LanguageService.tr('إضافة منتج جديد', 'Add New Product'))),
+      backgroundColor: ThemeService.bg(context),
+      appBar: AppBar(
+        title: Text(LanguageService.tr('إضافة منتج جديد', 'Add New Product'), style: TextStyle(color: ThemeService.text(context))),
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Form(
@@ -86,6 +89,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
             children: [
               TextFormField(
                 controller: _nameCtrl,
+                style: TextStyle(color: ThemeService.text(context)),
                 decoration: InputDecoration(labelText: LanguageService.tr('اسم المنتج', 'Product Name')),
                 validator: (v) => v!.isEmpty ? LanguageService.tr('مطلوب', 'Required') : null,
               ),
@@ -95,6 +99,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
                   Expanded(
                     child: TextFormField(
                       controller: _barcodeCtrl,
+                      style: TextStyle(color: ThemeService.text(context)),
                       decoration: InputDecoration(labelText: LanguageService.tr('الباركود (اختياري)', 'Barcode (optional)')),
                     ),
                   ),
@@ -118,6 +123,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
                     child: TextFormField(
                       controller: _buyCtrl,
                       keyboardType: TextInputType.number,
+                      style: TextStyle(color: ThemeService.text(context)),
                       decoration: InputDecoration(labelText: LanguageService.tr('سعر الشراء', 'Buy Price')),
                       validator: (v) => v!.isEmpty ? LanguageService.tr('مطلوب', 'Required') : null,
                     ),
@@ -127,6 +133,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
                     child: TextFormField(
                       controller: _sellCtrl,
                       keyboardType: TextInputType.number,
+                      style: TextStyle(color: ThemeService.text(context)),
                       decoration: InputDecoration(labelText: LanguageService.tr('سعر البيع', 'Sell Price')),
                       validator: (v) => v!.isEmpty ? LanguageService.tr('مطلوب', 'Required') : null,
                     ),
@@ -147,6 +154,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
                 TextFormField(
                   controller: _qtyCtrl,
                   keyboardType: TextInputType.number,
+                  style: TextStyle(color: ThemeService.text(context)),
                   decoration: InputDecoration(labelText: LanguageService.tr('الكمية الافتتاحية', 'Opening Quantity')),
                   validator: (v) => v!.isEmpty ? LanguageService.tr('مطلوب', 'Required') : null,
                 ),
@@ -156,6 +164,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
                     Expanded(
                       child: TextField(
                         controller: _serialCtrl,
+                        style: TextStyle(color: ThemeService.text(context)),
                         decoration: InputDecoration(labelText: LanguageService.tr('السيريال / الباركود', 'Serial / Barcode')),
                         onSubmitted: (_) => _addSerial(),
                       ),
@@ -168,7 +177,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
                   Container(
                     margin: const EdgeInsets.only(top: 12),
                     padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.black12)),
+                    decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemeService.border(context))),
                     child: Wrap(
                       spacing: 8,
                       runSpacing: 8,
