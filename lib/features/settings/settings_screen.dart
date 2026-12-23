@@ -39,8 +39,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
-        title: Text(LanguageService.tr('تغيير الرقم السري', 'Change PIN')),
+        backgroundColor: AppColors.card,
+        title: Text(LanguageService.tr('تغيير الرقم السري', 'Change PIN'), style: TextStyle(color: AppColors.textDark)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -93,60 +93,65 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: ThemeService.bg(context),
-      appBar: AppBar(
-        title: Text(LanguageService.tr('الإعدادات والمزامنة', 'Settings & Sync')),
-      ),
-      body: _busy ? const Center(child: CircularProgressIndicator()) : ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _buildTile(Icons.lock, LanguageService.tr('تغيير الرقم السري', 'Change PIN'), _changePin),
-          const SizedBox(height: 12),
-          SwitchListTile(
-            secondary: const Icon(Icons.sms, color: AppColors.primary),
-            title: Text(LanguageService.tr('مزامنة الرسايل تلقائياً', 'Auto SMS Sync')),
-            value: _smsAuto,
-            activeColor: AppColors.primary,
-            onChanged: _busy ? null : _toggleSmsAuto,
+    return ValueListenableBuilder<bool>(
+      valueListenable: ThemeService.isDark,
+      builder: (context, isDark, _) {
+        return Scaffold(
+          backgroundColor: AppColors.background,
+          appBar: AppBar(
+            title: Text(LanguageService.tr('الإعدادات والمزامنة', 'Settings & Sync'), style: TextStyle(color: AppColors.textDark)),
           ),
-          SwitchListTile(
-            secondary: const Icon(Icons.dark_mode, color: AppColors.primary),
-            title: Text(LanguageService.tr('الوضع الليلي', 'Dark Mode')),
-            value: ThemeService.isDark.value,
-            activeColor: AppColors.primary,
-            onChanged: (_) => ThemeService.toggle(),
+          body: _busy ? const Center(child: CircularProgressIndicator()) : ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _buildTile(Icons.lock, LanguageService.tr('تغيير الرقم السري', 'Change PIN'), _changePin),
+              const SizedBox(height: 12),
+              SwitchListTile(
+                secondary: const Icon(Icons.sms, color: AppColors.primary),
+                title: Text(LanguageService.tr('مزامنة الرسايل تلقائياً', 'Auto SMS Sync'), style: TextStyle(color: AppColors.textDark)),
+                value: _smsAuto,
+                activeColor: AppColors.primary,
+                onChanged: _busy ? null : _toggleSmsAuto,
+              ),
+              SwitchListTile(
+                secondary: const Icon(Icons.dark_mode, color: AppColors.primary),
+                title: Text(LanguageService.tr('الوضع الليلي', 'Dark Mode'), style: TextStyle(color: AppColors.textDark)),
+                value: isDark,
+                activeColor: AppColors.primary,
+                onChanged: (_) => ThemeService.toggle(),
+              ),
+              SwitchListTile(
+                secondary: const Icon(Icons.visibility_off, color: AppColors.primary),
+                title: Text(LanguageService.tr('إخفاء الأرقام', 'Hide Numbers'), style: TextStyle(color: AppColors.textDark)),
+                value: PrivacyService.hide.value,
+                activeColor: AppColors.primary,
+                onChanged: (_) => PrivacyService.toggle(),
+              ),
+              SwitchListTile(
+                secondary: const Icon(Icons.language, color: AppColors.primary),
+                title: Text(LanguageService.tr('English', 'العربية'), style: TextStyle(color: AppColors.textDark)),
+                value: LanguageService.isEnglish.value,
+                activeColor: AppColors.primary,
+                onChanged: (_) => LanguageService.toggleLanguage(),
+              ),
+              const SizedBox(height: 12),
+              _buildTile(Icons.cloud_upload, LanguageService.tr('نسخة احتياطية (Google Drive)', 'Backup (Google Drive)'), _backup),
+              const SizedBox(height: 12),
+              _buildTile(Icons.cloud_download, LanguageService.tr('استعادة نسخة احتياطية', 'Restore Backup'), _restore),
+            ],
           ),
-          SwitchListTile(
-            secondary: const Icon(Icons.visibility_off, color: AppColors.primary),
-            title: Text(LanguageService.tr('إخفاء الأرقام', 'Hide Numbers')),
-            value: PrivacyService.hide.value,
-            activeColor: AppColors.primary,
-            onChanged: (_) => PrivacyService.toggle(),
-          ),
-          SwitchListTile(
-            secondary: const Icon(Icons.language, color: AppColors.primary),
-            title: Text(LanguageService.tr('English', 'العربية')),
-            value: LanguageService.isEnglish.value,
-            activeColor: AppColors.primary,
-            onChanged: (_) => LanguageService.toggleLanguage(),
-          ),
-          const SizedBox(height: 12),
-          _buildTile(Icons.cloud_upload, LanguageService.tr('نسخة احتياطية (Google Drive)', 'Backup (Google Drive)'), _backup),
-          const SizedBox(height: 12),
-          _buildTile(Icons.cloud_download, LanguageService.tr('استعادة نسخة احتياطية', 'Restore Backup'), _restore),
-        ],
-      ),
+        );
+      },
     );
   }
 
   Widget _buildTile(IconData icon, String title, VoidCallback onTap) {
     return Container(
-      decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemeService.border(context))),
+      decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
       child: ListTile(
         leading: Icon(icon, color: AppColors.primary),
-        title: Text(title, style: TextStyle(color: ThemeService.text(context), fontWeight: FontWeight.bold)),
-        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+        title: Text(title, style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)),
+        trailing: Icon(Icons.arrow_forward_ios, size: 16, color: AppColors.textDark),
         onTap: onTap,
       ),
     );
