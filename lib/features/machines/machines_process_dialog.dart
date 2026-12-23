@@ -4,6 +4,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/language_service.dart';
 import '../../core/services/printer_service.dart';
+import '../../core/services/theme_service.dart';
 import '../../data/models/machine.dart';
 
 class MachineProcessDialog {
@@ -52,8 +53,8 @@ class MachineProcessDialog {
           double total = grossAmount + comm;
 
           return AlertDialog(
-            backgroundColor: Colors.white,
-            title: Text('${LanguageService.tr('عملية', 'Operation')} - ${machine.name}', style: const TextStyle(color: AppColors.primary, fontSize: 18)),
+            backgroundColor: ThemeService.card(context),
+            title: Text('${LanguageService.tr('عملية', 'Operation')} - ${machine.name}', style: TextStyle(color: ThemeService.text(context), fontSize: 18)),
             content: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 DropdownButtonFormField<String>(
@@ -108,7 +109,7 @@ class MachineProcessDialog {
                 const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(8)),
+                  decoration: BoxDecoration(color: ThemeService.bg(context), borderRadius: BorderRadius.circular(8)),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
