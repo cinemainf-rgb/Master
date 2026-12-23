@@ -23,7 +23,10 @@ class AppColors {
   static const Color cardMint = Color(0xFFCFF7EC);
   static const Color cardMint2 = Color(0xFFE3FFF6);
 
-  // ألوان إضافية مستخدمة في الوضع الليلي لو حبيت
+  static const Color border = Colors.black12;
+  static const Color divider = Colors.black12;
+
+  // ألوان الوضع الليلي (للرجوع ليها بعدين)
   static const Color darkBg = Color(0xFF062E2A);
   static const Color darkCard = Color(0xFF0B3D3A);
   static const Color darkCardMint = Color(0xFF114B47);
