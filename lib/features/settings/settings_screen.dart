@@ -39,18 +39,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppColors.card,
-        title: Text(LanguageService.tr('تغيير الرقم السري', 'Change PIN'), style: TextStyle(color: AppColors.textDark)),
+        backgroundColor: Colors.white,
+        title: const Text('تغيير الرقم السري'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: oldPinCtrl, keyboardType: TextInputType.number, maxLength: 4, obscureText: true, decoration: InputDecoration(labelText: LanguageService.tr('الرقم القديم', 'Old PIN'))),
+            TextField(controller: oldPinCtrl, keyboardType: TextInputType.number, maxLength: 4, obscureText: true, decoration: const InputDecoration(labelText: 'الرقم القديم')),
             const SizedBox(height: 12),
-            TextField(controller: newPinCtrl, keyboardType: TextInputType.number, maxLength: 4, obscureText: true, decoration: InputDecoration(labelText: LanguageService.tr('الرقم الجديد', 'New PIN'))),
+            TextField(controller: newPinCtrl, keyboardType: TextInputType.number, maxLength: 4, obscureText: true, decoration: const InputDecoration(labelText: 'الرقم الجديد')),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text(LanguageService.tr('إلغاء', 'Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
           ElevatedButton(
             onPressed: () async {
               final oldPin = oldPinCtrl.text.trim();
@@ -60,7 +60,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               await DbService.setAppPin(newPin);
               if (context.mounted) Navigator.pop(context);
             },
-            child: Text(LanguageService.tr('حفظ', 'Save')),
+            child: const Text('حفظ'),
           )
         ],
       ),
@@ -73,7 +73,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (error == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('تم النسخ الاحتياطي', 'Backup done')), backgroundColor: AppColors.success));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم النسخ الاحتياطي'), backgroundColor: AppColors.success));
     } else {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error), backgroundColor: AppColors.error));
     }
@@ -85,7 +85,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (error == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('تم الاستعادة بنجاح', 'Restore done')), backgroundColor: AppColors.success));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم الاستعادة بنجاح'), backgroundColor: AppColors.success));
     } else {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error), backgroundColor: AppColors.error));
     }
@@ -93,65 +93,69 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: ThemeService.isDark,
-      builder: (context, isDark, _) {
-        return Scaffold(
-          backgroundColor: AppColors.background,
-          appBar: AppBar(
-            title: Text(LanguageService.tr('الإعدادات والمزامنة', 'Settings & Sync'), style: TextStyle(color: AppColors.textDark)),
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: const Text('الإعدادات والمزامنة'),
+      ),
+      body: _busy ? const Center(child: CircularProgressIndicator()) : ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _buildTile(Icons.lock, 'تغيير الرقم السري', _changePin),
+          const SizedBox(height: 12),
+          SwitchListTile(
+            secondary: const Icon(Icons.sms, color: AppColors.primary),
+            title: const Text('مزامنة الرسايل تلقائياً'),
+            value: _smsAuto,
+            activeColor: AppColors.primary,
+            onChanged: _busy ? null : _toggleSmsAuto,
           ),
-          body: _busy ? const Center(child: CircularProgressIndicator()) : ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              _buildTile(Icons.lock, LanguageService.tr('تغيير الرقم السري', 'Change PIN'), _changePin),
-              const SizedBox(height: 12),
-              SwitchListTile(
-                secondary: const Icon(Icons.sms, color: AppColors.primary),
-                title: Text(LanguageService.tr('مزامنة الرسايل تلقائياً', 'Auto SMS Sync'), style: TextStyle(color: AppColors.textDark)),
-                value: _smsAuto,
-                activeColor: AppColors.primary,
-                onChanged: _busy ? null : _toggleSmsAuto,
-              ),
-              SwitchListTile(
-                secondary: const Icon(Icons.dark_mode, color: AppColors.primary),
-                title: Text(LanguageService.tr('الوضع الليلي', 'Dark Mode'), style: TextStyle(color: AppColors.textDark)),
-                value: isDark,
-                activeColor: AppColors.primary,
-                onChanged: (_) => ThemeService.toggle(),
-              ),
-              SwitchListTile(
-                secondary: const Icon(Icons.visibility_off, color: AppColors.primary),
-                title: Text(LanguageService.tr('إخفاء الأرقام', 'Hide Numbers'), style: TextStyle(color: AppColors.textDark)),
-                value: PrivacyService.hide.value,
-                activeColor: AppColors.primary,
-                onChanged: (_) => PrivacyService.toggle(),
-              ),
-              SwitchListTile(
-                secondary: const Icon(Icons.language, color: AppColors.primary),
-                title: Text(LanguageService.tr('English', 'العربية'), style: TextStyle(color: AppColors.textDark)),
-                value: LanguageService.isEnglish.value,
-                activeColor: AppColors.primary,
-                onChanged: (_) => LanguageService.toggleLanguage(),
-              ),
-              const SizedBox(height: 12),
-              _buildTile(Icons.cloud_upload, LanguageService.tr('نسخة احتياطية (Google Drive)', 'Backup (Google Drive)'), _backup),
-              const SizedBox(height: 12),
-              _buildTile(Icons.cloud_download, LanguageService.tr('استعادة نسخة احتياطية', 'Restore Backup'), _restore),
-            ],
+          SwitchListTile(
+            secondary: const Icon(Icons.dark_mode, color: AppColors.primary),
+            title: const Text('الوضع الليلي'),
+            value: ThemeService.isDark.value,
+            activeColor: AppColors.primary,
+            onChanged: (_) async {
+              await ThemeService.toggle();
+              if (mounted) setState(() {});
+            },
           ),
-        );
-      },
+          SwitchListTile(
+            secondary: const Icon(Icons.visibility_off, color: AppColors.primary),
+            title: const Text('إخفاء الأرقام'),
+            value: PrivacyService.hide.value,
+            activeColor: AppColors.primary,
+            onChanged: (_) {
+              PrivacyService.toggle();
+              setState(() {});
+            },
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.language, color: AppColors.primary),
+            title: const Text('English'),
+            value: LanguageService.isEnglish.value,
+            activeColor: AppColors.primary,
+            onChanged: (_) {
+              LanguageService.toggleLanguage();
+              setState(() {});
+            },
+          ),
+          const SizedBox(height: 12),
+          _buildTile(Icons.cloud_upload, 'نسخة احتياطية (Google Drive)', _backup),
+          const SizedBox(height: 12),
+          _buildTile(Icons.cloud_download, 'استعادة نسخة احتياطية', _restore),
+        ],
+      ),
     );
   }
 
   Widget _buildTile(IconData icon, String title, VoidCallback onTap) {
     return Container(
-      decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
       child: ListTile(
         leading: Icon(icon, color: AppColors.primary),
-        title: Text(title, style: TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)),
-        trailing: Icon(Icons.arrow_forward_ios, size: 16, color: AppColors.textDark),
+        title: Text(title, style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)),
+        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
         onTap: onTap,
       ),
     );
