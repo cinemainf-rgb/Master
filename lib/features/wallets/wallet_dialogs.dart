@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/language_service.dart';
+import '../../core/services/theme_service.dart';
 import '../../data/models/wallet.dart';
 
 class WalletDialogs {
@@ -11,7 +12,7 @@ class WalletDialogs {
     await showDialog(
       context: context,
       builder: (c) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: ThemeService.card(context),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           isIn ? LanguageService.tr('وارد (تحويل لك)', 'In (Transfer to you)') : LanguageService.tr('صادر (تحويل منك)', 'Out (Transfer from you)'),
@@ -62,9 +63,9 @@ class WalletDialogs {
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (context, setSt) => AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: ThemeService.card(context),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Text('${LanguageService.tr('تحويل من', 'Transfer from')} ${fromWallet.name}', style: const TextStyle(color: AppColors.primary, fontSize: 18)),
+          title: Text('${LanguageService.tr('تحويل من', 'Transfer from')} ${fromWallet.name}', style: TextStyle(color: ThemeService.text(context), fontSize: 18)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -112,9 +113,9 @@ class WalletDialogs {
     await showDialog(
       context: context,
       builder: (c) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: ThemeService.card(context),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(LanguageService.tr('تعديل المحفظة', 'Edit Wallet'), style: const TextStyle(color: AppColors.primary)),
+        title: Text(LanguageService.tr('تعديل المحفظة', 'Edit Wallet'), style: TextStyle(color: ThemeService.text(context))),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -145,7 +146,7 @@ class WalletDialogs {
     await showDialog(
       context: context,
       builder: (c) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: ThemeService.card(context),
         title: Text(LanguageService.tr('حذف المحفظة؟', 'Delete wallet?'), style: const TextStyle(color: AppColors.error)),
         content: Text(LanguageService.tr('هيتم حذف المحفظة نهائياً. هل أنت متأكد؟', 'This wallet will be permanently deleted. Are you sure?')),
         actions: [
