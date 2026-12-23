@@ -17,95 +17,100 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final formatter = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0, locale: 'en_US');
-    final hideText = '****';
+    return ValueListenableBuilder<bool>(
+      valueListenable: ThemeService.isDark,
+      builder: (context, isDark, _) {
+        final formatter = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0, locale: 'en_US');
+        final hideText = '****';
 
-    double posProfit = 0.0;
-    double machineProfit = 0.0;
-    double netCardProfit = 0.0;
-    double walletProfit = 0.0;
+        double posProfit = 0.0;
+        double machineProfit = 0.0;
+        double netCardProfit = 0.0;
+        double walletProfit = 0.0;
 
-    if (Hive.isBoxOpen('transactions')) {
-      var ops = Hive.box('transactions').values;
-      for (var op in ops) {
-        if (op['type'] == 'SALE') posProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
-        if (op['type'] == 'MACHINE') machineProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
-        if (op['type'] == 'NET_CARD') netCardProfit += (op['profit'] as num?)?.toDouble() ?? (op['amount'] as num?)?.toDouble() ?? 0.0;
-        if (op['type'] == 'WALLET_IN' || op['type'] == 'WALLET_OUT') walletProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
-      }
-    }
+        if (Hive.isBoxOpen('transactions')) {
+          var ops = Hive.box('transactions').values;
+          for (var op in ops) {
+            if (op['type'] == 'SALE') posProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
+            if (op['type'] == 'MACHINE') machineProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
+            if (op['type'] == 'NET_CARD') netCardProfit += (op['profit'] as num?)?.toDouble() ?? (op['amount'] as num?)?.toDouble() ?? 0.0;
+            if (op['type'] == 'WALLET_IN' || op['type'] == 'WALLET_OUT') walletProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
+          }
+        }
 
-    double expenses = DbService.getTotalExpenses();
-    double totalProfits = posProfit + machineProfit + netCardProfit + walletProfit;
-    double netIncome = totalProfits - expenses;
+        double expenses = DbService.getTotalExpenses();
+        double totalProfits = posProfit + machineProfit + netCardProfit + walletProfit;
+        double netIncome = totalProfits - expenses;
 
-    return Scaffold(
-      backgroundColor: ThemeService.bg(context),
-      appBar: AppBar(
-        title: Text(LanguageService.tr('التقارير والأرباح', 'Reports & Profits'), style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context))),
-        actions: [
-          IconButton(
-            icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: AppColors.primary),
-            onPressed: () => setState(() => _hide = !_hide)
+        return Scaffold(
+          backgroundColor: ThemeService.bg(context),
+          appBar: AppBar(
+            title: Text(LanguageService.tr('التقارير والأرباح', 'Reports & Profits'), style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context))),
+            actions: [
+              IconButton(
+                icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: AppColors.primary),
+                onPressed: () => setState(() => _hide = !_hide)
+              ),
+            ],
           ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 15, offset: const Offset(0, 8))],
-              ),
-              child: Column(
-                children: [
-                  Text(LanguageService.tr('صافي الدخل (أرباح - مصروفات)', 'Net Income (Profits - Expenses)'), style: const TextStyle(color: Colors.white70, fontSize: 16)),
-                  const SizedBox(height: 8),
-                  Text(_hide ? hideText : formatter.format(netIncome), style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(24),
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 15, offset: const Offset(0, 8))],
+                  ),
+                  child: Column(
                     children: [
-                      _buildStat(LanguageService.tr('إجمالي الأرباح', 'Total Profits'), totalProfits, Colors.greenAccent, formatter, _hide),
-                      _buildStat(LanguageService.tr('إجمالي المصروفات', 'Total Expenses'), expenses, Colors.redAccent, formatter, _hide),
+                      Text(LanguageService.tr('صافي الدخل (أرباح - مصروفات)', 'Net Income (Profits - Expenses)'), style: const TextStyle(color: Colors.white70, fontSize: 16)),
+                      const SizedBox(height: 8),
+                      Text(_hide ? hideText : formatter.format(netIncome), style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          _buildStat(LanguageService.tr('إجمالي الأرباح', 'Total Profits'), totalProfits, Colors.greenAccent, formatter, _hide),
+                          _buildStat(LanguageService.tr('إجمالي المصروفات', 'Total Expenses'), expenses, Colors.redAccent, formatter, _hide),
+                        ],
+                      )
                     ],
-                  )
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            Text(LanguageService.tr('تفاصيل أرباح الأقسام', 'Profits Breakdown'), style: const TextStyle(color: AppColors.primary, fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            _buildSectionCard(LanguageService.tr('أرباح المبيعات (الكاشير)', 'Sales Profit (Cashier)'), posProfit, Icons.storefront, Colors.green, formatter, _hide),
-            _buildSectionCard(LanguageService.tr('أرباح المكن (العمولات)', 'Machines Profit (Commissions)'), machineProfit, Icons.point_of_sale, Colors.blue, formatter, _hide),
-            _buildSectionCard(LanguageService.tr('أرباح المحافظ (العمولات)', 'Wallets Profit (Commissions)'), walletProfit, Icons.account_balance_wallet, Colors.purple, formatter, _hide),
-            _buildSectionCard(LanguageService.tr('أرباح كروت الشبكة', 'Network Cards Profit'), netCardProfit, Icons.wifi, Colors.orange, formatter, _hide),
-
-            const SizedBox(height: 32),
-
-            SizedBox(
-              width: double.infinity, height: 55,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.error,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))
+                  ),
                 ),
-                onPressed: () => _showCloseMonthDialog(context),
-                icon: const Icon(Icons.lock_clock),
-                label: Text(LanguageService.tr('تقفيل الشهر (بدء شهر جديد)', 'Close Month (Start New Month)'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              ),
-            )
-          ],
-        ),
-      ),
+                const SizedBox(height: 24),
+
+                Text(LanguageService.tr('تفاصيل أرباح الأقسام', 'Profits Breakdown'), style: const TextStyle(color: AppColors.primary, fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+                _buildSectionCard(context, LanguageService.tr('أرباح المبيعات (الكاشير)', 'Sales Profit (Cashier)'), posProfit, Icons.storefront, Colors.green, formatter, _hide),
+                _buildSectionCard(context, LanguageService.tr('أرباح المكن (العمولات)', 'Machines Profit (Commissions)'), machineProfit, Icons.point_of_sale, Colors.blue, formatter, _hide),
+                _buildSectionCard(context, LanguageService.tr('أرباح المحافظ (العمولات)', 'Wallets Profit (Commissions)'), walletProfit, Icons.account_balance_wallet, Colors.purple, formatter, _hide),
+                _buildSectionCard(context, LanguageService.tr('أرباح كروت الشبكة', 'Network Cards Profit'), netCardProfit, Icons.wifi, Colors.orange, formatter, _hide),
+
+                const SizedBox(height: 32),
+
+                SizedBox(
+                  width: double.infinity, height: 55,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.error,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))
+                    ),
+                    onPressed: () => _showCloseMonthDialog(context),
+                    icon: const Icon(Icons.lock_clock),
+                    label: Text(LanguageService.tr('تقفيل الشهر (بدء شهر جديد)', 'Close Month (Start New Month)'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  ),
+                )
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -118,7 +123,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 
-  Widget _buildSectionCard(String title, double value, IconData icon, Color color, NumberFormat formatter, bool hide) {
+  Widget _buildSectionCard(BuildContext context, String title, double value, IconData icon, Color color, NumberFormat formatter, bool hide) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
