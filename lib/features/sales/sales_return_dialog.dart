@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/language_service.dart';
+import '../../core/services/theme_service.dart';
 import '../../data/models/product.dart';
 
 class SalesReturnDialog {
@@ -27,7 +28,7 @@ class SalesReturnDialog {
       builder: (c) => StatefulBuilder(
         builder: (context, setSt) {
           return AlertDialog(
-            backgroundColor: Colors.white,
+            backgroundColor: ThemeService.card(context),
             title: Text(LanguageService.tr('مرتجع', 'Return'), style: const TextStyle(color: AppColors.primary)),
             content: SingleChildScrollView(
               child: Column(
