@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/language_service.dart';
+import '../../core/services/theme_service.dart';
 import '../../core/theme/page_transitions.dart';
 import '../sales/sales_screen.dart';
 import '../wallets/wallets_screen.dart';
@@ -64,14 +65,14 @@ class _ServicesScreenState extends State<ServicesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: ThemeService.bg(context),
       appBar: AppBar(
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Image.asset('assets/images/logo.png', height: 30),
             const SizedBox(width: 8),
-            Text(LanguageService.tr('كل الخدمات', 'All Services')),
+            Text(LanguageService.tr('كل الخدمات', 'All Services'), style: TextStyle(color: ThemeService.text(context))),
           ],
         ),
       ),
@@ -94,9 +95,9 @@ class _ServicesScreenState extends State<ServicesScreen> {
             },
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: ThemeService.card(context),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.black12),
+                border: Border.all(color: ThemeService.border(context)),
                 boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))],
               ),
               child: Stack(
@@ -114,7 +115,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
                         Text(
                           LanguageService.tr(service['title'], service['titleEn'] ?? service['title']),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 13),
+                          style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context), fontSize: 13),
                         ),
                       ],
                     ),
