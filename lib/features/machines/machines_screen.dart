@@ -4,6 +4,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/language_service.dart';
 import '../../core/services/printer_service.dart';
+import '../../core/services/theme_service.dart';
 import '../../data/models/machine.dart';
 import 'machines_process_dialog.dart';
 import 'machines_history_sheet.dart';
@@ -41,8 +42,8 @@ class _MachinesScreenState extends State<MachinesScreen> {
     final nameCtrl = TextEditingController();
     final balCtrl = TextEditingController();
     showDialog(context: context, builder: (c) => AlertDialog(
-      backgroundColor: Colors.white,
-      title: Text(LanguageService.tr('إضافة ماكينة', 'Add Machine')),
+      backgroundColor: ThemeService.card(context),
+      title: Text(LanguageService.tr('إضافة ماكينة', 'Add Machine'), style: TextStyle(color: ThemeService.text(context))),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: nameCtrl, decoration: InputDecoration(labelText: LanguageService.tr('الاسم (فوري، أمان..)', 'Name (Fawry, Aman..)'))),
         TextField(controller: balCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: LanguageService.tr('الرصيد الافتتاحي', 'Opening Balance'))),
@@ -63,9 +64,9 @@ class _MachinesScreenState extends State<MachinesScreen> {
   Widget build(BuildContext context) {
     final fmt = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0, locale: 'en_US');
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: ThemeService.bg(context),
       appBar: AppBar(
-        title: Text(LanguageService.tr('الدفع الإلكتروني', 'E-Payments')),
+        title: Text(LanguageService.tr('الدفع الإلكتروني', 'E-Payments'), style: TextStyle(color: ThemeService.text(context))),
         actions: [
           IconButton(
             icon: const Icon(Icons.history, color: AppColors.primary),
@@ -81,7 +82,7 @@ class _MachinesScreenState extends State<MachinesScreen> {
       ),
       floatingActionButton: FloatingActionButton(backgroundColor: AppColors.primary, onPressed: _addMachine, child: const Icon(Icons.add, color: Colors.white)),
       body: _machines.isEmpty
-          ? Center(child: Text(LanguageService.tr('لا يوجد مكن مضافة', 'No machines added')))
+          ? Center(child: Text(LanguageService.tr('لا يوجد مكن مضافة', 'No machines added'), style: TextStyle(color: ThemeService.textLight(context))))
           : ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: _machines.length,
@@ -90,16 +91,16 @@ class _MachinesScreenState extends State<MachinesScreen> {
                 return Container(
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.black12)),
+                  decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(16), border: Border.all(color: ThemeService.border(context))),
                   child: Column(children: [
                     Row(children: [
-                      CircleAvatar(backgroundColor: AppColors.background, child: const Icon(Icons.point_of_sale, color: AppColors.primary)),
+                      CircleAvatar(backgroundColor: ThemeService.bg(context), child: const Icon(Icons.point_of_sale, color: AppColors.primary)),
                       const SizedBox(width: 12),
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(m.name, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 16)),
+                        Text(m.name, style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context), fontSize: 16)),
                         Text('${LanguageService.tr('عمولات:', 'Commissions:')} ${fmt.format(m.totalCommission)}', style: const TextStyle(color: AppColors.success, fontSize: 12)),
                       ])),
-                      Text(fmt.format(m.balance), style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 18)),
+                      Text(fmt.format(m.balance), style: TextStyle(color: ThemeService.text(context), fontWeight: FontWeight.bold, fontSize: 18)),
                     ]),
                     const SizedBox(height: 12),
                     Row(children: [
