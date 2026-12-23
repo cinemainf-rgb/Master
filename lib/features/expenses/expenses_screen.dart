@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/language_service.dart';
+import '../../core/services/privacy_service.dart';
 import '../../core/services/theme_service.dart';
 import '../../data/models/expense.dart';
 
@@ -74,63 +75,76 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final formatter = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0, locale: 'en_US');
-    final total = _expenses.fold(0.0, (sum, e) => sum + e.amount);
+    return ValueListenableBuilder<bool>(
+      valueListenable: PrivacyService.hide,
+      builder: (context, hide, _) {
+        final formatter = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0, locale: 'en_US');
+        final total = _expenses.fold(0.0, (sum, e) => sum + e.amount);
 
-    return Scaffold(
-      backgroundColor: ThemeService.bg(context),
-      appBar: AppBar(title: Text(LanguageService.tr('المصروفات', 'Expenses'), style: TextStyle(color: ThemeService.text(context)))),
-      floatingActionButton: FloatingActionButton(backgroundColor: AppColors.primary, onPressed: _showAddExpenseDialog, child: const Icon(Icons.add, color: Colors.white)),
-      body: Column(
-        children: [
-          Container(
-            margin: const EdgeInsets.all(16),
-            padding: const EdgeInsets.all(20),
-            width: double.infinity,
-            decoration: BoxDecoration(color: AppColors.error, borderRadius: BorderRadius.circular(20)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(LanguageService.tr('إجمالي المصروفات', 'Total Expenses'), style: const TextStyle(color: Colors.white70, fontSize: 16)),
-                const SizedBox(height: 8),
-                Text(formatter.format(total), style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold)),
-              ],
-            ),
+        return Scaffold(
+          backgroundColor: ThemeService.bg(context),
+          appBar: AppBar(
+            title: Text(LanguageService.tr('المصروفات', 'Expenses'), style: TextStyle(color: ThemeService.text(context))),
+            actions: [
+              IconButton(
+                icon: Icon(hide ? Icons.visibility_off : Icons.visibility, color: ThemeService.text(context)),
+                onPressed: () => PrivacyService.toggle(),
+              ),
+            ],
           ),
-          Expanded(
-            child: _expenses.isEmpty
-                ? Center(child: Text(LanguageService.tr('لا يوجد مصروفات', 'No expenses'), style: TextStyle(color: ThemeService.textLight(context))))
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: _expenses.length,
-                    itemBuilder: (context, index) {
-                      final e = _expenses[index];
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(16), border: Border.all(color: ThemeService.border(context))),
-                        child: Row(
-                          children: [
-                            CircleAvatar(backgroundColor: AppColors.error.withOpacity(0.1), child: const Icon(Icons.money_off, color: AppColors.error)),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(e.title, style: TextStyle(color: ThemeService.text(context), fontWeight: FontWeight.bold, fontSize: 16)),
-                                  Text(e.date, style: TextStyle(color: ThemeService.textLight(context), fontSize: 12)),
-                                ],
-                              ),
+          floatingActionButton: FloatingActionButton(backgroundColor: AppColors.primary, onPressed: _showAddExpenseDialog, child: const Icon(Icons.add, color: Colors.white)),
+          body: Column(
+            children: [
+              Container(
+                margin: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(20),
+                width: double.infinity,
+                decoration: BoxDecoration(color: AppColors.error, borderRadius: BorderRadius.circular(20)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(LanguageService.tr('إجمالي المصروفات', 'Total Expenses'), style: const TextStyle(color: Colors.white70, fontSize: 16)),
+                    const SizedBox(height: 8),
+                    Text(hide ? '****' : formatter.format(total), style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: _expenses.isEmpty
+                    ? Center(child: Text(LanguageService.tr('لا يوجد مصروفات', 'No expenses'), style: TextStyle(color: ThemeService.textLight(context))))
+                    : ListView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        itemCount: _expenses.length,
+                        itemBuilder: (context, index) {
+                          final e = _expenses[index];
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(16), border: Border.all(color: ThemeService.border(context))),
+                            child: Row(
+                              children: [
+                                CircleAvatar(backgroundColor: AppColors.error.withOpacity(0.1), child: const Icon(Icons.money_off, color: AppColors.error)),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(e.title, style: TextStyle(color: ThemeService.text(context), fontWeight: FontWeight.bold, fontSize: 16)),
+                                      Text(e.date, style: TextStyle(color: ThemeService.textLight(context), fontSize: 12)),
+                                    ],
+                                  ),
+                                ),
+                                Text(hide ? '****' : formatter.format(e.amount), style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.bold, fontSize: 16)),
+                              ],
                             ),
-                            Text(formatter.format(e.amount), style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.bold, fontSize: 16)),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
+                          );
+                        },
+                      ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
