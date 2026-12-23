@@ -4,11 +4,10 @@ import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/language_service.dart';
 import '../../core/services/printer_service.dart';
+import '../../core/services/theme_service.dart';
 import '../../data/models/product.dart';
-import 'package:flutter/material.dart' show BuildContext;
 
 class SalesCheckoutDialog {
-  /// بيرجع true لو تم الدفع بنجاح.
   static Future<bool> show({
     required BuildContext context,
     required Map<String, int> cart,
@@ -35,7 +34,7 @@ class SalesCheckoutDialog {
           if (finalTotal < 0) finalTotal = 0;
 
           return AlertDialog(
-            backgroundColor: Colors.white,
+            backgroundColor: ThemeService.card(context),
             title: Text(LanguageService.tr('تأكيد الدفع', 'Confirm Payment'), style: const TextStyle(color: AppColors.primary)),
             content: SingleChildScrollView(
               child: Column(
