@@ -4,6 +4,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/language_service.dart';
+import '../../core/services/privacy_service.dart';
 import '../../core/services/theme_service.dart';
 import '../../data/models/customer.dart';
 import '../../data/models/transaction.dart';
@@ -110,52 +111,57 @@ class _CustomersScreenState extends State<CustomersScreen> {
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (context) {
-        var all = Hive.box('transactions').values.map((e) => Transaction.fromMap(e)).toList();
-        var ops = all.where((t) => t.referenceId == c.id && t.method == 'CUSTOMER').toList().reversed.toList();
-        final fmt = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0, locale: 'en_US');
+        return ValueListenableBuilder<bool>(
+          valueListenable: PrivacyService.hide,
+          builder: (context, hide, _) {
+            var all = Hive.box('transactions').values.map((e) => Transaction.fromMap(e)).toList();
+            var ops = all.where((t) => t.referenceId == c.id && t.method == 'CUSTOMER').toList().reversed.toList();
+            final fmt = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0, locale: 'en_US');
 
-        return Container(
-          height: MediaQuery.of(context).size.height * 0.7,
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('${LanguageService.tr('سجل حركات:', 'History:')} ${c.name}', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: ThemeService.text(context))),
-              const SizedBox(height: 16),
-              Expanded(
-                child: ops.isEmpty
-                  ? Center(child: Text(LanguageService.tr('لا يوجد حركات مسجلة', 'No transactions'), style: TextStyle(color: ThemeService.textLight(context))))
-                  : ListView.builder(
-                      itemCount: ops.length,
-                      itemBuilder: (context, i) {
-                        final op = ops[i];
-                        bool isDebt = op.type == 'DEBT_ADD';
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemeService.border(context))),
-                          child: Row(
-                            children: [
-                              Icon(isDebt ? Icons.arrow_upward : Icons.arrow_downward, color: isDebt ? AppColors.error : AppColors.success),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(isDebt ? LanguageService.tr('أجل (دين)', 'Debt') : LanguageService.tr('سداد دفعة', 'Payment'), style: TextStyle(color: isDebt ? AppColors.error : AppColors.success, fontWeight: FontWeight.bold)),
-                                    Text(op.date, style: TextStyle(color: ThemeService.textLight(context), fontSize: 12)),
-                                  ],
-                                ),
+            return Container(
+              height: MediaQuery.of(context).size.height * 0.7,
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${LanguageService.tr('سجل حركات:', 'History:')} ${c.name}', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: ThemeService.text(context))),
+                  const SizedBox(height: 16),
+                  Expanded(
+                    child: ops.isEmpty
+                      ? Center(child: Text(LanguageService.tr('لا يوجد حركات مسجلة', 'No transactions'), style: TextStyle(color: ThemeService.textLight(context))))
+                      : ListView.builder(
+                          itemCount: ops.length,
+                          itemBuilder: (context, i) {
+                            final op = ops[i];
+                            bool isDebt = op.type == 'DEBT_ADD';
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemeService.border(context))),
+                              child: Row(
+                                children: [
+                                  Icon(isDebt ? Icons.arrow_upward : Icons.arrow_downward, color: isDebt ? AppColors.error : AppColors.success),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(isDebt ? LanguageService.tr('أجل (دين)', 'Debt') : LanguageService.tr('سداد دفعة', 'Payment'), style: TextStyle(color: isDebt ? AppColors.error : AppColors.success, fontWeight: FontWeight.bold)),
+                                        Text(op.date, style: TextStyle(color: ThemeService.textLight(context), fontSize: 12)),
+                                      ],
+                                    ),
+                                  ),
+                                  Text(hide ? '****' : fmt.format(op.amount), style: TextStyle(fontWeight: FontWeight.bold, color: isDebt ? AppColors.error : AppColors.success)),
+                                ],
                               ),
-                              Text(fmt.format(op.amount), style: TextStyle(fontWeight: FontWeight.bold, color: isDebt ? AppColors.error : AppColors.success)),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
+                            );
+                          },
+                        ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -163,103 +169,116 @@ class _CustomersScreenState extends State<CustomersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final formatter = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0, locale: 'en_US');
-    final totalDebts = _customers.fold(0.0, (sum, c) => sum + c.remaining);
+    return ValueListenableBuilder<bool>(
+      valueListenable: PrivacyService.hide,
+      builder: (context, hide, _) {
+        final formatter = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0, locale: 'en_US');
+        final totalDebts = _customers.fold(0.0, (sum, c) => sum + c.remaining);
 
-    return Scaffold(
-      backgroundColor: ThemeService.bg(context),
-      appBar: AppBar(title: Text(LanguageService.tr('العملاء والديون', 'Customers & Debts'), style: TextStyle(color: ThemeService.text(context)))),
-      floatingActionButton: FloatingActionButton(backgroundColor: AppColors.primary, onPressed: _showAddCustomerDialog, child: const Icon(Icons.add, color: Colors.white)),
-      body: Column(
-        children: [
-          Container(
-            margin: const EdgeInsets.all(16),
-            padding: const EdgeInsets.all(20),
-            width: double.infinity,
-            decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(20)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(LanguageService.tr('إجمالي الديون المستحقة', 'Total Outstanding Debts'), style: const TextStyle(color: Colors.white70, fontSize: 16)),
-                const SizedBox(height: 8),
-                Text(formatter.format(totalDebts), style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold)),
-              ],
-            ),
+        return Scaffold(
+          backgroundColor: ThemeService.bg(context),
+          appBar: AppBar(
+            title: Text(LanguageService.tr('العملاء والديون', 'Customers & Debts'), style: TextStyle(color: ThemeService.text(context))),
+            actions: [
+              IconButton(
+                icon: Icon(hide ? Icons.visibility_off : Icons.visibility, color: ThemeService.text(context)),
+                onPressed: () => PrivacyService.toggle(),
+              ),
+            ],
           ),
-          Expanded(
-            child: _customers.isEmpty
-                ? Center(child: Text(LanguageService.tr('لا يوجد ديون مسجلة', 'No debts recorded'), style: TextStyle(color: ThemeService.textLight(context))))
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: _customers.length,
-                    itemBuilder: (context, index) {
-                      final c = _customers[index];
-                      final isPaid = c.remaining <= 0;
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: ThemeService.card(context),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: isPaid ? AppColors.success.withOpacity(0.5) : ThemeService.border(context)),
-                        ),
-                        child: Column(
-                          children: [
-                            Row(
+          floatingActionButton: FloatingActionButton(backgroundColor: AppColors.primary, onPressed: _showAddCustomerDialog, child: const Icon(Icons.add, color: Colors.white)),
+          body: Column(
+            children: [
+              Container(
+                margin: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(20),
+                width: double.infinity,
+                decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(20)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(LanguageService.tr('إجمالي الديون المستحقة', 'Total Outstanding Debts'), style: const TextStyle(color: Colors.white70, fontSize: 16)),
+                    const SizedBox(height: 8),
+                    Text(hide ? '****' : formatter.format(totalDebts), style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: _customers.isEmpty
+                    ? Center(child: Text(LanguageService.tr('لا يوجد ديون مسجلة', 'No debts recorded'), style: TextStyle(color: ThemeService.textLight(context))))
+                    : ListView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        itemCount: _customers.length,
+                        itemBuilder: (context, index) {
+                          final c = _customers[index];
+                          final isPaid = c.remaining <= 0;
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: ThemeService.card(context),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: isPaid ? AppColors.success.withOpacity(0.5) : ThemeService.border(context)),
+                            ),
+                            child: Column(
                               children: [
-                                CircleAvatar(
-                                  backgroundColor: isPaid ? AppColors.success.withOpacity(0.1) : ThemeService.bg(context),
-                                  child: Icon(Icons.person, color: isPaid ? AppColors.success : AppColors.primary),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(c.name, style: TextStyle(color: ThemeService.text(context), fontWeight: FontWeight.bold, fontSize: 16)),
-                                      Text('${LanguageService.tr('التاريخ:', 'Date:')} ${c.date}', style: TextStyle(color: ThemeService.textLight(context), fontSize: 12)),
-                                    ],
-                                  ),
-                                ),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                Row(
                                   children: [
-                                    Text(LanguageService.tr('المتبقي', 'Remaining'), style: TextStyle(color: isPaid ? AppColors.success : ThemeService.textLight(context), fontSize: 11)),
-                                    Text(formatter.format(c.remaining), style: TextStyle(color: isPaid ? AppColors.success : AppColors.error, fontWeight: FontWeight.bold, fontSize: 16)),
+                                    CircleAvatar(
+                                      backgroundColor: isPaid ? AppColors.success.withOpacity(0.1) : ThemeService.bg(context),
+                                      child: Icon(Icons.person, color: isPaid ? AppColors.success : AppColors.primary),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(c.name, style: TextStyle(color: ThemeService.text(context), fontWeight: FontWeight.bold, fontSize: 16)),
+                                          Text('${LanguageService.tr('التاريخ:', 'Date:')} ${c.date}', style: TextStyle(color: ThemeService.textLight(context), fontSize: 12)),
+                                        ],
+                                      ),
+                                    ),
+                                    Column(
+                                      crossAxisAlignment: CrossAxisAlignment.end,
+                                      children: [
+                                        Text(LanguageService.tr('المتبقي', 'Remaining'), style: TextStyle(color: isPaid ? AppColors.success : ThemeService.textLight(context), fontSize: 11)),
+                                        Text(hide ? '****' : formatter.format(c.remaining), style: TextStyle(color: isPaid ? AppColors.success : AppColors.error, fontWeight: FontWeight.bold, fontSize: 16)),
+                                      ],
+                                    ),
                                   ],
                                 ),
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: OutlinedButton.icon(
+                                        style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.primary)),
+                                        onPressed: () => _showHistory(c),
+                                        icon: const Icon(Icons.history, size: 16, color: AppColors.primary),
+                                        label: Text(LanguageService.tr('سجل الحركات', 'History'), style: const TextStyle(color: AppColors.primary, fontSize: 12)),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    if (!isPaid)
+                                      Expanded(
+                                        child: ElevatedButton(
+                                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: AppColors.primary),
+                                          onPressed: () => _showPayDialog(c),
+                                          child: Text(LanguageService.tr('سداد', 'Pay'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                        ),
+                                      )
+                                  ],
+                                )
                               ],
                             ),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: OutlinedButton.icon(
-                                    style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.primary)),
-                                    onPressed: () => _showHistory(c),
-                                    icon: const Icon(Icons.history, size: 16, color: AppColors.primary),
-                                    label: Text(LanguageService.tr('سجل الحركات', 'History'), style: const TextStyle(color: AppColors.primary, fontSize: 12)),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                if (!isPaid)
-                                  Expanded(
-                                    child: ElevatedButton(
-                                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: AppColors.primary),
-                                      onPressed: () => _showPayDialog(c),
-                                      child: Text(LanguageService.tr('سداد', 'Pay'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                                    ),
-                                  )
-                              ],
-                            )
-                          ],
-                        ),
-                      );
-                    },
-                  ),
+                          );
+                        },
+                      ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
