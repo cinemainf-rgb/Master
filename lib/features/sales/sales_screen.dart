@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/language_service.dart';
+import '../../core/services/privacy_service.dart';
 import '../../core/services/theme_service.dart';
 import '../../data/models/product.dart';
 import '../../widgets/barcode_scanner.dart';
@@ -183,78 +184,87 @@ class _SalesScreenState extends State<SalesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final fmt = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0, locale: 'en_US');
-    final filtered = _products.where((p) => p.name.contains(_search) || p.barcode.contains(_search)).toList();
+    return ValueListenableBuilder<bool>(
+      valueListenable: PrivacyService.hide,
+      builder: (context, hide, _) {
+        final fmt = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0, locale: 'en_US');
+        final filtered = _products.where((p) => p.name.contains(_search) || p.barcode.contains(_search)).toList();
 
-    return Scaffold(
-      backgroundColor: ThemeService.bg(context),
-      appBar: AppBar(
-        title: Text(LanguageService.tr('الكاشير', 'Cashier'), style: TextStyle(color: ThemeService.text(context))),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.assignment_return, color: AppColors.primary, size: 28),
-            tooltip: LanguageService.tr('مرتجع', 'Return'),
-            onPressed: _showReturn,
-          ),
-          IconButton(
-            icon: const Icon(Icons.qr_code_scanner, color: AppColors.primary, size: 28),
-            onPressed: _openScanner,
-          )
-        ],
-      ),
-      body: Column(children: [
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: TextField(
-            style: TextStyle(color: ThemeService.text(context)),
-            onChanged: (v) => setState(() => _search = v),
-            decoration: InputDecoration(
-              hintText: LanguageService.tr('بحث بالاسم أو الباركود...', 'Search by name or barcode...'),
-              hintStyle: TextStyle(color: ThemeService.textLight(context)),
-              prefixIcon: const Icon(Icons.search),
-              filled: true,
-              fillColor: ThemeService.card(context),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: ThemeService.border(context))),
-            ),
-          ),
-        ),
-        Expanded(child: GridView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: 1.2, crossAxisSpacing: 10, mainAxisSpacing: 10),
-          itemCount: filtered.length,
-          itemBuilder: (c, i) {
-            final p = filtered[i];
-            final qty = p.trackSerial ? p.serials.length : p.qty;
-            return InkWell(
-              onTap: () => _addToCart(p),
-              child: Container(
-                decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(16), border: Border.all(color: ThemeService.border(context))),
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  const Icon(Icons.inventory_2, size: 32, color: AppColors.primary),
-                  const SizedBox(height: 8),
-                  Text(p.name, style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context))),
-                  Text(fmt.format(p.sellPrice), style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.bold)),
-                  Text('${LanguageService.tr('متاح:', 'Available:')} $qty', style: TextStyle(fontSize: 11, color: ThemeService.textLight(context))),
-                ]),
+        return Scaffold(
+          backgroundColor: ThemeService.bg(context),
+          appBar: AppBar(
+            title: Text(LanguageService.tr('الكاشير', 'Cashier'), style: TextStyle(color: ThemeService.text(context))),
+            actions: [
+              IconButton(
+                icon: Icon(hide ? Icons.visibility_off : Icons.visibility, color: ThemeService.text(context)),
+                onPressed: () => PrivacyService.toggle(),
               ),
-            );
-          },
-        )),
-        if (_cart.isNotEmpty)
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: const BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-            child: Row(children: [
-              CircleAvatar(backgroundColor: AppColors.gold, child: Text('${_cart.length}', style: const TextStyle(color: AppColors.primary))),
-              const SizedBox(width: 16),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(LanguageService.tr('الإجمالي', 'Total'), style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                Text(fmt.format(_cartTotal), style: const TextStyle(color: AppColors.gold, fontSize: 20, fontWeight: FontWeight.bold)),
-              ])),
-              ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: AppColors.gold), onPressed: _checkout, child: Text(LanguageService.tr('دفع', 'Pay'), style: const TextStyle(color: AppColors.primary))),
-            ]),
-          )
-      ]),
+              IconButton(
+                icon: const Icon(Icons.assignment_return, color: AppColors.primary, size: 28),
+                tooltip: LanguageService.tr('مرتجع', 'Return'),
+                onPressed: _showReturn,
+              ),
+              IconButton(
+                icon: const Icon(Icons.qr_code_scanner, color: AppColors.primary, size: 28),
+                onPressed: _openScanner,
+              )
+            ],
+          ),
+          body: Column(children: [
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: TextField(
+                style: TextStyle(color: ThemeService.text(context)),
+                onChanged: (v) => setState(() => _search = v),
+                decoration: InputDecoration(
+                  hintText: LanguageService.tr('بحث بالاسم أو الباركود...', 'Search by name or barcode...'),
+                  hintStyle: TextStyle(color: ThemeService.textLight(context)),
+                  prefixIcon: const Icon(Icons.search),
+                  filled: true,
+                  fillColor: ThemeService.card(context),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: ThemeService.border(context))),
+                ),
+              ),
+            ),
+            Expanded(child: GridView.builder(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: 1.2, crossAxisSpacing: 10, mainAxisSpacing: 10),
+              itemCount: filtered.length,
+              itemBuilder: (c, i) {
+                final p = filtered[i];
+                final qty = p.trackSerial ? p.serials.length : p.qty;
+                return InkWell(
+                  onTap: () => _addToCart(p),
+                  child: Container(
+                    decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(16), border: Border.all(color: ThemeService.border(context))),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      const Icon(Icons.inventory_2, size: 32, color: AppColors.primary),
+                      const SizedBox(height: 8),
+                      Text(p.name, style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context))),
+                      Text(hide ? '****' : fmt.format(p.sellPrice), style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.bold)),
+                      Text('${LanguageService.tr('متاح:', 'Available:')} $qty', style: TextStyle(fontSize: 11, color: ThemeService.textLight(context))),
+                    ]),
+                  ),
+                );
+              },
+            )),
+            if (_cart.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: const BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+                child: Row(children: [
+                  CircleAvatar(backgroundColor: AppColors.gold, child: Text('${_cart.length}', style: const TextStyle(color: AppColors.primary))),
+                  const SizedBox(width: 16),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(LanguageService.tr('الإجمالي', 'Total'), style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                    Text(hide ? '****' : fmt.format(_cartTotal), style: const TextStyle(color: AppColors.gold, fontSize: 20, fontWeight: FontWeight.bold)),
+                  ])),
+                  ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: AppColors.gold), onPressed: _checkout, child: Text(LanguageService.tr('دفع', 'Pay'), style: const TextStyle(color: AppColors.primary))),
+                ]),
+              )
+          ]),
+        );
+      },
     );
   }
 }
