@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/db_service.dart';
 import '../../core/services/language_service.dart';
+import '../../core/services/theme_service.dart';
 import '../../data/models/transaction.dart';
 import '../../data/models/wallet.dart';
 import '../../widgets/pin_guard.dart';
@@ -12,7 +13,7 @@ class WalletHistorySheet {
   static Future<void> show(BuildContext context, Wallet w, VoidCallback onDone) async {
     await showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.background,
+      backgroundColor: ThemeService.bg(context),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (c) {
@@ -26,11 +27,11 @@ class WalletHistorySheet {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${LanguageService.tr('سجل حركات:', 'History:')} ${w.name}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary)),
+              Text('${LanguageService.tr('سجل حركات:', 'History:')} ${w.name}', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: ThemeService.text(context))),
               const SizedBox(height: 16),
               Expanded(
                 child: ops.isEmpty
-                  ? Center(child: Text(LanguageService.tr('لا يوجد حركات مسجلة', 'No transactions'), style: const TextStyle(color: AppColors.textLight)))
+                  ? Center(child: Text(LanguageService.tr('لا يوجد حركات مسجلة', 'No transactions'), style: TextStyle(color: ThemeService.textLight(context))))
                   : ListView.builder(
                       itemCount: ops.length,
                       itemBuilder: (context, i) {
@@ -39,7 +40,7 @@ class WalletHistorySheet {
                         return Container(
                           margin: const EdgeInsets.only(bottom: 8),
                           padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.black12)),
+                          decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemeService.border(context))),
                           child: Row(
                             children: [
                               Icon(isIn ? Icons.arrow_downward : Icons.arrow_upward, color: isIn ? AppColors.success : AppColors.error),
@@ -49,15 +50,15 @@ class WalletHistorySheet {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(isIn ? LanguageService.tr('وارد', 'In') : LanguageService.tr('صادر', 'Out'), style: TextStyle(color: isIn ? AppColors.success : AppColors.error, fontWeight: FontWeight.bold)),
-                                    Text(op.date, style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
+                                    Text(op.date, style: TextStyle(color: ThemeService.textLight(context), fontSize: 12)),
                                   ],
                                 ),
                               ),
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
-                                  Text(fmt.format(op.amount), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary)),
-                                  Text('${LanguageService.tr('عمولة:', 'Fee:')} ${fmt.format(op.profit)}', style: const TextStyle(color: AppColors.textLight, fontSize: 11)),
+                                  Text(fmt.format(op.amount), style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context))),
+                                  Text('${LanguageService.tr('عمولة:', 'Fee:')} ${fmt.format(op.profit)}', style: TextStyle(color: ThemeService.textLight(context), fontSize: 11)),
                                 ],
                               ),
                               IconButton(
@@ -105,8 +106,8 @@ class WalletHistorySheet {
     final amtCtrl = TextEditingController(text: op.amount.toString());
     final feeCtrl = TextEditingController(text: op.profit.toString());
     showDialog(context: parentContext, builder: (c) => AlertDialog(
-      backgroundColor: Colors.white,
-      title: Text(LanguageService.tr('تعديل العملية', 'Edit Transaction'), style: const TextStyle(color: AppColors.primary)),
+      backgroundColor: ThemeService.card(c),
+      title: Text(LanguageService.tr('تعديل العملية', 'Edit Transaction'), style: TextStyle(color: ThemeService.text(c))),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: amtCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: LanguageService.tr('المبلغ الجديد', 'New Amount'))),
         TextField(controller: feeCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: LanguageService.tr('العمولة الجديدة', 'New Fee'))),
