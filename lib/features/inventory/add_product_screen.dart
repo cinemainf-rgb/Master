@@ -8,7 +8,8 @@ import '../../data/models/product.dart';
 import '../../widgets/barcode_scanner.dart';
 
 class AddProductScreen extends StatefulWidget {
-  const AddProductScreen({super.key});
+  final Product? existingProduct;
+  const AddProductScreen({super.key, this.existingProduct});
   @override
   State<AddProductScreen> createState() => _AddProductScreenState();
 }
@@ -24,6 +25,33 @@ class _AddProductScreenState extends State<AddProductScreen> {
 
   bool _trackSerial = false;
   final List<String> _serials = [];
+  bool get _isEdit => widget.existingProduct != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.existingProduct;
+    if (p != null) {
+      _nameCtrl.text = p.name;
+      _barcodeCtrl.text = p.barcode;
+      _buyCtrl.text = p.buyPrice.toString();
+      _sellCtrl.text = p.sellPrice.toString();
+      _qtyCtrl.text = p.qty.toString();
+      _trackSerial = p.trackSerial;
+      _serials.addAll(p.serials);
+    }
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _barcodeCtrl.dispose();
+    _buyCtrl.dispose();
+    _sellCtrl.dispose();
+    _qtyCtrl.dispose();
+    _serialCtrl.dispose();
+    super.dispose();
+  }
 
   void _addSerial() {
     final s = _serialCtrl.text.trim();
@@ -55,8 +83,8 @@ class _AddProductScreenState extends State<AddProductScreen> {
       return;
     }
 
-    final newProduct = Product(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+    final product = Product(
+      id: _isEdit ? widget.existingProduct!.id : DateTime.now().millisecondsSinceEpoch.toString(),
       name: _nameCtrl.text.trim(),
       barcode: _barcodeCtrl.text.trim(),
       buyPrice: double.tryParse(_buyCtrl.text) ?? 0,
@@ -66,7 +94,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
       serials: _trackSerial ? List.from(_serials) : [],
     );
 
-    await DbService.saveProduct(newProduct);
+    await DbService.saveProduct(product);
 
     if (mounted) {
       HapticFeedback.heavyImpact();
@@ -79,7 +107,10 @@ class _AddProductScreenState extends State<AddProductScreen> {
     return Scaffold(
       backgroundColor: ThemeService.bg(context),
       appBar: AppBar(
-        title: Text(LanguageService.tr('إضافة منتج جديد', 'Add New Product'), style: TextStyle(color: ThemeService.text(context))),
+        title: Text(
+          _isEdit ? LanguageService.tr('تعديل منتج', 'Edit Product') : LanguageService.tr('إضافة منتج جديد', 'Add New Product'),
+          style: TextStyle(color: ThemeService.text(context)),
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -147,7 +178,6 @@ class _AddProductScreenState extends State<AddProductScreen> {
                 activeColor: AppColors.primary,
                 onChanged: (v) => setState(() {
                   _trackSerial = v;
-                  if (!v) _serials.clear();
                 }),
               ),
               if (!_trackSerial) ...[
@@ -155,7 +185,9 @@ class _AddProductScreenState extends State<AddProductScreen> {
                   controller: _qtyCtrl,
                   keyboardType: TextInputType.number,
                   style: TextStyle(color: ThemeService.text(context)),
-                  decoration: InputDecoration(labelText: LanguageService.tr('الكمية الافتتاحية', 'Opening Quantity')),
+                  decoration: InputDecoration(
+                    labelText: _isEdit ? LanguageService.tr('الكمية الجديدة', 'New Quantity') : LanguageService.tr('الكمية الافتتاحية', 'Opening Quantity'),
+                  ),
                   validator: (v) => v!.isEmpty ? LanguageService.tr('مطلوب', 'Required') : null,
                 ),
               ] else ...[
@@ -165,7 +197,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
                       child: TextField(
                         controller: _serialCtrl,
                         style: TextStyle(color: ThemeService.text(context)),
-                        decoration: InputDecoration(labelText: LanguageService.tr('السيريال / الباركود', 'Serial / Barcode')),
+                        decoration: InputDecoration(labelText: LanguageService.tr('أضف سيريال جديد', 'Add new serial')),
                         onSubmitted: (_) => _addSerial(),
                       ),
                     ),
@@ -178,13 +210,20 @@ class _AddProductScreenState extends State<AddProductScreen> {
                     margin: const EdgeInsets.only(top: 12),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemeService.border(context))),
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: _serials.map((s) => Chip(
-                        label: Text(s, style: const TextStyle(fontSize: 12)),
-                        onDeleted: () => setState(() { _serials.remove(s); _qtyCtrl.text = _serials.length.toString(); }),
-                      )).toList(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${LanguageService.tr('السيريالات', 'Serials')} (${_serials.length})', style: TextStyle(color: ThemeService.textLight(context), fontSize: 12, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: _serials.map((s) => Chip(
+                            label: Text(s, style: const TextStyle(fontSize: 12)),
+                            onDeleted: () => setState(() { _serials.remove(s); _qtyCtrl.text = _serials.length.toString(); }),
+                          )).toList(),
+                        ),
+                      ],
                     ),
                   ),
               ],
@@ -198,7 +237,10 @@ class _AddProductScreenState extends State<AddProductScreen> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   onPressed: _saveProduct,
-                  child: Text(LanguageService.tr('حفظ المنتج', 'Save Product'), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                  child: Text(
+                    _isEdit ? LanguageService.tr('حفظ التعديل', 'Save Changes') : LanguageService.tr('حفظ المنتج', 'Save Product'),
+                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
                 ),
               )
             ],
