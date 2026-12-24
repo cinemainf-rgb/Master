@@ -90,6 +90,16 @@ class _InventoryScreenState extends State<InventoryScreen> {
                             ),
                           ),
                           IconButton(
+                            icon: const Icon(Icons.edit, color: Colors.blue),
+                            tooltip: LanguageService.tr('تعديل', 'Edit'),
+                            onPressed: () async {
+                              if (!await PinGuard.verify(context)) return;
+                              if (!context.mounted) return;
+                              bool? result = await Navigator.push(context, MaterialPageRoute(builder: (_) => AddProductScreen(existingProduct: p)));
+                              if (result == true) _loadData();
+                            },
+                          ),
+                          IconButton(
                             icon: const Icon(Icons.delete, color: AppColors.error),
                             onPressed: () async {
                               if (!await PinGuard.verify(context)) return;
