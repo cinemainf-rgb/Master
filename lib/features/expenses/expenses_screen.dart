@@ -73,6 +73,75 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     );
   }
 
+  void _showEditExpenseDialog(Expense e) {
+    final titleCtrl = TextEditingController(text: e.title);
+    final amountCtrl = TextEditingController(text: e.amount.toString());
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: ThemeService.card(context),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(LanguageService.tr('تعديل مصروف', 'Edit Expense'), style: const TextStyle(color: AppColors.primary)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: titleCtrl, decoration: InputDecoration(labelText: LanguageService.tr('بند المصروف', 'Expense Title'))),
+            const SizedBox(height: 12),
+            TextField(controller: amountCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: LanguageService.tr('المبلغ', 'Amount'))),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(LanguageService.tr('إلغاء', 'Cancel'), style: const TextStyle(color: Colors.grey))),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+            onPressed: () async {
+              if (titleCtrl.text.isEmpty || amountCtrl.text.isEmpty) return;
+              double amount = double.tryParse(amountCtrl.text) ?? 0;
+              final updated = Expense(
+                id: e.id,
+                title: titleCtrl.text,
+                amount: amount,
+                date: e.date,
+              );
+              final err = await DbService.updateExpense(updated);
+              if (err != null) {
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.error));
+                return;
+              }
+              _loadData();
+              if (context.mounted) Navigator.pop(context);
+            },
+            child: Text(LanguageService.tr('حفظ', 'Save'), style: const TextStyle(color: Colors.white)),
+          )
+        ],
+      ),
+    );
+  }
+
+  void _showDeleteExpenseDialog(Expense e) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: ThemeService.card(context),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(LanguageService.tr('حذف المصروف؟', 'Delete Expense?'), style: const TextStyle(color: AppColors.error)),
+        content: Text('${LanguageService.tr('هيتم حذف', 'Will delete')} "${e.title}" ${LanguageService.tr('وإرجاع المبلغ للخزنة.', 'and refund to cash.')}'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(LanguageService.tr('إلغاء', 'Cancel'), style: const TextStyle(color: Colors.grey))),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () async {
+              await DbService.deleteExpense(e.id);
+              _loadData();
+              if (context.mounted) Navigator.pop(context);
+            },
+            child: Text(LanguageService.tr('حذف', 'Delete'), style: const TextStyle(color: Colors.white)),
+          )
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
@@ -119,7 +188,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                           final e = _expenses[index];
                           return Container(
                             margin: const EdgeInsets.only(bottom: 12),
-                            padding: const EdgeInsets.all(16),
+                            padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(16), border: Border.all(color: ThemeService.border(context))),
                             child: Row(
                               children: [
@@ -134,7 +203,27 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                                     ],
                                   ),
                                 ),
-                                Text(hide ? '****' : formatter.format(e.amount), style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.bold, fontSize: 16)),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(hide ? '****' : formatter.format(e.amount), style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.bold, fontSize: 16)),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        IconButton(
+                                          icon: const Icon(Icons.edit, color: Colors.blue, size: 20),
+                                          onPressed: () => _showEditExpenseDialog(e),
+                                          tooltip: LanguageService.tr('تعديل', 'Edit'),
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(Icons.delete, color: AppColors.error, size: 20),
+                                          onPressed: () => _showDeleteExpenseDialog(e),
+                                          tooltip: LanguageService.tr('حذف', 'Delete'),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ],
                             ),
                           );
