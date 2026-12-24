@@ -29,4 +29,10 @@ class ThemeService {
 
   static Color border(BuildContext context) =>
       isDark.value ? const Color(0xFF1F5F5A) : Colors.black12;
+
+  static Color cardMint(BuildContext context) =>
+      isDark.value ? const Color(0xFF114B47) : const Color(0xFFCFF7EC);
+
+  static Color cardMint2(BuildContext context) =>
+      isDark.value ? const Color(0xFF0E3F3B) : const Color(0xFFE3FFF6);
 }
