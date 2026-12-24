@@ -39,17 +39,35 @@ class _SalesScreenState extends State<SalesScreen> {
     return sum + ((p.sellPrice - p.buyPrice) * e.value);
   });
 
+  int get _cartCount => _cart.values.fold(0, (sum, e) => sum + e);
+
   void _addToCart(Product p) {
     if (p.trackSerial) {
-      if (p.serials.isEmpty) {
+      if (p.serials.length <= (_cart[p.id] ?? 0)) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('لا يوجد سيريالات متاحة!', 'No serials available!')), backgroundColor: AppColors.error));
         return;
       }
       setState(() => _cart[p.id] = (_cart[p.id] ?? 0) + 1);
       return;
     }
-    if (p.qty <= (_cart[p.id] ?? 0)) return;
+    if (p.qty <= (_cart[p.id] ?? 0)) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('الكمية المتاحة خلصت!', 'Stock limit reached!')), backgroundColor: AppColors.warning));
+      return;
+    }
     setState(() => _cart[p.id] = (_cart[p.id] ?? 0) + 1);
+  }
+
+  void _decreaseFromCart(Product p) {
+    final current = _cart[p.id] ?? 0;
+    if (current <= 1) {
+      setState(() => _cart.remove(p.id));
+    } else {
+      setState(() => _cart[p.id] = current - 1);
+    }
+  }
+
+  void _removeFromCart(Product p) {
+    setState(() => _cart.remove(p.id));
   }
 
   void _openScanner() async {
@@ -69,6 +87,148 @@ class _SalesScreenState extends State<SalesScreen> {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('المنتج غير موجود!', 'Product not found!'))));
       }
     }
+  }
+
+  // ===== عرض وإدارة السلة =====
+  void _showCartSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: ThemeService.bg(context),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (c) {
+        return StatefulBuilder(
+          builder: (context, setSt) {
+            return ValueListenableBuilder<bool>(
+              valueListenable: PrivacyService.hide,
+              builder: (context, hide, _) {
+                final fmt = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0, locale: 'en_US');
+                final items = _cart.entries.toList();
+
+                return Container(
+                  height: MediaQuery.of(context).size.height * 0.75,
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Text(LanguageService.tr('السلة', 'Cart'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: ThemeService.text(context))),
+                          const SizedBox(width: 8),
+                          CircleAvatar(radius: 12, backgroundColor: AppColors.primary, child: Text('$_cartCount', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold))),
+                          const Spacer(),
+                          if (items.isNotEmpty)
+                            TextButton.icon(
+                              onPressed: () {
+                                setState(() => _cart.clear());
+                                setSt(() {});
+                                if (c.mounted) Navigator.pop(c);
+                              },
+                              icon: const Icon(Icons.delete_sweep, color: Colors.red, size: 18),
+                              label: Text(LanguageService.tr('تفريغ', 'Clear'), style: const TextStyle(color: Colors.red, fontSize: 12)),
+                            ),
+                          IconButton(icon: Icon(Icons.close, color: ThemeService.text(context)), onPressed: () => Navigator.pop(c)),
+                        ],
+                      ),
+                      Divider(color: ThemeService.border(context)),
+                      Expanded(
+                        child: items.isEmpty
+                            ? Center(child: Text(LanguageService.tr('السلة فاضية', 'Cart is empty'), style: TextStyle(color: ThemeService.textLight(context))))
+                            : ListView.builder(
+                                itemCount: items.length,
+                                itemBuilder: (context, i) {
+                                  final entry = items[i];
+                                  final p = _products.firstWhere((el) => el.id == entry.key);
+                                  return Container(
+                                    margin: const EdgeInsets.only(bottom: 8),
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: ThemeService.card(context),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(color: ThemeService.border(context)),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(p.name, style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context))),
+                                              Text(
+                                                '${hide ? '****' : fmt.format(p.sellPrice)} × ${entry.value} = ${hide ? '****' : fmt.format(p.sellPrice * entry.value)}',
+                                                style: TextStyle(color: ThemeService.textLight(context), fontSize: 12),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(Icons.remove_circle, color: Colors.red, size: 24),
+                                          onPressed: () {
+                                            _decreaseFromCart(p);
+                                            setSt(() {});
+                                            setState(() {});
+                                          },
+                                        ),
+                                        Text('${entry.value}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: ThemeService.text(context))),
+                                        IconButton(
+                                          icon: const Icon(Icons.add_circle, color: AppColors.primary, size: 24),
+                                          onPressed: () {
+                                            _addToCart(p);
+                                            setSt(() {});
+                                            setState(() {});
+                                          },
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(Icons.delete, color: AppColors.error, size: 20),
+                                          onPressed: () {
+                                            _removeFromCart(p);
+                                            setSt(() {});
+                                            setState(() {});
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
+                      if (items.isNotEmpty) ...[
+                        Divider(color: ThemeService.border(context)),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(LanguageService.tr('الإجمالي', 'Total'), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: ThemeService.text(context))),
+                              Text(hide ? '****' : fmt.format(_cartTotal), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: AppColors.primary)),
+                            ],
+                          ),
+                        ),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 50,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            onPressed: () {
+                              Navigator.pop(c);
+                              _checkout();
+                            },
+                            icon: const Icon(Icons.payment, color: Colors.white),
+                            label: Text(LanguageService.tr('متابعة الدفع', 'Proceed to Payment'), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
+    );
   }
 
   Future<Map<String, List<String>>?> _pickSerials() async {
@@ -233,34 +393,65 @@ class _SalesScreenState extends State<SalesScreen> {
               itemBuilder: (c, i) {
                 final p = filtered[i];
                 final qty = p.trackSerial ? p.serials.length : p.qty;
+                final inCart = _cart[p.id] ?? 0;
                 return InkWell(
                   onTap: () => _addToCart(p),
+                  onLongPress: () {
+                    if (inCart > 0) _decreaseFromCart(p);
+                  },
                   child: Container(
-                    decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(16), border: Border.all(color: ThemeService.border(context))),
-                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      const Icon(Icons.inventory_2, size: 32, color: AppColors.primary),
-                      const SizedBox(height: 8),
-                      Text(p.name, style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context))),
-                      Text(hide ? '****' : fmt.format(p.sellPrice), style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.bold)),
-                      Text('${LanguageService.tr('متاح:', 'Available:')} $qty', style: TextStyle(fontSize: 11, color: ThemeService.textLight(context))),
-                    ]),
+                    decoration: BoxDecoration(
+                      color: ThemeService.card(context),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: inCart > 0 ? AppColors.primary : ThemeService.border(context), width: inCart > 0 ? 2 : 1),
+                    ),
+                    child: Stack(
+                      children: [
+                        Center(
+                          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            const Icon(Icons.inventory_2, size: 32, color: AppColors.primary),
+                            const SizedBox(height: 8),
+                            Text(p.name, style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context)), textAlign: TextAlign.center),
+                            Text(hide ? '****' : fmt.format(p.sellPrice), style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.bold)),
+                            Text('${LanguageService.tr('متاح:', 'Available:')} $qty', style: TextStyle(fontSize: 11, color: ThemeService.textLight(context))),
+                          ]),
+                        ),
+                        if (inCart > 0)
+                          Positioned(
+                            top: 4,
+                            right: 4,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(12)),
+                              child: Text('$inCart', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 );
               },
             )),
             if (_cart.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: const BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-                child: Row(children: [
-                  CircleAvatar(backgroundColor: AppColors.gold, child: Text('${_cart.length}', style: const TextStyle(color: AppColors.primary))),
-                  const SizedBox(width: 16),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(LanguageService.tr('الإجمالي', 'Total'), style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                    Text(hide ? '****' : fmt.format(_cartTotal), style: const TextStyle(color: AppColors.gold, fontSize: 20, fontWeight: FontWeight.bold)),
-                  ])),
-                  ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: AppColors.gold), onPressed: _checkout, child: Text(LanguageService.tr('دفع', 'Pay'), style: const TextStyle(color: AppColors.primary))),
-                ]),
+              GestureDetector(
+                onTap: _showCartSheet,
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: const BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+                  child: Row(children: [
+                    CircleAvatar(backgroundColor: AppColors.gold, child: Text('$_cartCount', style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold))),
+                    const SizedBox(width: 16),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(LanguageService.tr('الإجمالي (اضغط لعرض السلة)', 'Total (tap to view cart)'), style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                      Text(hide ? '****' : fmt.format(_cartTotal), style: const TextStyle(color: AppColors.gold, fontSize: 20, fontWeight: FontWeight.bold)),
+                    ])),
+                    IconButton(
+                      icon: const Icon(Icons.shopping_cart, color: Colors.white70, size: 22),
+                      onPressed: _showCartSheet,
+                    ),
+                    ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: AppColors.gold), onPressed: _checkout, child: Text(LanguageService.tr('دفع', 'Pay'), style: const TextStyle(color: AppColors.primary))),
+                  ]),
+                ),
               )
           ]),
         );
