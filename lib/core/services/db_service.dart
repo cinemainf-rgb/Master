@@ -421,32 +421,58 @@ class DbService {
     await Hive.box(transactionsBox).put(t.id, t.toMap());
     return null;
   }
+// ===== المصروفات =====
+static List<Expense> getExpenses() => Hive.box(expensesBox).values.map((e) => Expense.fromMap(e)).toList();
 
-  // ===== المصروفات =====
-  static List<Expense> getExpenses() => Hive.box(expensesBox).values.map((e) => Expense.fromMap(e)).toList();
+static Future<String?> addExpense(Expense expense) async {
+  if (expense.amount <= 0) return 'المبلغ لازم يكون أكبر من صفر!';
+  if (expense.amount > getCash()) return 'الخزنة لا تكفي!';
 
-  static Future<String?> addExpense(Expense expense) async {
-    if (expense.amount <= 0) return 'المبلغ لازم يكون أكبر من صفر!';
-    if (expense.amount > getCash()) return 'الخزنة لا تكفي!';
+  await Hive.box(expensesBox).put(expense.id, expense.toMap());
+  await setCash(getCash() - expense.amount);
 
-    await Hive.box(expensesBox).put(expense.id, expense.toMap());
-    await setCash(getCash() - expense.amount);
+  final t = Transaction(
+    id: newId(),
+    type: 'EXPENSE',
+    amount: expense.amount,
+    profit: 0,
+    date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
+    method: 'CASH',
+    referenceId: expense.id,
+  );
+  await Hive.box(transactionsBox).put(t.id, t.toMap());
+  return null;
+}
 
-    final t = Transaction(
-      id: newId(),
-      type: 'EXPENSE',
-      amount: expense.amount,
-      profit: 0,
-      date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
-      method: 'CASH',
-      referenceId: 'EXPENSE',
-    );
-    await Hive.box(transactionsBox).put(t.id, t.toMap());
-    return null;
+static Future<String?> updateExpense(Expense expense) async {
+  if (expense.amount <= 0) return 'المبلغ لازم يكون أكبر من صفر!';
+  final box = Hive.box(expensesBox);
+  final oldMap = box.get(expense.id);
+  if (oldMap == null) return 'المصروف غير موجود!';
+  final old = Expense.fromMap(oldMap);
+
+  final availableCash = getCash() + old.amount;
+  if (expense.amount > availableCash) return 'الخزنة لا تكفي!';
+
+  await box.put(expense.id, expense.toMap());
+  await setCash(availableCash - expense.amount);
+  await addAuditLog('تعديل مصروف', 'تم تعديل ${expense.title}: من ${old.amount} إلى ${expense.amount}');
+  return null;
+}
+
+static Future<void> deleteExpense(String id) async {
+  final box = Hive.box(expensesBox);
+  final map = box.get(id);
+  if (map != null) {
+    final old = Expense.fromMap(map);
+    await setCash(getCash() + old.amount);
+    await box.delete(id);
+    await addAuditLog('حذف مصروف', 'تم حذف ${old.title} بمبلغ ${old.amount}');
   }
+}
 
-  static double getTotalExpenses() => getExpenses().fold(0.0, (sum, e) => sum + e.amount);
-  static List<Expense> searchExpenses(String q) => q.trim().isEmpty ? getExpenses() : getExpenses().where((e) => _match(e.title, q)).toList();
+static double getTotalExpenses() => getExpenses().fold(0.0, (sum, e) => sum + e.amount);
+static List<Expense> searchExpenses(String q) => q.trim().isEmpty ? getExpenses() : getExpenses().where((e) => _match(e.title, q)).toList();
 
   // ===== المكن =====
   static List<Machine> getMachines() {
