@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:intl/intl.dart';
 import '../../data/models/wallet.dart';
@@ -26,103 +25,32 @@ class DbService {
   static const String machineOpsBox = 'machine_ops';
   static const String netCardsBox = 'net_cards';
 
-  static const _allBoxes = [
-    settingsBox, walletsBox, customersBox, transactionsBox,
-    productsBox, expensesBox, auditLogsBox, machinesBox, machineOpsBox, netCardsBox,
-  ];
-
-  static const _keyStorageKey = 'hive_aes_key';
   static const _pinSalt = 'fazlaka_master_pin_salt_v1';
 
   static String newId() => '${DateTime.now().microsecondsSinceEpoch}_${Random().nextInt(999999)}';
 
-  // ===== مفتاح التشفير =====
-  static Future<List<int>> _getOrCreateKey() async {
-    const storage = FlutterSecureStorage();
-    try {
-      final existing = await storage.read(key: _keyStorageKey);
-      if (existing != null && existing.isNotEmpty) {
-        return base64Decode(existing);
-      }
-    } catch (_) {}
-    final key = Hive.generateSecureKey();
-    try {
-      await storage.write(key: _keyStorageKey, value: base64Encode(key));
-    } catch (_) {}
-    return key;
-  }
-
   static Future<void> init() async {
     await Hive.initFlutter();
-    final key = await _getOrCreateKey();
-    final cipher = HiveAesCipher(key);
+    await Hive.openBox(settingsBox);
+    await Hive.openBox(walletsBox);
+    await Hive.openBox(customersBox);
+    await Hive.openBox(transactionsBox);
+    await Hive.openBox(productsBox);
+    await Hive.openBox(expensesBox);
+    await Hive.openBox(auditLogsBox);
+    await Hive.openBox(machinesBox);
+    await Hive.openBox(machineOpsBox);
+    await Hive.openBox(netCardsBox);
 
-    // ترحيل لمرة واحدة من غير تشفير → تشفير
-    final migrated = Hive.boxExists('__migrated_v1__'); // placeholder (مش بنستخدمه)
-    // نستخدم ملف علم في SharedPreferences بدل placeholder
-    // نستخدم Hive.boxExists على settings للتأكد؟ الأفضل SharedPreferences
-    // ولكن لتجنب إضافة اعتمادية، هنستخدم محاولة فتح settings بدون cipher.
-
-    bool needMigration = true;
-    try {
-      // لو settings موجودة ومفتوحة بدون cipher يبقى محتاجة ترحيل
-      // هنحاول نفتحها مؤقتًا بدون cipher
-      final testBox = await Hive.openBox(settingsBox);
-      final keys = testBox.keys.toList();
-      await testBox.close();
-      // لو فيها بيانات (حتى مفتاح واحد) يبقى قديمة
-      if (keys.isNotEmpty) {
-        needMigration = true;
-      } else {
-        needMigration = false;
+    // ترحيل PIN القديم إلى Hash (مرة واحدة بس)
+    final box = Hive.box(settingsBox);
+    if (box.get('app_pin_hash') == null) {
+      final oldPin = box.get('app_pin', defaultValue: '1234').toString();
+      await box.put('app_pin_hash', _hashPin(oldPin));
+      await box.delete('app_pin');
+      if (box.get('pin_changed') == null) {
+        await box.put('pin_changed', oldPin != '1234');
       }
-    } catch (_) {
-      // مش قادر يفتح بدون cipher → غالباً متشفرة بالفعل
-      needMigration = false;
-    }
-
-    if (needMigration) {
-      await _migrateToEncrypted(key);
-    }
-
-    await Hive.openBox(settingsBox, encryptionCipher: cipher);
-    await Hive.openBox(walletsBox, encryptionCipher: cipher);
-    await Hive.openBox(customersBox, encryptionCipher: cipher);
-    await Hive.openBox(transactionsBox, encryptionCipher: cipher);
-    await Hive.openBox(productsBox, encryptionCipher: cipher);
-    await Hive.openBox(expensesBox, encryptionCipher: cipher);
-    await Hive.openBox(auditLogsBox, encryptionCipher: cipher);
-    await Hive.openBox(machinesBox, encryptionCipher: cipher);
-    await Hive.openBox(machineOpsBox, encryptionCipher: cipher);
-    await Hive.openBox(netCardsBox, encryptionCipher: cipher);
-
-    await _migratePinToHash();
-  }
-
-  static Future<void> _migrateToEncrypted(List<int> key) async {
-    final Map<String, Map<dynamic, dynamic>> backup = {};
-    for (final name in _allBoxes) {
-      try {
-        final box = await Hive.openBox(name);
-        final data = <dynamic, dynamic>{};
-        for (final k in box.keys) {
-          data[k] = box.get(k);
-        }
-        backup[name] = data;
-        await box.close();
-        await Hive.deleteBoxFromDisk(name);
-      } catch (_) {}
-    }
-    final cipher = HiveAesCipher(key);
-    for (final name in _allBoxes) {
-      final box = await Hive.openBox(name, encryptionCipher: cipher);
-      final data = backup[name];
-      if (data != null) {
-        for (final e in data.entries) {
-          await box.put(e.key, e.value);
-        }
-      }
-      await box.close();
     }
   }
 
@@ -132,22 +60,11 @@ class DbService {
     return sha256.convert(bytes).toString();
   }
 
-  static Future<void> _migratePinToHash() async {
-    final box = Hive.box(settingsBox);
-    if (box.get('app_pin_hash') != null) return;
-    final oldPin = box.get('app_pin', defaultValue: '1234').toString();
-    await box.put('app_pin_hash', _hashPin(oldPin));
-    await box.delete('app_pin');
-    if (box.get('pin_changed') == null) {
-      await box.put('pin_changed', oldPin != '1234');
-    }
-  }
-
   static Future<bool> verifyPin(String pin) async {
     final box = Hive.box(settingsBox);
     final stored = box.get('app_pin_hash')?.toString();
     if (stored == null) {
-      // fallback نادر
+      // fallback: ممكن يكون قديم لسه في app_pin
       final old = box.get('app_pin', defaultValue: '1234').toString();
       if (old == pin) {
         await box.put('app_pin_hash', _hashPin(pin));
@@ -159,7 +76,7 @@ class DbService {
     return stored == _hashPin(pin);
   }
 
-  static String getAppPin() => ''; // legacy, غير مستخدم
+  static String getAppPin() => ''; // legacy - استخدم verifyPin بدلًا منها
 
   static Future<void> setAppPin(String pin) async {
     await Hive.box(settingsBox).put('app_pin_hash', _hashPin(pin));
