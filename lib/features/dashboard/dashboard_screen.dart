@@ -20,6 +20,7 @@ import '../expenses/expenses_screen.dart';
 import '../audit/audit_log_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../reports/reports_screen.dart';
+import '../settings/settings_screen.dart';
 import 'dashboard_assets_sheet.dart';
 import 'dashboard_search_sheet.dart';
 
@@ -39,6 +40,9 @@ class DashboardScreenState extends State<DashboardScreen>
   double _todayExpenses = 0.0;
   double _todayProfit = 0.0;
 
+  // الأزرار الكبيرة الثابتة — تُستثنى من شبكة المفضلة عشان منع التكرار
+  static const _quickIds = ['network', 'wallets', 'sales'];
+
   late final AnimationController _bgCtrl;
 
   final List<Map<String, dynamic>> _allServicesData = [
@@ -51,6 +55,7 @@ class DashboardScreenState extends State<DashboardScreen>
     {'id': 'expenses', 'title': 'المصروفات', 'titleEn': 'Expenses', 'icon': Icons.money_off, 'color': Color(0xFFBE123C), 'screen': const ExpensesScreen()},
     {'id': 'reports', 'title': 'التقارير', 'titleEn': 'Reports', 'icon': Icons.bar_chart, 'color': Color(0xFF0D9488), 'screen': const ReportsScreen()},
     {'id': 'audit', 'title': 'سجل التعديلات', 'titleEn': 'Audit Log', 'icon': Icons.history, 'color': Color(0xFF475569), 'screen': const AuditLogScreen()},
+    {'id': 'settings', 'title': 'الإعدادات', 'titleEn': 'Settings', 'icon': Icons.settings, 'color': Color(0xFF6B7280), 'screen': const SettingsScreen()},
   ];
 
   @override
@@ -104,263 +109,284 @@ class DashboardScreenState extends State<DashboardScreen>
 
   @override
   Widget build(BuildContext context) {
-    final formatter = NumberFormat('#,##0', 'en_US');
-    final favoriteServices = _allServicesData.where((s) => _favorites.contains(s['id'])).toList();
-    final size = MediaQuery.of(context).size;
-    final isHide = _hide || PrivacyService.hide.value;
+    return ValueListenableBuilder<bool>(
+      valueListenable: ThemeService.isDark,
+      builder: (context, isDark, _) {
+        return ValueListenableBuilder<bool>(
+          valueListenable: PrivacyService.hide,
+          builder: (context, privacyHide, __) {
+            final formatter = NumberFormat('#,##0', 'en_US');
+            // نستثني الأزرار الثابتة من شبكة المفضلة لمنع التكرار
+            final favoriteServices = _allServicesData
+                .where((s) => _favorites.contains(s['id']) && !_quickIds.contains(s['id']))
+                .toList();
+            final size = MediaQuery.of(context).size;
+            final isHide = _hide || privacyHide;
 
-    return Scaffold(
-      backgroundColor: ThemeService.bg(context),
-      body: Stack(
-        children: [
-          Container(color: ThemeService.bg(context)),
-          AnimatedBuilder(
-            animation: _bgCtrl,
-            builder: (context, _) {
-              final t = _bgCtrl.value * 2 * math.pi;
-              return Stack(
+            return Scaffold(
+              backgroundColor: ThemeService.bg(context),
+              body: Stack(
                 children: [
-                  Positioned(
-                    left: -80 + math.sin(t) * 20,
-                    top: -60 + math.cos(t * 0.7) * 12,
-                    child: Container(
-                      width: size.width + 160, height: 220,
-                      decoration: BoxDecoration(color: AppColors.primaryLight.withOpacity(0.35), borderRadius: BorderRadius.circular(120)),
-                    ),
-                  ),
-                  Positioned(
-                    left: -60 + math.cos(t * 0.8) * 18,
-                    top: size.height * 0.55 + math.sin(t * 0.6) * 16,
-                    child: Container(
-                      width: size.width + 120, height: 180,
-                      decoration: BoxDecoration(color: AppColors.primary.withOpacity(0.18), borderRadius: BorderRadius.circular(110)),
-                    ),
-                  ),
-                  ...[
-                    {'l': 0.12, 't': 0.18, 's': 26.0, 'sp': 1.0},
-                    {'l': 0.82, 't': 0.30, 's': 18.0, 'sp': 1.4},
-                    {'l': 0.68, 't': 0.62, 's': 32.0, 'sp': 0.8},
-                    {'l': 0.18, 't': 0.72, 's': 20.0, 'sp': 1.2},
-                    {'l': 0.88, 't': 0.78, 's': 14.0, 'sp': 1.6},
-                  ].map((b) {
-                    final tt = _bgCtrl.value * 2 * math.pi * (b['sp'] as double);
-                    return Positioned(
-                      left: size.width * (b['l'] as double) + math.cos(tt) * 12,
-                      top: size.height * (b['t'] as double) + math.sin(tt) * 18,
-                      child: Container(
-                        width: b['s'] as double, height: b['s'] as double,
-                        decoration: BoxDecoration(color: AppColors.primary.withOpacity(0.22), shape: BoxShape.circle),
-                      ),
-                    );
-                  }).toList(),
-                ],
-              );
-            },
-          ),
-          SafeArea(
-            child: RefreshIndicator(
-              color: AppColors.primary,
-              onRefresh: () async => loadData(),
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  Container(color: ThemeService.bg(context)),
+                  AnimatedBuilder(
+                    animation: _bgCtrl,
+                    builder: (context, _) {
+                      final t = _bgCtrl.value * 2 * math.pi;
+                      return Stack(
                         children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(2),
-                                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.primary, width: 1.5)),
-                                child: ClipRRect(borderRadius: BorderRadius.circular(50), child: Image.asset('assets/images/logo.png', height: 35, width: 35, fit: BoxFit.cover)),
-                              ),
-                              const SizedBox(width: 12),
-                              Text('Fazlaka', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: ThemeService.text(context))),
-                            ],
+                          Positioned(
+                            left: -80 + math.sin(t) * 20,
+                            top: -60 + math.cos(t * 0.7) * 12,
+                            child: Container(
+                              width: size.width + 160, height: 220,
+                              decoration: BoxDecoration(color: AppColors.primaryLight.withOpacity(0.35), borderRadius: BorderRadius.circular(120)),
+                            ),
                           ),
-                          Row(
-                            children: [
-                              IconButton(
-                                icon: Icon(Icons.logout, color: ThemeService.text(context)),
-                                onPressed: () async {
-                                  await DbService.setAppLocked(true);
-                                  if (context.mounted) {
-                                    Navigator.pushAndRemoveUntil(context, SmoothPageRoute(page: const LockScreen()), (route) => false);
-                                  }
-                                },
-                              ),
-                              IconButton(
-                                icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: ThemeService.text(context)),
-                                onPressed: () => setState(() => _hide = !_hide),
-                              ),
-                              Stack(
+                          Positioned(
+                            left: -60 + math.cos(t * 0.8) * 18,
+                            top: size.height * 0.55 + math.sin(t * 0.6) * 16,
+                            child: Container(
+                              width: size.width + 120, height: 180,
+                              decoration: BoxDecoration(color: AppColors.primary.withOpacity(0.18), borderRadius: BorderRadius.circular(110)),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                  SafeArea(
+                    child: RefreshIndicator(
+                      color: AppColors.primary,
+                      onRefresh: () async => loadData(),
+                      child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        child: Column(
+                          children: [
+                            // Header
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  IconButton(
-                                    icon: Icon(Icons.notifications, color: ThemeService.text(context), size: 28),
-                                    onPressed: () async {
-                                      await Navigator.push(context, SmoothPageRoute(page: const NotificationsScreen()));
-                                      loadData();
-                                    },
+                                  Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(2),
+                                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.primary, width: 1.5)),
+                                        child: ClipRRect(borderRadius: BorderRadius.circular(50), child: Image.asset('assets/images/logo.png', height: 35, width: 35, fit: BoxFit.cover)),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Text('Fazlaka', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: ThemeService.text(context))),
+                                    ],
                                   ),
-                                  if (_alertsCount > 0)
-                                    Positioned(
-                                      right: 6, top: 6,
-                                      child: Container(padding: const EdgeInsets.all(4), decoration: const BoxDecoration(color: AppColors.error, shape: BoxShape.circle), child: Text('$_alertsCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold))),
-                                    )
+                                  Row(
+                                    children: [
+                                      IconButton(
+                                        icon: Icon(Icons.logout, color: ThemeService.text(context)),
+                                        onPressed: () async {
+                                          await DbService.setAppLocked(true);
+                                          if (context.mounted) {
+                                            Navigator.pushAndRemoveUntil(context, SmoothPageRoute(page: const LockScreen()), (route) => false);
+                                          }
+                                        },
+                                      ),
+                                      IconButton(
+                                        icon: Icon(_hide ? Icons.visibility_off : Icons.visibility, color: ThemeService.text(context)),
+                                        onPressed: () => setState(() => _hide = !_hide),
+                                      ),
+                                      Stack(
+                                        children: [
+                                          IconButton(
+                                            icon: Icon(Icons.notifications, color: ThemeService.text(context), size: 28),
+                                            onPressed: () async {
+                                              await Navigator.push(context, SmoothPageRoute(page: const NotificationsScreen()));
+                                              loadData();
+                                            },
+                                          ),
+                                          if (_alertsCount > 0)
+                                            Positioned(
+                                              right: 6, top: 6,
+                                              child: Container(padding: const EdgeInsets.all(4), decoration: const BoxDecoration(color: AppColors.error, shape: BoxShape.circle), child: Text('$_alertsCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold))),
+                                            )
+                                        ],
+                                      ),
+                                    ],
+                                  )
                                 ],
                               ),
-                            ],
-                          )
-                        ],
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: () => DashboardAssetsSheet.show(context, _hide),
-                      child: Container(
-                        margin: const EdgeInsets.all(16),
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(24),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [BoxShadow(color: AppColors.primary.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(LanguageService.tr('إجمالي الأصول', 'Total Assets'), style: const TextStyle(color: Colors.white70, fontSize: 16)),
-                            const SizedBox(height: 8),
-                            Text(
-                              isHide ? '****' : '${formatter.format(_totalAssets)} ${LanguageService.tr('ج', 'EGP')}',
-                              style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold),
                             ),
-                            const SizedBox(height: 8),
-                            const Text('Fazlaka Master', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                            // إجمالي الأصول
+                            GestureDetector(
+                              onTap: () => DashboardAssetsSheet.show(context, _hide),
+                              child: Container(
+                                margin: const EdgeInsets.all(16),
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(24),
+                                decoration: BoxDecoration(
+                                  color: isDark ? const Color(0xFF0B5E58) : AppColors.primary,
+                                  borderRadius: BorderRadius.circular(20),
+                                  boxShadow: [BoxShadow(color: AppColors.primary.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(LanguageService.tr('إجمالي الأصول', 'Total Assets'), style: const TextStyle(color: Colors.white70, fontSize: 16)),
+                                    const SizedBox(height: 8),
+                                    Text(isHide ? '****' : '${formatter.format(_totalAssets)} ${LanguageService.tr('ج', 'EGP')}', style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
+                                    const SizedBox(height: 8),
+                                    const Text('Fazlaka Master', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            // ملخص اليوم
+                            Container(
+                              margin: const EdgeInsets.symmetric(horizontal: 16),
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: ThemeService.card(context),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: ThemeService.border(context)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(LanguageService.tr('ملخص اليوم', 'Today\'s Summary'), style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context), fontSize: 16)),
+                                  const SizedBox(height: 12),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                                    children: [
+                                      Column(
+                                        children: [
+                                          Text(LanguageService.tr('مبيعات', 'Sales'), style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
+                                          Text(isHide ? '****' : formatter.format(_todaySales), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.success, fontSize: 14)),
+                                        ],
+                                      ),
+                                      Column(
+                                        children: [
+                                          Text(LanguageService.tr('مصروفات', 'Expenses'), style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
+                                          Text(isHide ? '****' : formatter.format(_todayExpenses), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.error, fontSize: 14)),
+                                        ],
+                                      ),
+                                      Column(
+                                        children: [
+                                          Text(LanguageService.tr('صافي', 'Net'), style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
+                                          Text(isHide ? '****' : formatter.format(_todayProfit), style: TextStyle(fontWeight: FontWeight.bold, color: _todayProfit >= 0 ? AppColors.success : AppColors.error, fontSize: 14)),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            // شريط البحث
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16),
+                              child: GestureDetector(
+                                onTap: () => DashboardSearchSheet.show(context),
+                                child: AbsorbPointer(
+                                  child: TextField(
+                                    style: TextStyle(color: ThemeService.text(context)),
+                                    decoration: InputDecoration(
+                                      hintText: LanguageService.tr('ابحث عن منتج / عميل / محفظة...', 'Search product / customer / wallet...'),
+                                      hintStyle: const TextStyle(color: AppColors.textLight),
+                                      prefixIcon: const Icon(Icons.search, color: AppColors.primary),
+                                      filled: true,
+                                      fillColor: ThemeService.cardMint(context),
+                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            // الأزرار الكبيرة (سريعة)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16),
+                              child: Row(
+                                children: [
+                                  _buildBigBtn(LanguageService.tr('الشبكة', 'Network'), Icons.wifi, isDark ? const Color(0xFF11504B) : AppColors.petrolSoft, () async { await Navigator.push(context, SmoothPageRoute(page: const NetworkScreen())); loadData(); }),
+                                  const SizedBox(width: 12),
+                                  _buildBigBtn(LanguageService.tr('المحافظ', 'Wallets'), Icons.account_balance_wallet, AppColors.primary, () async { await Navigator.push(context, SmoothPageRoute(page: const WalletsScreen())); loadData(); }),
+                                  const SizedBox(width: 12),
+                                  _buildBigBtn(LanguageService.tr('المبيعات', 'Sales'), Icons.storefront, isDark ? const Color(0xFF0B3D3A) : AppColors.textDark, () async { await Navigator.push(context, SmoothPageRoute(page: const SalesScreen())); loadData(); }),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+                            // المفضلة (بدون تكرار)
+                            if (favoriteServices.isNotEmpty) ...[
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: Text(LanguageService.tr('الفئات المفضلة', 'Favorite Services'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: ThemeService.text(context))),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                child: GridView.builder(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 0.85),
+                                  itemCount: favoriteServices.length,
+                                  itemBuilder: (context, index) {
+                                    final s = favoriteServices[index];
+                                    return InkWell(
+                                      onTap: () async {
+                                        await Navigator.push(context, SmoothPageRoute(page: s['screen']));
+                                        loadData();
+                                      },
+                                      borderRadius: BorderRadius.circular(16),
+                                      child: Container(
+                                        decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.primary.withOpacity(0.3))),
+                                        child: Column(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            CircleAvatar(backgroundColor: (s['color'] as Color).withOpacity(0.15), child: Icon(s['icon'], color: s['color'])),
+                                            const SizedBox(height: 8),
+                                            Text(LanguageService.tr(s['title'] ?? '', s['titleEn'] ?? s['title'] ?? ''), style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context), fontSize: 12)),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ] else ...[
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: Text(LanguageService.tr('أضف خدمات للمفضلة من شاشة الخدمات', 'Add services to favorites from Services'), style: TextStyle(fontSize: 13, color: ThemeService.textLight(context))),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 40),
                           ],
                         ),
                       ),
                     ),
-                    Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 16),
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: ThemeService.card(context),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: ThemeService.border(context)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(LanguageService.tr('ملخص اليوم', 'Today\'s Summary'), style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context), fontSize: 16)),
-                          const SizedBox(height: 12),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceAround,
-                            children: [
-                              Column(
-                                children: [
-                                  Text(LanguageService.tr('مبيعات', 'Sales'), style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
-                                  Text(isHide ? '****' : formatter.format(_todaySales), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.success, fontSize: 14)),
-                                ],
-                              ),
-                              Column(
-                                children: [
-                                  Text(LanguageService.tr('مصروفات', 'Expenses'), style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
-                                  Text(isHide ? '****' : formatter.format(_todayExpenses), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.error, fontSize: 14)),
-                                ],
-                              ),
-                              Column(
-                                children: [
-                                  Text(LanguageService.tr('صافي', 'Net'), style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
-                                  Text(isHide ? '****' : formatter.format(_todayProfit), style: TextStyle(fontWeight: FontWeight.bold, color: _todayProfit >= 0 ? AppColors.success : AppColors.error, fontSize: 14)),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: GestureDetector(
-                        onTap: () => DashboardSearchSheet.show(context),
-                        child: AbsorbPointer(
-                          child: TextField(
-                            style: TextStyle(color: ThemeService.text(context)),
-                            decoration: InputDecoration(
-                              hintText: LanguageService.tr('ابحث عن منتج / عميل / محفظة...', 'Search product / customer / wallet...'),
-                              hintStyle: const TextStyle(color: AppColors.textLight),
-                              prefixIcon: const Icon(Icons.search, color: AppColors.primary),
-                              filled: true,
-                              fillColor: ThemeService.card(context),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
-                        children: [
-                          _buildBigBtn(LanguageService.tr('الشبكة', 'Network'), Icons.wifi, AppColors.petrolSoft, () async { await Navigator.push(context, SmoothPageRoute(page: const NetworkScreen())); loadData(); }),
-                          const SizedBox(width: 12),
-                          _buildBigBtn(LanguageService.tr('المحافظ', 'Wallets'), Icons.account_balance_wallet, AppColors.primary, () async { await Navigator.push(context, SmoothPageRoute(page: const WalletsScreen())); loadData(); }),
-                          const SizedBox(width: 12),
-                          _buildBigBtn(LanguageService.tr('المبيعات', 'Sales'), Icons.storefront, AppColors.textDark, () async { await Navigator.push(context, SmoothPageRoute(page: const SalesScreen())); loadData(); }),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerRight, child: Text(LanguageService.tr('الفئات المفضلة', 'Favorite Services'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: ThemeService.text(context))))),
-                    const SizedBox(height: 12),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: GridView.builder(
-                        shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 0.85),
-                        itemCount: favoriteServices.length,
-                        itemBuilder: (context, index) {
-                          final s = favoriteServices[index];
-                          return InkWell(
-                            onTap: () async { await Navigator.push(context, SmoothPageRoute(page: s['screen'])); loadData(); },
-                            borderRadius: BorderRadius.circular(16),
-                            child: Container(
-                              decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.primary.withOpacity(0.3))),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  CircleAvatar(backgroundColor: (s['color'] as Color).withOpacity(0.15), child: Icon(s['icon'], color: s['color'])),
-                                  const SizedBox(height: 8),
-                                  Text(LanguageService.tr(s['title'] ?? '', s['titleEn'] ?? s['title'] ?? ''), style: TextStyle(fontWeight: FontWeight.bold, color: ThemeService.text(context), fontSize: 12)),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 40),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ),
-          ),
-        ],
-      ),
+            );
+          },
+        );
+      },
     );
   }
 
   Widget _buildBigBtn(String title, IconData icon, Color color, VoidCallback onTap) {
     return Expanded(
       child: InkWell(
-        onTap: onTap, borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
         child: Container(
-          height: 90, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
+          height: 90,
+          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
