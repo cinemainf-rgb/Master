@@ -17,6 +17,7 @@ class LockScreen extends StatefulWidget {
 class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   String _pin = "";
   bool _isError = false;
+  bool _isChecking = false;
   final LocalAuthentication _auth = LocalAuthentication();
   bool _canBiometric = true;
   bool _isAuthenticating = false;
@@ -157,8 +158,9 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
     setState(() { _pin = ""; _isError = true; });
   }
 
-  void _onKeyPress(String val) {
-    if (_isLoadingGoogle || _isLockedOut) return;
+  void _onKeyPress(String val) async {
+    if (_isLoadingGoogle || _isLockedOut || _isChecking) return;
+
     if (_isResettingPin) {
       if (_pin.length < 4) {
         HapticFeedback.lightImpact();
@@ -169,11 +171,11 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
           setState(() { _newPin = _pin; _pin = ""; _isConfirmingPin = true; });
         } else {
           if (_pin == _newPin) {
-            DbService.setAppPin(_pin).then((_) {
-              HapticFeedback.heavyImpact();
-              setState(() { _isResettingPin = false; _isConfirmingPin = false; _pin = ""; _newPin = ""; });
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_t('تم تغيير الرقم السري بنجاح ✅', 'PIN changed successfully ✅')), backgroundColor: Colors.green));
-            });
+            await DbService.setAppPin(_pin);
+            HapticFeedback.heavyImpact();
+            if (!mounted) return;
+            setState(() { _isResettingPin = false; _isConfirmingPin = false; _pin = ""; _newPin = ""; });
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_t('تم تغيير الرقم السري بنجاح ✅', 'PIN changed successfully ✅')), backgroundColor: Colors.green));
           } else {
             _onWrongPin();
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_t('الأرقام مش زي بعض، حاول تاني ❌', 'PINs do not match, try again ❌')), backgroundColor: Colors.red));
@@ -182,12 +184,19 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
       }
       return;
     }
+
     if (_pin.length < 4) {
       HapticFeedback.lightImpact();
       setState(() { _pin += val; _isError = false; });
     }
+
     if (_pin.length == 4) {
-      if (_pin == DbService.getAppPin()) {
+      _isChecking = true;
+      final ok = await DbService.verifyPin(_pin);
+      _isChecking = false;
+      if (!mounted) return;
+
+      if (ok) {
         HapticFeedback.heavyImpact();
         _failedAttempts = 0;
         if (!DbService.isDefaultPinChanged() && _pin == '1234') {
@@ -230,49 +239,23 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
           gradient: const RadialGradient(
             center: Alignment(-0.35, -0.45),
             radius: 1.15,
-            colors: [
-              Color(0xFFFFF2B0),
-              Color(0xFFD4AF37),
-              Color(0xFFA67C00),
-              Color(0xFF8A6D1B),
-            ],
+            colors: [Color(0xFFFFF2B0), Color(0xFFD4AF37), Color(0xFFA67C00), Color(0xFF8A6D1B)],
             stops: [0.0, 0.45, 0.8, 1.0],
           ),
           border: Border.all(color: Color(0xFFFFF2B0), width: 2),
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.5), blurRadius: 12, offset: Offset(0, 6)),
+            BoxShadow(color: Colors.black.withOpacity(0.5), blurRadius: 12, offset: const Offset(0, 6)),
             BoxShadow(color: gold.withOpacity(0.35), blurRadius: 14),
           ],
         ),
         child: Stack(
           alignment: Alignment.center,
           children: [
-            Container(
-              width: 62,
-              height: 62,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: goldDark.withOpacity(0.55), width: 1.2),
-              ),
-            ),
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: goldDark.withOpacity(0.3), width: 0.8),
-              ),
-            ),
+            Container(width: 62, height: 62, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: goldDark.withOpacity(0.55), width: 1.2))),
+            Container(width: 56, height: 56, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: goldDark.withOpacity(0.3), width: 0.8))),
             isIcon
                 ? const Icon(Icons.backspace_outlined, color: navy, size: 24)
-                : Text(
-                    label,
-                    style: TextStyle(
-                      color: navy,
-                      fontSize: fontSize,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                : Text(label, style: TextStyle(color: navy, fontSize: fontSize, fontWeight: FontWeight.bold)),
           ],
         ),
       ),
@@ -294,8 +277,8 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
                   colors: const [Color(0xFFFFF2B0), Colors.white, Color(0xFFD4AF37), Color(0xFFFFF2B0)],
-                  stops: [0.0, 0.45, 0.55, 1.0],
-                  transform: GradientRotation(0.0),
+                  stops: const [0.0, 0.45, 0.55, 1.0],
+                  transform: const GradientRotation(0.0),
                 ).createShader(Rect.fromLTWH(bounds.left + _taglineShine.value * bounds.width, bounds.top, bounds.width * 2, bounds.height));
               },
               blendMode: BlendMode.srcATop,
@@ -423,7 +406,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                                 fontWeight: FontWeight.w600,
                                 fontStyle: FontStyle.italic,
                                 shadows: [
-                                  Shadow(color: Color(0xFFD4AF37).withOpacity(0.6 + _glowAnimation.value * 0.4), blurRadius: 12 + _glowAnimation.value * 16),
+                                  Shadow(color: const Color(0xFFD4AF37).withOpacity(0.6 + _glowAnimation.value * 0.4), blurRadius: 12 + _glowAnimation.value * 16),
                                 ],
                               ),
                             );
@@ -498,29 +481,25 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                                 child: child,
                               );
                             },
-                            child: Column(
-                              children: [
-                                InkWell(
-                                  onTap: _authenticateBiometrics,
+                            child: InkWell(
+                              onTap: _authenticateBiometrics,
+                              borderRadius: BorderRadius.circular(50),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                                decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(50),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(50),
-                                      border: Border.all(color: gold.withOpacity(0.6)),
-                                      color: navy.withOpacity(0.4),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(Icons.fingerprint, color: goldLight, size: 24),
-                                        const SizedBox(width: 8),
-                                        Text(_t('بصمة', 'Fingerprint'), style: const TextStyle(color: goldLight, fontSize: 14, fontWeight: FontWeight.bold)),
-                                      ],
-                                    ),
-                                  ),
+                                  border: Border.all(color: gold.withOpacity(0.6)),
+                                  color: navy.withOpacity(0.4),
                                 ),
-                              ],
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.fingerprint, color: goldLight, size: 24),
+                                    const SizedBox(width: 8),
+                                    Text(_t('بصمة', 'Fingerprint'), style: const TextStyle(color: goldLight, fontSize: 14, fontWeight: FontWeight.bold)),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         if (!_isResettingPin && !_isLoadingGoogle)
