@@ -102,7 +102,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 }
                 return;
               }
-              if (DbService.getAppPin() != oldPin) {
+
+              final ok = await DbService.verifyPin(oldPin);
+              if (!ok) {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('الرقم القديم غلط', 'Old PIN is wrong')), backgroundColor: AppColors.error));
                 }
@@ -139,7 +141,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (c) => AlertDialog(
         backgroundColor: ThemeService.card(c),
-        title: Text(LanguageService.tr('استعادة النسخة؟', 'Restore Backup?'), style: TextStyle(color: AppColors.error)),
+        title: Text(LanguageService.tr('استعادة النسخة؟', 'Restore Backup?'), style: const TextStyle(color: AppColors.error)),
         content: Text(LanguageService.tr(
           'هيتم مسح كل البيانات الحالية واستبدالها بالنسخة المحفوظة على Google Drive.\nهل أنت متأكد؟',
           'All current data will be deleted and replaced with the backup on Google Drive.\nAre you sure?',
