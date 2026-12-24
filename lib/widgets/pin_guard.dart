@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../core/constants/app_colors.dart';
 import '../core/services/db_service.dart';
 import '../core/services/language_service.dart';
+import '../core/services/theme_service.dart';
 
 class PinGuard {
   static Future<bool> verify(BuildContext context) async {
@@ -15,7 +16,7 @@ class PinGuard {
       builder: (c) => StatefulBuilder(
         builder: (context, setSt) {
           return AlertDialog(
-            backgroundColor: Colors.white,
+            backgroundColor: ThemeService.card(context),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             title: Row(
               children: [
@@ -27,7 +28,7 @@ class PinGuard {
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(LanguageService.tr('ادخل الرقم السري لتأكيد العملية', 'Enter PIN to confirm'), style: const TextStyle(color: AppColors.textLight, fontSize: 13)),
+                Text(LanguageService.tr('ادخل الرقم السري لتأكيد العملية', 'Enter PIN to confirm'), style: TextStyle(color: ThemeService.textLight(context), fontSize: 13)),
                 const SizedBox(height: 12),
                 TextField(
                   controller: pinCtrl,
@@ -48,9 +49,10 @@ class PinGuard {
               TextButton(onPressed: () => Navigator.pop(c, false), child: Text(LanguageService.tr('إلغاء', 'Cancel'), style: const TextStyle(color: Colors.grey))),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-                onPressed: () {
-                  if (pinCtrl.text.trim() == DbService.getAppPin()) {
-                    Navigator.pop(c, true);
+                onPressed: () async {
+                  final ok = await DbService.verifyPin(pinCtrl.text.trim());
+                  if (ok) {
+                    if (c.mounted) Navigator.pop(c, true);
                   } else {
                     setSt(() => error = true);
                     HapticFeedback.vibrate();
