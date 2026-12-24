@@ -9,6 +9,7 @@ import '../../core/services/theme_service.dart';
 import '../../data/models/machine.dart';
 import 'machines_process_dialog.dart';
 import 'machines_history_sheet.dart';
+import 'machines_recharge_dialog.dart';
 
 class MachinesScreen extends StatefulWidget {
   const MachinesScreen({super.key});
@@ -112,19 +113,42 @@ class _MachinesScreenState extends State<MachinesScreen> {
                         ]),
                         const SizedBox(height: 12),
                         Row(children: [
-                          Expanded(child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-                            onPressed: () async {
-                              final done = await MachineProcessDialog.show(
-                                context: context,
-                                machine: m,
-                                isPrinterConnected: _isPrinterConnected,
-                                onDone: _loadData,
-                              );
-                              if (done) _loadData();
-                            },
-                            child: Text(LanguageService.tr('عملية جديدة', 'New Operation'), style: const TextStyle(color: Colors.white)),
-                          )),
+                          Expanded(
+                            flex: 3,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                              onPressed: () async {
+                                final done = await MachineProcessDialog.show(
+                                  context: context,
+                                  machine: m,
+                                  isPrinterConnected: _isPrinterConnected,
+                                  onDone: _loadData,
+                                );
+                                if (done) _loadData();
+                              },
+                              child: Text(LanguageService.tr('عملية جديدة', 'New Operation'), style: const TextStyle(color: Colors.white)),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            flex: 2,
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                side: const BorderSide(color: AppColors.primary),
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                              ),
+                              onPressed: () async {
+                                final done = await MachineRechargeDialog.show(
+                                  context: context,
+                                  machine: m,
+                                  onDone: _loadData,
+                                );
+                                if (done) _loadData();
+                              },
+                              icon: const Icon(Icons.add_card, color: AppColors.primary, size: 18),
+                              label: Text(LanguageService.tr('شحن', 'Recharge'), style: const TextStyle(color: AppColors.primary, fontSize: 13, fontWeight: FontWeight.bold)),
+                            ),
+                          ),
                         ])
                       ]),
                     );
