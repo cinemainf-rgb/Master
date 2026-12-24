@@ -35,7 +35,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: ThemeService.card(context),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(LanguageService.tr('إضافة دين جديد', 'Add New Debt'), style: const TextStyle(color: AppColors.primary)),
+        title: Text(LanguageService.tr('إضافة عميل / دين جديد', 'Add Customer / New Debt'), style: const TextStyle(color: AppColors.primary)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -50,6 +50,21 @@ class _CustomersScreenState extends State<CustomersScreen> {
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
             onPressed: () async {
               if (nameCtrl.text.isEmpty || amountCtrl.text.isEmpty) return;
+              // لو فيه عميل بنفس الاسم، نضيف عليه دين
+              final existing = _customers.where((c) => c.name.trim() == nameCtrl.text.trim()).toList();
+              if (existing.isNotEmpty) {
+                final err = await DbService.addCustomerDebt(existing.first, double.tryParse(amountCtrl.text) ?? 0, LanguageService.tr('دين جديد', 'New Debt'));
+                if (err != null) {
+                  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.error));
+                  return;
+                }
+                _loadData();
+                if (context.mounted) {
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('تم إضافة الدين على العميل الموجود ✅', 'Debt added to existing customer ✅')), backgroundColor: AppColors.success));
+                }
+                return;
+              }
               final newCustomer = Customer(
                 id: DateTime.now().millisecondsSinceEpoch.toString(),
                 name: nameCtrl.text,
@@ -59,6 +74,42 @@ class _CustomersScreenState extends State<CustomersScreen> {
               );
               await DbService.saveCustomer(newCustomer);
               final err = await DbService.addCustomerDebt(newCustomer, double.tryParse(amountCtrl.text) ?? 0, LanguageService.tr('دين افتتاحي', 'Opening Debt'));
+              if (err != null) {
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.error));
+                return;
+              }
+              _loadData();
+              if (context.mounted) Navigator.pop(context);
+            },
+            child: Text(LanguageService.tr('حفظ', 'Save'), style: const TextStyle(color: Colors.white)),
+          )
+        ],
+      ),
+    );
+  }
+
+  void _showAddDebtDialog(Customer c) {
+    final amountCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: ThemeService.card(context),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('${LanguageService.tr('إضافة دين -', 'Add Debt -')} ${c.name}', style: const TextStyle(color: AppColors.primary, fontSize: 18)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: amountCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: LanguageService.tr('المبلغ', 'Amount'))),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(LanguageService.tr('إلغاء', 'Cancel'), style: const TextStyle(color: Colors.grey))),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+            onPressed: () async {
+              double amount = double.tryParse(amountCtrl.text) ?? 0;
+              if (amount <= 0) return;
+              final err = await DbService.addCustomerDebt(c, amount, LanguageService.tr('دين إضافي', 'Additional Debt'));
               if (err != null) {
                 if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.error));
                 return;
@@ -252,21 +303,31 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                   children: [
                                     Expanded(
                                       child: OutlinedButton.icon(
-                                        style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.primary)),
+                                        style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.primary), padding: const EdgeInsets.symmetric(vertical: 8)),
                                         onPressed: () => _showHistory(c),
-                                        icon: const Icon(Icons.history, size: 16, color: AppColors.primary),
-                                        label: Text(LanguageService.tr('سجل الحركات', 'History'), style: const TextStyle(color: AppColors.primary, fontSize: 12)),
+                                        icon: const Icon(Icons.history, size: 14, color: AppColors.primary),
+                                        label: Text(LanguageService.tr('السجل', 'History'), style: const TextStyle(color: AppColors.primary, fontSize: 11)),
                                       ),
                                     ),
-                                    const SizedBox(width: 8),
+                                    const SizedBox(width: 6),
                                     if (!isPaid)
                                       Expanded(
-                                        child: ElevatedButton(
-                                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: AppColors.primary),
+                                        child: ElevatedButton.icon(
+                                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: AppColors.primary, padding: const EdgeInsets.symmetric(vertical: 8)),
                                           onPressed: () => _showPayDialog(c),
-                                          child: Text(LanguageService.tr('سداد', 'Pay'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                          icon: const Icon(Icons.check, size: 14),
+                                          label: Text(LanguageService.tr('سداد', 'Pay'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                                         ),
-                                      )
+                                      ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: ElevatedButton.icon(
+                                        style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 8)),
+                                        onPressed: () => _showAddDebtDialog(c),
+                                        icon: const Icon(Icons.add, size: 14),
+                                        label: Text(LanguageService.tr('دين', 'Debt'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                                      ),
+                                    ),
                                   ],
                                 )
                               ],
