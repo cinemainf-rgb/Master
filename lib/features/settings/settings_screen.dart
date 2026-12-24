@@ -36,6 +36,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _changePin() {
     final oldPinCtrl = TextEditingController();
     final newPinCtrl = TextEditingController();
+    final confirmPinCtrl = TextEditingController();
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -44,9 +45,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: oldPinCtrl, keyboardType: TextInputType.number, maxLength: 4, obscureText: true, decoration: InputDecoration(labelText: LanguageService.tr('الرقم القديم', 'Old PIN'))),
-            const SizedBox(height: 12),
-            TextField(controller: newPinCtrl, keyboardType: TextInputType.number, maxLength: 4, obscureText: true, decoration: InputDecoration(labelText: LanguageService.tr('الرقم الجديد', 'New PIN'))),
+            TextField(
+              controller: oldPinCtrl,
+              keyboardType: TextInputType.number,
+              maxLength: 4,
+              obscureText: true,
+              decoration: InputDecoration(labelText: LanguageService.tr('الرقم القديم', 'Old PIN'), counterText: ''),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: newPinCtrl,
+              keyboardType: TextInputType.number,
+              maxLength: 4,
+              obscureText: true,
+              decoration: InputDecoration(labelText: LanguageService.tr('الرقم الجديد', 'New PIN'), counterText: ''),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: confirmPinCtrl,
+              keyboardType: TextInputType.number,
+              maxLength: 4,
+              obscureText: true,
+              decoration: InputDecoration(labelText: LanguageService.tr('تأكيد الرقم الجديد', 'Confirm New PIN'), counterText: ''),
+            ),
           ],
         ),
         actions: [
@@ -55,10 +76,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onPressed: () async {
               final oldPin = oldPinCtrl.text.trim();
               final newPin = newPinCtrl.text.trim();
-              if (oldPin.length != 4 || newPin.length != 4) return;
-              if (DbService.getAppPin() != oldPin) return;
+              final confirmPin = confirmPinCtrl.text.trim();
+
+              if (oldPin.length != 4) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('الرقم القديم لازم 4 أرقام', 'Old PIN must be 4 digits')), backgroundColor: AppColors.error));
+                }
+                return;
+              }
+              if (newPin.length != 4) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('الرقم الجديد لازم 4 أرقام', 'New PIN must be 4 digits')), backgroundColor: AppColors.error));
+                }
+                return;
+              }
+              if (newPin != confirmPin) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('الرقم الجديد والتأكيد مش متطابقين', 'New PIN and confirmation do not match')), backgroundColor: AppColors.error));
+                }
+                return;
+              }
+              if (newPin == oldPin) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('الرقم الجديد نفس القديم', 'New PIN is same as old')), backgroundColor: AppColors.error));
+                }
+                return;
+              }
+              if (DbService.getAppPin() != oldPin) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('الرقم القديم غلط', 'Old PIN is wrong')), backgroundColor: AppColors.error));
+                }
+                return;
+              }
+
               await DbService.setAppPin(newPin);
-              if (context.mounted) Navigator.pop(context);
+              if (context.mounted) {
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('تم تغيير الرقم السري ✅', 'PIN changed ✅')), backgroundColor: AppColors.success));
+              }
             },
             child: Text(LanguageService.tr('حفظ', 'Save')),
           )
@@ -73,21 +128,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (error == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('تم النسخ الاحتياطي', 'Backup done')), backgroundColor: AppColors.success));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('تم النسخ الاحتياطي ✅', 'Backup done ✅')), backgroundColor: AppColors.success));
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${LanguageService.tr('فشل', 'Failed')}: $error'), backgroundColor: AppColors.error));
     }
   }
 
   Future<void> _restore() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        backgroundColor: ThemeService.card(c),
+        title: Text(LanguageService.tr('استعادة النسخة؟', 'Restore Backup?'), style: TextStyle(color: AppColors.error)),
+        content: Text(LanguageService.tr(
+          'هيتم مسح كل البيانات الحالية واستبدالها بالنسخة المحفوظة على Google Drive.\nهل أنت متأكد؟',
+          'All current data will be deleted and replaced with the backup on Google Drive.\nAre you sure?',
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(LanguageService.tr('إلغاء', 'Cancel'))),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(LanguageService.tr('نعم، استعادة', 'Yes, Restore'), style: const TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+
     setState(() => _busy = true);
     String? error = await GoogleDriveService.restoreData();
     if (!mounted) return;
     setState(() => _busy = false);
     if (error == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('تم الاستعادة بنجاح', 'Restore done')), backgroundColor: AppColors.success));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(LanguageService.tr('تم الاستعادة بنجاح ✅ (أعد تشغيل التطبيق)', 'Restored successfully ✅ (Restart the app)')),
+        backgroundColor: AppColors.success,
+      ));
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${LanguageService.tr('فشل', 'Failed')}: $error'), backgroundColor: AppColors.error));
     }
   }
 
