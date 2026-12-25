@@ -313,6 +313,11 @@ class DashboardScreenState extends State<DashboardScreen>
                                           blurRadius: 22,
                                           offset: const Offset(0, 10),
                                         ),
+                                        BoxShadow(
+                                          color: AppColors.primary.withOpacity(0.10),
+                                          blurRadius: 40,
+                                          offset: const Offset(0, 16),
+                                        ),
                                       ],
                                     ),
                                     child: Column(
@@ -333,15 +338,23 @@ class DashboardScreenState extends State<DashboardScreen>
                                           ],
                                         ),
                                         const SizedBox(height: 14),
-                                        Text(
-                                          isHide ? '****' : '${formatter.format(_totalAssets)} ${LanguageService.tr('ج', 'EGP')}',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 40,
-                                            fontWeight: FontWeight.w900,
-                                            letterSpacing: 0.5,
-                                            shadows: [Shadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2))],
-                                          ),
+                                        // ===== Animated Counter =====
+                                        TweenAnimationBuilder<double>(
+                                          tween: Tween<double>(begin: 0, end: isHide ? 0 : _totalAssets),
+                                          duration: const Duration(milliseconds: 700),
+                                          curve: Curves.easeOutCubic,
+                                          builder: (context, value, _) {
+                                            return Text(
+                                              isHide ? '****' : '${formatter.format(value)} ${LanguageService.tr('ج', 'EGP')}',
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 40,
+                                                fontWeight: FontWeight.w900,
+                                                letterSpacing: 0.5,
+                                                shadows: [Shadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2))],
+                                              ),
+                                            );
+                                          },
                                         ),
                                         const SizedBox(height: 6),
                                         Container(
@@ -546,22 +559,32 @@ class DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  // ===== Mini Stat Card =====
+  // ===== Mini Stat Card (مع لمسة لونية خفيفة) =====
   Widget _miniStat(BuildContext context, {required IconData icon, required String label, required String value, required Color color}) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
         decoration: BoxDecoration(
-          color: ThemeService.card(context),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              color.withOpacity(0.06),
+              ThemeService.card(context),
+            ],
+          ),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: ThemeService.border(context)),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: const Offset(0, 3))],
+          border: Border.all(color: color.withOpacity(0.15)),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 8, offset: const Offset(0, 3)),
+            BoxShadow(color: color.withOpacity(0.08), blurRadius: 16, offset: const Offset(0, 6)),
+          ],
         ),
         child: Column(
           children: [
             Container(
               padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(color: color.withOpacity(0.12), shape: BoxShape.circle),
+              decoration: BoxDecoration(color: color.withOpacity(0.14), shape: BoxShape.circle),
               child: Icon(icon, color: color, size: 18),
             ),
             const SizedBox(height: 8),
@@ -596,12 +619,21 @@ class DashboardScreenState extends State<DashboardScreen>
             height: 70,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: color,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [color.withOpacity(0.95), color],
+              ),
               boxShadow: [
                 BoxShadow(
                   color: color.withOpacity(0.35),
-                  blurRadius: 12,
+                  blurRadius: 14,
                   offset: const Offset(0, 6),
+                ),
+                BoxShadow(
+                  color: color.withOpacity(0.15),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
                 ),
               ],
             ),
@@ -630,8 +662,11 @@ class DashboardScreenState extends State<DashboardScreen>
         decoration: BoxDecoration(
           color: ThemeService.card(context),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: color.withOpacity(0.15)),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 4))],
+          border: Border.all(color: color.withOpacity(0.18)),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 4)),
+            BoxShadow(color: color.withOpacity(0.06), blurRadius: 18, offset: const Offset(0, 8)),
+          ],
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -640,7 +675,7 @@ class DashboardScreenState extends State<DashboardScreen>
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: color.withOpacity(0.12),
+                color: color.withOpacity(0.14),
                 shape: BoxShape.circle,
               ),
               child: Icon(s['icon'], color: color, size: 26),
