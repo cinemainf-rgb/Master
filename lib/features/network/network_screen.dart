@@ -48,7 +48,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
 
   String _searchActive = '';
   String _searchCards = '';
-  String _cardsFilter = 'all'; // all | active | expired | about_expire
+  String _cardsFilter = 'all';
   String _healthText = 'CPU: --';
   Timer? _routerTimer;
   bool _wasDisconnected = false;
@@ -156,7 +156,14 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     return 30;
   }
 
-  // ===== حساب أيام الكارت (يقرأ من comment لو موجود، وإلا من البروفايل) =====
+  // ===== هل الكارت استُخدم؟ (بأي بيانات اتنقلت) =====
+  bool _hasBeenUsed(Map<String, dynamic> u) {
+    final bi = int.tryParse('${u['bytes-in'] ?? '0'}') ?? 0;
+    final bo = int.tryParse('${u['bytes-out'] ?? '0'}') ?? 0;
+    return (bi + bo) > 0;
+  }
+
+  // ===== إجمالي أيام صلاحية الكارت =====
   int _cardTotalDays(Map<String, dynamic> u) {
     final comment = '${u['comment'] ?? ''}';
     final m = RegExp(r'days:(\d+)').firstMatch(comment);
@@ -164,42 +171,43 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     return _daysForProfile('${u['profile'] ?? ''}');
   }
 
-  // ===== الأيام المتبقية للكارت =====
+  // ===== الأيام المتبقية (من تاريخ أول استخدام) =====
   int _remainingDays(Map<String, dynamic> u) {
     final days = _cardTotalDays(u);
     final comment = '${u['comment'] ?? ''}';
-    if (comment.contains('created:')) {
-      try {
-        final dateStr = comment.split('created:')[1].split(' ')[0].split('|')[0].trim();
-        final created = DateTime.parse(dateStr);
-        final diff = DateTime.now().difference(created).inDays;
-        final left = days - diff;
-        return left < 0 ? 0 : left;
-      } catch (_) { return days; }
+    final usedMatch = RegExp(r'used:(\d{4}-\d{2}-\d{2})').firstMatch(comment);
+    if (usedMatch == null) {
+      // لسه مستخدمش → الصلاحية كاملة
+      return days;
     }
-    return days;
+    try {
+      final usedDate = DateTime.parse(usedMatch.group(1)!);
+      final diff = DateTime.now().difference(usedDate).inDays;
+      final left = days - diff;
+      return left < 0 ? 0 : left;
+    } catch (_) {
+      return days;
+    }
   }
 
   // ===== هل الكارت منتهي؟ =====
   bool _isExpiredReal(Map<String, dynamic> u) {
-    final days = _cardTotalDays(u);
+    if ((u['disabled'] ?? 'false') == 'true') return true;
+
     final comment = '${u['comment'] ?? ''}';
-    if (comment.contains('created:')) {
+    final daysMatch = RegExp(r'days:(\d+)').firstMatch(comment);
+    final usedMatch = RegExp(r'used:(\d{4}-\d{2}-\d{2})').firstMatch(comment);
+
+    // انتهاء بالتاريخ (من أول استخدام)
+    if (daysMatch != null && usedMatch != null) {
       try {
-        final dateStr = comment.split('created:')[1].split(' ')[0].split('|')[0].trim();
-        final created = DateTime.parse(dateStr);
-        final diffDays = DateTime.now().difference(created).inDays;
-        if (diffDays >= days) return true;
-        return false;
+        final days = int.tryParse(daysMatch.group(1) ?? '30') ?? 30;
+        final usedDate = DateTime.parse(usedMatch.group(1)!);
+        if (DateTime.now().difference(usedDate).inDays >= days) return true;
       } catch (_) {}
     }
-    final limitTime = '${u['limit-uptime'] ?? ''}';
-    final up = '${u['uptime'] ?? ''}';
-    if (limitTime.isNotEmpty) {
-      final limitSec = _parseTime(limitTime);
-      final upSec = _parseTime(up);
-      if (limitSec > 0 && upSec >= limitSec) return true;
-    }
+
+    // انتهاء بالبيانات
     final limitBytesStr = '${u['limit-bytes-total'] ?? ''}';
     if (limitBytesStr.isNotEmpty) {
       final limitBytes = int.tryParse(limitBytesStr) ?? 0;
@@ -207,37 +215,8 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
       final outBytes = int.tryParse('${u['bytes-out'] ?? '0'}') ?? 0;
       if (limitBytes > 0 && (inBytes + outBytes) >= limitBytes) return true;
     }
-    return false;
-  }
 
-  // ===== تعطيل المنتهي + فصل المتصل النشط =====
-  Future<int> _disableExpiredUsers() async {
-    int disabled = 0;
-    try {
-      final users = await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/print');
-      final active = await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/active/print');
-      for (final u in users) {
-        if (!_isExpiredReal(u)) continue;
-        if ((u['disabled'] ?? 'false') == 'true') continue;
-        final id = u['.id']?.toString() ?? '';
-        if (id.isNotEmpty) {
-          await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/set', ['=numbers=$id', '=disabled=yes']);
-          disabled++;
-        }
-        final name = '${u['name'] ?? ''}';
-        for (final a in active) {
-          if ('${a['user'] ?? ''}' == name) {
-            final aid = a['.id']?.toString() ?? '';
-            if (aid.isNotEmpty) {
-              try {
-                await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/active/remove', ['=numbers=$aid']);
-              } catch (_) {}
-            }
-          }
-        }
-      }
-    } catch (_) {}
-    return disabled;
+    return false;
   }
 
   void _startRouterWatch() {
@@ -247,14 +226,13 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
       try {
         await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/system/resource/print');
         _wasDisconnected = false;
-        final disabled = await _disableExpiredUsers();
-        if (disabled > 0 && mounted) {
-          _fetchData();
-        }
+        await _fetchData(silent: true);
       } catch (_) {
         if (!_wasDisconnected && mounted) {
           _wasDisconnected = true;
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('الراوتر فصل!', 'Router disconnected!')), backgroundColor: Colors.red));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(LanguageService.tr('الراوتر فصل!', 'Router disconnected!')), backgroundColor: Colors.red),
+          );
         }
       }
     });
@@ -266,13 +244,9 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     final bytesIn = double.tryParse('${u['bytes-in'] ?? 0}') ?? 0;
     final used = bytesIn + bytesOut;
     final remainingGB = limitBytes > 0 ? (limitBytes - used) / 1073741824 : 0.0;
-    final limitUptime = _parseTime('${u['limit-uptime'] ?? ''}');
-    final uptime = _parseTime('${u['uptime'] ?? ''}');
-    final remainingDays = limitUptime > 0 ? ((limitUptime - uptime) / 86400).ceil() : 0;
     return {
       'remainingGB': remainingGB < 0 ? 0.0 : remainingGB,
       'usedGB': used / 1073741824,
-      'remainingDays': remainingDays < 0 ? 0 : remainingDays,
     };
   }
 
@@ -304,8 +278,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
   }
 
   int _daysForCard(Map<String, dynamic> u) {
-    final up = _parseTime('${u['limit-uptime'] ?? ''}');
-    return up > 0 ? (up / 86400).ceil() : 0;
+    return _cardTotalDays(u);
   }
 
   void _showCardDetails(Map<String, dynamic> u) {
@@ -314,13 +287,15 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     final price = _priceForCard(u);
     final quota = _quotaForCard(u);
     final days = _daysForCard(u);
+    final remDays = _remainingDays(u);
+    final used = _hasBeenUsed(u);
     showDialog(context: context, builder: (_) => AlertDialog(
       backgroundColor: AppColors.cardMint2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Text('${LanguageService.tr('كارت', 'Card')} $name', style: const TextStyle(color: AppColors.textDark)),
       content: Text(
+        '${used ? LanguageService.tr('فاضل', 'Remaining') : LanguageService.tr('الصلاحية', 'Validity')}: $remDays ${LanguageService.tr('يوم', 'days')}\n'
         '${LanguageService.tr('فاضل', 'Remaining')}: ${(r['remainingGB'] as double).toStringAsFixed(2)} GB\n'
-        '${LanguageService.tr('فاضل', 'Remaining')}: ${r['remainingDays']} ${LanguageService.tr('يوم', 'days')}\n'
         '${LanguageService.tr('استهلك', 'Used')}: ${(r['usedGB'] as double).toStringAsFixed(2)} GB',
         style: const TextStyle(color: AppColors.petrolSoft),
       ),
@@ -416,13 +391,63 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     });
   }
 
-  Future<void> _fetchData() async {
+  // ===== جلب البيانات + تعليم أول استخدام + تعطيل المنتهي =====
+  Future<void> _fetchData({bool silent = false}) async {
     if (!mounted) return;
-    setState(() => _isLoading = true);
+    if (!silent) setState(() => _isLoading = true);
     try {
-      await _disableExpiredUsers();
-      final active = await MikrotikService().getActiveUsers(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text);
       final all = await MikrotikService().getAllUsers(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text);
+
+      // 1) علّم أول استخدام
+      for (final u in all) {
+        final comment = '${u['comment'] ?? ''}';
+        if (comment.contains('|used:')) continue;
+        if (!_hasBeenUsed(u)) continue;
+        if ((u['disabled'] ?? 'false') == 'true') continue;
+
+        final today = DateTime.now().toIso8601String().substring(0, 10);
+        final newComment = '$comment|used:$today';
+        final id = u['.id']?.toString() ?? '';
+        if (id.isNotEmpty) {
+          try {
+            await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/set', ['=numbers=$id', '=comment=$newComment']);
+            u['comment'] = newComment;
+          } catch (_) {}
+        }
+      }
+
+      // 2) جهز المتصلين
+      var active = await MikrotikService().getActiveUsers(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text);
+
+      // 3) عطّل المنتهي واطرد المتصل
+      final kickedNames = <String>{};
+      for (final u in all) {
+        if (!_isExpiredReal(u)) continue;
+        if ((u['disabled'] ?? 'false') == 'true') continue;
+        final id = u['.id']?.toString() ?? '';
+        if (id.isNotEmpty) {
+          try {
+            await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/set', ['=numbers=$id', '=disabled=yes']);
+            u['disabled'] = 'true';
+          } catch (_) {}
+        }
+        final name = '${u['name'] ?? ''}';
+        for (final a in active) {
+          if ('${a['user'] ?? ''}' == name) {
+            final aid = a['.id']?.toString() ?? '';
+            if (aid.isNotEmpty) {
+              try {
+                await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/active/remove', ['=numbers=$aid']);
+                kickedNames.add(name);
+              } catch (_) {}
+            }
+          }
+        }
+      }
+
+      // 4) فلترة المتصلين
+      active = active.where((a) => !kickedNames.contains('${a['user'] ?? ''}')).toList();
+
       setState(() {
         _activeUsers = active;
         _allUsers = all;
@@ -638,7 +663,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     );
   }
 
-  // ===== تاب المتصلين الآن =====
   Widget _buildActiveTab() {
     final filtered = _searchActive.isEmpty
         ? _activeUsers
@@ -697,7 +721,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     );
   }
 
-  // ===== تاب كل الكروت =====
   Widget _buildAllCardsTab() {
     final filtered = _allUsers.where((u) {
       final isDis = (u['disabled'] ?? 'false') == 'true';
@@ -705,7 +728,9 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
       if (_cardsFilter == 'expired' && !isDis) return false;
       if (_cardsFilter == 'about_expire') {
         if (isDis) return false;
+        if (_isExpiredReal(u)) return false;
         final left = _remainingDays(u);
+        if (!_hasBeenUsed(u)) return false;
         if (left > 1) return false;
       }
       if (_searchCards.isNotEmpty) {
@@ -760,11 +785,15 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
                     final r = _cardRemaining(u);
                     final name = '${u['name'] ?? ''}';
                     final left = _remainingDays(u);
+                    final used = _hasBeenUsed(u);
                     String statusText;
                     Color statusColor;
                     if (isDis) {
                       statusText = LanguageService.tr('منتهي', 'Expired');
                       statusColor = Colors.red;
+                    } else if (!used) {
+                      statusText = LanguageService.tr('لم يستخدم', 'Not used');
+                      statusColor = AppColors.primaryDark;
                     } else if (left <= 1) {
                       statusText = LanguageService.tr('قرب يخلص', 'About to expire');
                       statusColor = AppColors.warning;
@@ -782,7 +811,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
                       ),
                       title: Text(name, style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold, fontSize: 14)),
                       subtitle: Text(
-                        '$statusText  •  ${LanguageService.tr('فاضل', 'Left')}: ${left} ${LanguageService.tr('يوم', 'd')}  •  ${(r['remainingGB'] as double).toStringAsFixed(2)}GB',
+                        '$statusText  •  ${used ? LanguageService.tr('فاضل', 'Left') : LanguageService.tr('الصلاحية', 'Validity')}: $left ${LanguageService.tr('يوم', 'd')}  •  ${(r['remainingGB'] as double).toStringAsFixed(2)}GB',
                         style: TextStyle(color: statusColor, fontSize: 11),
                       ),
                       trailing: Row(
@@ -831,7 +860,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     );
   }
 
-  // ===== تاب إنشاء كروت =====
   Widget _buildCreateTab() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(12),
@@ -1042,34 +1070,21 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
 
     setState(() { _busy = true; _msg = ''; _created = []; });
     try {
-      // ===== تحقق من البروفايل (استعلام واحد قبل الإنشاء) =====
+      // تحقق من البروفايل
       String profileToUse = effProfile;
       try {
-        final profilesRes = await MikrotikService().run(
-          _hostCtrl.text.trim(),
-          _userCtrl.text.trim(),
-          _passCtrl.text,
-          '/ip/hotspot/user/profile/print',
-        );
+        final profilesRes = await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/profile/print');
         final availableNames = profilesRes.map((p) => '${p['name'] ?? ''}').where((n) => n.isNotEmpty).toSet();
-        if (availableNames.isEmpty) {
-          throw Exception(LanguageService.tr('لا يوجد بروفايلات على الراوتر', 'No profiles on router'));
-        }
-        if (!availableNames.contains(effProfile)) {
+        if (availableNames.isNotEmpty && !availableNames.contains(effProfile)) {
           profileToUse = availableNames.first;
         }
-      } catch (_) {
-        // لو الاستعلام فشل، نكمل بالبروفايل الأصلي
-      }
+      } catch (_) {}
 
       final rnd = Random();
       final names = <String>[];
-      for (int i = 0; i < _count; i++) {
-        names.add('${1000000 + rnd.nextInt(9000000)}');
-      }
+      for (int i = 0; i < _count; i++) names.add('${1000000 + rnd.nextInt(9000000)}');
       final todayStr = DateTime.now().toIso8601String().substring(0, 10);
 
-      // ===== إنشاء كل كارت بأمر واحد (بدون print ولا set) =====
       for (final name in names) {
         final res = await MikrotikService().run(
           _hostCtrl.text.trim(),
@@ -1082,14 +1097,12 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
             '=profile=$profileToUse',
             '=server=all',
             '=comment=created:$todayStr|days:$effDays',
-            '=limit-uptime=${effDays}d',
             '=limit-bytes-total=$effBytes',
           ],
         );
         if (res.any((m) => m['__type__'] == '!trap')) {
-          throw Exception(LanguageService.tr('فشل إنشاء الكارت', 'Failed to create card'));
+          throw Exception('create failed');
         }
-
         final card = NetCard(
           id: DateTime.now().millisecondsSinceEpoch.toString() + name,
           username: name,
@@ -1112,7 +1125,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
       });
       _playCardSound();
       _fetchData();
-    } catch (e) {
+    } catch (_) {
       setState(() => _msg = LanguageService.tr('تعذر إنشاء الكارت، تأكد من اتصال الراوتر', 'Failed to create card, check router'));
     }
     setState(() => _busy = false);
