@@ -396,9 +396,13 @@ class DbService {
     customer.totalDebt += amount;
     await saveCustomer(customer);
     final t = Transaction(
-      id: newId(), type: 'DEBT_ADD', amount: amount, profit: 0,
+      id: newId(),
+      type: 'DEBT_ADD',
+      amount: amount,
+      profit: 0,
       date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
-      method: 'CUSTOMER', referenceId: customer.id,
+      method: 'CUSTOMER',
+      referenceId: customer.id,
     );
     await Hive.box(transactionsBox).put(t.id, t.toMap());
     return null;
@@ -415,9 +419,13 @@ class DbService {
     await saveCustomer(c);
     await setCash(getCash() + amount);
     final t = Transaction(
-      id: newId(), type: 'DEBT_PAY', amount: amount, profit: 0,
+      id: newId(),
+      type: 'DEBT_PAY',
+      amount: amount,
+      profit: 0,
       date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
-      method: 'CUSTOMER', referenceId: customerId,
+      method: 'CUSTOMER',
+      referenceId: customerId,
     );
     await Hive.box(transactionsBox).put(t.id, t.toMap());
     return null;
@@ -432,9 +440,13 @@ class DbService {
     await Hive.box(expensesBox).put(expense.id, expense.toMap());
     await setCash(getCash() - expense.amount);
     final t = Transaction(
-      id: newId(), type: 'EXPENSE', amount: expense.amount, profit: 0,
+      id: newId(),
+      type: 'EXPENSE',
+      amount: expense.amount,
+      profit: 0,
       date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
-      method: 'CASH', referenceId: expense.id,
+      method: 'CASH',
+      referenceId: expense.id,
     );
     await Hive.box(transactionsBox).put(t.id, t.toMap());
     return null;
@@ -509,15 +521,23 @@ class DbService {
       await saveCustomer(c);
     }
     final op = MachineOp(
-      id: newId(), machineId: machineId, service: service, number: number,
-      amount: grossAmount, commission: commission,
+      id: newId(),
+      machineId: machineId,
+      service: service,
+      number: number,
+      amount: grossAmount,
+      commission: commission,
       date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
     );
     await Hive.box(machineOpsBox).put(op.id, op.toMap());
     final t = Transaction(
-      id: newId(), type: 'MACHINE', amount: totalCollected, profit: commission,
+      id: newId(),
+      type: 'MACHINE',
+      amount: totalCollected,
+      profit: commission,
       date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
-      method: paymentMethod, referenceId: machineId,
+      method: paymentMethod,
+      referenceId: machineId,
     );
     await Hive.box(transactionsBox).put(t.id, t.toMap());
     await addAuditLog('عملية مكنة', 'تم تنفيذ $service بمبلغ $grossAmount وعمولة $commission');
@@ -546,9 +566,13 @@ class DbService {
     if (price <= 0) return 'السعر لازم يكون أكبر من صفر!';
     await setCash(getCash() + price);
     final t = Transaction(
-      id: newId(), type: 'NET_CARD', amount: price, profit: price,
+      id: newId(),
+      type: 'NET_CARD',
+      amount: price,
+      profit: price,
       date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
-      method: 'CASH', referenceId: 'NET_CARD',
+      method: 'CASH',
+      referenceId: 'NET_CARD',
     );
     await Hive.box(transactionsBox).put(t.id, t.toMap());
     return null;
@@ -557,7 +581,9 @@ class DbService {
   // ===== سجل التعديلات =====
   static Future<void> addAuditLog(String action, String details) async {
     final log = AuditLog(
-      id: newId(), action: action, details: details,
+      id: newId(),
+      action: action,
+      details: details,
       date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
     );
     await Hive.box(auditLogsBox).put(log.id, log.toMap());
@@ -577,34 +603,72 @@ class DbService {
   }
 
   static Map<String, double> getAssetsBreakdown() => {
-    'الخزنة (الكاش)': getCash(),
-    'المحافظ': getWallets().fold(0.0, (sum, w) => sum + w.balance),
-    'المخزون (بسعر الشراء)': getProducts().fold(0.0, (sum, p) => sum + (p.buyPrice * p.qty)),
-    'أرصدة المكن': getMachines().fold(0.0, (sum, m) => sum + m.balance),
-    'ديون العملاء': getDebtsTotal(),
+    'cash': getCash(),
+    'wallets': getWallets().fold(0.0, (sum, w) => sum + w.balance),
+    'inventory': getProducts().fold(0.0, (sum, p) => sum + (p.buyPrice * p.qty)),
+    'machines': getMachines().fold(0.0, (sum, m) => sum + m.balance),
+    'debts': getDebtsTotal(),
   };
 
   static List<Map<String, String>> getAlerts() {
     List<Map<String, String>> alerts = [];
     for (var p in getProducts()) {
-      if (p.qty <= 2) alerts.add({'title': 'نقص مخزون', 'message': 'المنتج (${p.name}) متبقي ${p.qty} فقط.', 'type': 'product'});
+      if (p.qty <= 2) {
+        alerts.add({
+          'title': 'نقص مخزون',
+          'titleEn': 'Low Stock',
+          'message': 'المنتج (${p.name}) متبقي ${p.qty} فقط.',
+          'messageEn': 'Product (${p.name}) only ${p.qty} left.',
+          'type': 'product',
+        });
+      }
     }
     for (var w in getWallets()) {
       if (w.limit > 0 && (w.usedLimit / w.limit) >= 0.8) {
         int percent = ((w.usedLimit / w.limit) * 100).toInt();
-        alerts.add({'title': 'اقتراب من الليمت', 'message': 'محفظة (${w.name}) استهلكت $percent% من الليمت.', 'type': 'wallet'});
+        alerts.add({
+          'title': 'اقتراب من الليمت',
+          'titleEn': 'Limit Approaching',
+          'message': 'محفظة (${w.name}) استهلكت $percent% من الليمت.',
+          'messageEn': 'Wallet (${w.name}) used $percent% of the limit.',
+          'type': 'wallet',
+        });
       }
     }
     for (var m in getMachines()) {
-      if (m.balance <= 500) alerts.add({'title': 'رصيد مكنة منخفض', 'message': 'مكنة (${m.name}) رصيدها ${m.balance.toInt()} ج. برجاء الشحن.', 'type': 'machine'});
+      if (m.balance <= 500) {
+        alerts.add({
+          'title': 'رصيد مكنة منخفض',
+          'titleEn': 'Low Machine Balance',
+          'message': 'مكنة (${m.name}) رصيدها ${m.balance.toInt()} ج. برجاء الشحن.',
+          'messageEn': 'Machine (${m.name}) balance is ${m.balance.toInt()} EGP. Please recharge.',
+          'type': 'machine',
+        });
+      }
     }
     for (var c in getCustomers()) {
-      if (c.remaining >= 1000) alerts.add({'title': 'دين كبير', 'message': 'العميل (${c.name}) عليه ${c.remaining.toInt()} ج.', 'type': 'debt'});
+      if (c.remaining >= 1000) {
+        alerts.add({
+          'title': 'دين كبير',
+          'titleEn': 'Large Debt',
+          'message': 'العميل (${c.name}) عليه ${c.remaining.toInt()} ج.',
+          'messageEn': 'Customer (${c.name}) owes ${c.remaining.toInt()} EGP.',
+          'type': 'debt',
+        });
+      }
       if (c.remaining > 0 && c.date.isNotEmpty) {
         try {
           final debtDate = DateTime.parse(c.date);
           final daysOld = DateTime.now().difference(debtDate).inDays;
-          if (daysOld >= 30) alerts.add({'title': 'دين قديم', 'message': 'العميل (${c.name}) عليه ${c.remaining.toInt()} ج. من $daysOld يوم.', 'type': 'debt'});
+          if (daysOld >= 30) {
+            alerts.add({
+              'title': 'دين قديم',
+              'titleEn': 'Old Debt',
+              'message': 'العميل (${c.name}) عليه ${c.remaining.toInt()} ج. من $daysOld يوم.',
+              'messageEn': 'Customer (${c.name}) owes ${c.remaining.toInt()} EGP for $daysOld days.',
+              'type': 'debt',
+            });
+          }
         } catch (_) {}
       }
     }
