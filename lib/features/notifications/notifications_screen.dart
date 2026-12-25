@@ -17,9 +17,26 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     return Scaffold(
       backgroundColor: ThemeService.bg(context),
-      appBar: AppBar(title: Text(LanguageService.tr('التنبيهات', 'Notifications'), style: TextStyle(color: ThemeService.text(context)))),
+      appBar: AppBar(
+        title: Text(
+          LanguageService.tr('التنبيهات', 'Notifications'),
+          style: TextStyle(color: ThemeService.text(context)),
+        ),
+      ),
       body: alerts.isEmpty
-          ? Center(child: Text(LanguageService.tr('لا يوجد تنبيهات حالياً ✅', 'No notifications currently ✅'), style: TextStyle(color: ThemeService.textLight(context), fontSize: 16)))
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.check_circle_outline, size: 64, color: AppColors.success.withOpacity(0.7)),
+                  const SizedBox(height: 12),
+                  Text(
+                    LanguageService.tr('لا يوجد تنبيهات حالياً ✅', 'No notifications currently ✅'),
+                    style: TextStyle(color: ThemeService.textLight(context), fontSize: 16),
+                  ),
+                ],
+              ),
+            )
           : ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: alerts.length,
@@ -27,6 +44,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 final alert = alerts[index];
                 bool isWarning = alert['type'] == 'product' || alert['type'] == 'machine';
                 Color color = isWarning ? AppColors.error : AppColors.warning;
+                final title = LanguageService.tr(alert['title'] ?? '', alert['titleEn'] ?? alert['title'] ?? '');
+                final message = LanguageService.tr(alert['message'] ?? '', alert['messageEn'] ?? alert['message'] ?? '');
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 12),
@@ -48,9 +67,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(alert['title']!, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 16)),
+                            Text(title, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 16)),
                             const SizedBox(height: 4),
-                            Text(alert['message']!, style: TextStyle(color: ThemeService.text(context), fontSize: 14)),
+                            Text(message, style: TextStyle(color: ThemeService.text(context), fontSize: 14)),
                           ],
                         ),
                       ),
