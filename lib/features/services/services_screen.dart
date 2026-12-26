@@ -12,6 +12,7 @@ import '../customers/customers_screen.dart';
 import '../inventory/inventory_screen.dart';
 import '../expenses/expenses_screen.dart';
 import '../reports/reports_screen.dart';
+import '../matches/matches_screen.dart';
 import '../audit/audit_log_screen.dart';
 import '../settings/settings_screen.dart';
 
@@ -32,6 +33,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
     {'id': 'inventory', 'title': 'المخزون', 'titleEn': 'Inventory', 'icon': Icons.inventory_2, 'color': Colors.teal, 'page': const InventoryScreen()},
     {'id': 'expenses', 'title': 'المصروفات', 'titleEn': 'Expenses', 'icon': Icons.money_off, 'color': Colors.redAccent, 'page': const ExpensesScreen()},
     {'id': 'reports', 'title': 'التقارير', 'titleEn': 'Reports', 'icon': Icons.bar_chart, 'color': Colors.amber, 'page': const ReportsScreen()},
+    {'id': 'matches', 'title': 'المباريات', 'titleEn': 'Matches', 'icon': Icons.sports_soccer, 'color': Colors.cyan, 'page': const MatchesScreen()},
     {'id': 'audit', 'title': 'سجل التعديلات', 'titleEn': 'Audit Log', 'icon': Icons.history, 'color': Colors.blueGrey, 'page': const AuditLogScreen()},
     {'id': 'settings', 'title': 'الإعدادات', 'titleEn': 'Settings', 'icon': Icons.settings, 'color': Colors.grey, 'page': const SettingsScreen()},
   ];
