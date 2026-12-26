@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
+import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:share_plus/share_plus.dart';
@@ -45,6 +47,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
 
   List<Map<String, dynamic>> _activeUsers = [];
   List<Map<String, dynamic>> _allUsers = [];
+  List<Map<String, dynamic>> _hosts = [];
 
   String _searchActive = '';
   String _searchCards = '';
@@ -61,7 +64,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
   void initState() {
     super.initState();
     _anim = AnimationController(vsync: this, duration: const Duration(seconds: 8))..repeat(reverse: true);
-    _tabController = TabController(length: 3, vsync: this, initialIndex: 2);
+    _tabController = TabController(length: 4, vsync: this, initialIndex: 2);
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
@@ -278,8 +281,8 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Text('${LanguageService.tr('كارت', 'Card')} $name', style: const TextStyle(color: AppColors.textDark)),
       content: Text(
-        '${used ? LanguageService.tr('فاضل', 'Remaining') : LanguageService.tr('الصلاحية', 'Validity')}: $remDays ${LanguageService.tr('يوم', 'days')}\n'
-        '${LanguageService.tr('فاضل', 'Remaining')}: ${(r['remainingGB'] as double).toStringAsFixed(2)} GB\n'
+        '${used ? LanguageService.tr('باقي', 'Remaining') : LanguageService.tr('الصلاحية', 'Validity')}: $remDays ${LanguageService.tr('يوم', 'days')}\n'
+        '${LanguageService.tr('باقي', 'Remaining')}: ${(r['remainingGB'] as double).toStringAsFixed(2)} GB\n'
         '${LanguageService.tr('استهلك', 'Used')}: ${(r['usedGB'] as double).toStringAsFixed(2)} GB',
         style: const TextStyle(color: AppColors.petrolSoft),
       ),
@@ -289,14 +292,14 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
             Navigator.pop(context);
             _shareCardWhatsApp(number: name, price: price, quota: '${quota}GB', validity: '$days ${LanguageService.tr('يوم', 'days')}');
           },
-          child: Text(LanguageService.tr('واتساب', '【entity-WhatsApp¦canonical_name=WhatsApp】'), style: const TextStyle(color: AppColors.primaryDark)),
+          child: Text(LanguageService.tr('واتساب', 'WhatsApp'), style: const TextStyle(color: AppColors.primaryDark)),
         ),
         TextButton(onPressed: () => Navigator.pop(context), child: Text(LanguageService.tr('تمام', 'OK'), style: const TextStyle(color: AppColors.textDark))),
       ],
     ));
   }
 
-  // ===== حوار تجديد الكارت المنتهي =====
+  // ===== حوار تجديد الكارت =====
   Future<void> _showRenewDialog(Map<String, dynamic> u) async {
     final cardName = '${u['name'] ?? ''}';
     String selectedProfile = '20';
@@ -616,12 +619,11 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
 
   Future<void> _logout() async {
     _routerTimer?.cancel();
-    await SecureStorageService.deleteRouterPass();
     setState(() {
       _isConnected = false;
-      _passCtrl.clear();
       _activeUsers.clear();
       _allUsers.clear();
+      _hosts.clear();
     });
   }
 
@@ -671,9 +673,14 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
         }
       }
       active = active.where((a) => !kickedNames.contains('${a['user'] ?? ''}')).toList();
+      List<Map<String, dynamic>> hosts = [];
+      try {
+        hosts = await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/host/print');
+      } catch (_) {}
       setState(() {
         _activeUsers = active;
         _allUsers = all;
+        _hosts = hosts;
       });
       _fetchHealth();
     } catch (e) {
@@ -791,7 +798,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  _miniBtn(Icons.refresh, LanguageService.tr('تحديث', 'Refresh'), AppColors.primaryDark, _fetchHealth),
+                  _miniBtn(Icons.refresh, LanguageService.tr('تحديث', 'Refresh'), AppColors.primaryDark, () => _fetchData()),
                   _miniBtn(Icons.power_off, LanguageService.tr('فصل الكل', 'Disconnect'), Colors.red, _disconnectAll),
                   _miniBtn(Icons.restart_alt, LanguageService.tr('ريستارت', 'Reboot'), Colors.orange, _rebootRouter),
                 ],
@@ -808,6 +815,8 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
               _buildTabButton(1, LanguageService.tr('الكروت', 'Cards'), Icons.card_membership),
               const SizedBox(width: 8),
               _buildTabButton(2, LanguageService.tr('إنشاء', 'Create'), Icons.add_circle_outline),
+              const SizedBox(width: 8),
+              _buildTabButton(3, LanguageService.tr('الهوست', 'Hosts'), Icons.devices),
             ],
           ),
         ),
@@ -820,6 +829,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
                     _buildActiveTab(),
                     _buildAllCardsTab(),
                     _buildCreateTab(),
+                    _buildHostsTab(),
                   ],
                 ),
         ),
@@ -881,13 +891,18 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
 
   Widget _buildActiveTab() {
     final filtered = _searchActive.isEmpty
-        ? _activeUsers
+        ? List.of(_activeUsers)
         : _activeUsers.where((u) {
             final name = '${u['user'] ?? u['name'] ?? ''}'.toLowerCase();
             final ip = '${u['address'] ?? ''}'.toLowerCase();
             final q = _searchActive.toLowerCase();
             return name.contains(q) || ip.contains(q);
           }).toList();
+    filtered.sort((a, b) {
+      final na = int.tryParse('${a['user'] ?? a['name'] ?? ''}') ?? 0;
+      final nb = int.tryParse('${b['user'] ?? b['name'] ?? ''}') ?? 0;
+      return na.compareTo(nb);
+    });
     return Column(
       children: [
         Padding(
@@ -915,7 +930,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
                       leading: const CircleAvatar(radius: 18, backgroundColor: Color(0xFFD0F5E9), child: Icon(Icons.wifi, color: AppColors.primaryDark, size: 18)),
                       title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark, fontSize: 14)),
                       subtitle: Text(
-                        'IP: ${u['address']}  •  ${LanguageService.tr('استهلك', 'Used')}: ${usedGB.toStringAsFixed(2)}GB  •  ${LanguageService.tr('فاضل', 'Left')}: ${(rem['remainingGB'] as double).toStringAsFixed(2)}GB',
+                        'IP: ${u['address']}  •  ${LanguageService.tr('استهلك', 'Used')}: ${usedGB.toStringAsFixed(2)}GB  •  ${LanguageService.tr('باقي', 'Left')}: ${(rem['remainingGB'] as double).toStringAsFixed(2)}GB',
                         style: const TextStyle(color: AppColors.petrolSoft, fontSize: 11),
                       ),
                       trailing: IconButton(
@@ -954,6 +969,13 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
       }
       return true;
     }).toList();
+    filtered.sort((a, b) {
+      String createdOf(Map<String, dynamic> u) {
+        final m = RegExp(r'created:(\d{4}-\d{2}-\d{2})').firstMatch('${u['comment'] ?? ''}');
+        return m?.group(1) ?? '';
+      }
+      return createdOf(b).compareTo(createdOf(a));
+    });
     return Column(
       children: [
         Padding(
@@ -996,7 +1018,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
                   itemBuilder: (c, i) {
                     final u = filtered[i];
                     final isDis = (u['disabled'] ?? 'false') == 'true';
-                    final isExpired = _isExpiredReal(u);
                     final r = _cardRemaining(u);
                     final name = '${u['name'] ?? ''}';
                     final left = _remainingDays(u);
@@ -1025,18 +1046,22 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
                       ),
                       title: Text(name, style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold, fontSize: 14)),
                       subtitle: Text(
-                        '$statusText  •  ${used ? LanguageService.tr('فاضل', 'Left') : LanguageService.tr('الصلاحية', 'Validity')}: $left ${LanguageService.tr('يوم', 'd')}  •  ${(r['remainingGB'] as double).toStringAsFixed(2)}GB',
+                        '$statusText  •  ${used ? LanguageService.tr('باقي', 'Left') : LanguageService.tr('الصلاحية', 'Validity')}: $left ${LanguageService.tr('يوم', 'd')}  •  ${LanguageService.tr('باقي', 'Left')}: ${(r['remainingGB'] as double).toStringAsFixed(2)}GB  •  ${LanguageService.tr('استهلك', 'Used')}: ${(r['usedGB'] as double).toStringAsFixed(2)}GB',
                         style: TextStyle(color: statusColor, fontSize: 11),
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (isExpired)
-                            IconButton(
-                              icon: const Icon(Icons.autorenew, color: AppColors.primary, size: 22),
-                              tooltip: LanguageService.tr('تجديد', 'Renew'),
-                              onPressed: () => _showRenewDialog(u),
-                            ),
+                          IconButton(
+                            icon: const Icon(Icons.print, color: AppColors.primaryDark, size: 20),
+                            tooltip: LanguageService.tr('طباعة', 'Print'),
+                            onPressed: () => _printSingleCard(u),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.autorenew, color: AppColors.primary, size: 22),
+                            tooltip: LanguageService.tr('تجديد', 'Renew'),
+                            onPressed: () => _showRenewDialog(u),
+                          ),
                           IconButton(
                             icon: const Icon(Icons.share, color: AppColors.primaryDark, size: 20),
                             tooltip: LanguageService.tr('مشاركة واتساب', 'Share WhatsApp'),
@@ -1048,10 +1073,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
                                 validity: '${_daysForCard(u)} ${LanguageService.tr('يوم', 'days')}',
                               );
                             },
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.info_outline, color: AppColors.primaryDark, size: 20),
-                            onPressed: () => _showCardDetails(u),
                           ),
                         ],
                       ),
@@ -1229,6 +1250,121 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     );
   }
 
+  Widget _buildHostsTab() {
+    final hosts = List.of(_hosts);
+    hosts.sort((a, b) {
+      int ipVal(String ip) => ip.split('.').fold(0, (v, p) => v * 256 + (int.tryParse(p) ?? 0));
+      return ipVal('${a['address'] ?? ''}').compareTo(ipVal('${b['address'] ?? ''}'));
+    });
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), padding: const EdgeInsets.symmetric(vertical: 12)),
+                  onPressed: _uploadHotspotPage,
+                  icon: const Icon(Icons.upload_file, size: 18),
+                  label: Text(LanguageService.tr('رفع صفحة', 'Upload Page'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), padding: const EdgeInsets.symmetric(vertical: 12)),
+                  onPressed: _uploadHotspotFolder,
+                  icon: const Icon(Icons.folder_open, size: 18),
+                  label: Text(LanguageService.tr('رفع فولدر', 'Upload Folder'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: hosts.isEmpty
+              ? Center(child: Text(LanguageService.tr('لا يوجد أجهزة', 'No hosts'), style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold)))
+              : ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  itemCount: hosts.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1, color: Colors.black12),
+                  itemBuilder: (c, i) {
+                    final h = hosts[i];
+                    final authorized = '${h['authorized'] ?? 'no'}' == 'yes';
+                    return ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      leading: CircleAvatar(
+                        radius: 18,
+                        backgroundColor: authorized ? AppColors.primary.withOpacity(0.15) : Colors.orange.withOpacity(0.15),
+                        child: Icon(Icons.phone_android, color: authorized ? AppColors.primaryDark : Colors.orange, size: 18),
+                      ),
+                      title: Text('${h['address'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark, fontSize: 14)),
+                      subtitle: Text(
+                        '${h['mac-address'] ?? ''}  •  ${authorized ? LanguageService.tr('دخل بالكارت', 'Authorized') : LanguageService.tr('لسه مدخلش', 'Not authorized')}',
+                        style: const TextStyle(color: AppColors.petrolSoft, fontSize: 11),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _uploadHotspotPage() async {
+    final res = await FilePicker.platform.pickFiles(type: FileType.any);
+    final path = res?.files.single.path;
+    if (path == null) return;
+    await _ftpUpload([File(path)], '');
+  }
+
+  Future<void> _uploadHotspotFolder() async {
+    final dirPath = await FilePicker.platform.getDirectoryPath();
+    if (dirPath == null) return;
+    final files = Directory(dirPath).listSync(recursive: true).whereType<File>().toList();
+    if (files.isEmpty) return;
+    await _ftpUpload(files, dirPath);
+  }
+
+  Future<void> _ftpUpload(List<File> files, String baseDir) async {
+    setState(() => _isLoading = true);
+    final ftp = _FtpClient();
+    try {
+      await ftp.connect(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text);
+      await ftp.cwdHotspot();
+      for (final f in files) {
+        var rel = baseDir.isEmpty ? f.uri.pathSegments.last : f.path.substring(baseDir.length + 1);
+        rel = rel.replaceAll('\\', '/');
+        final parts = rel.split('/');
+        for (int i = 0; i < parts.length - 1; i++) {
+          await ftp.mkdir(parts[i]);
+          await ftp.cwd(parts[i]);
+        }
+        await ftp.upload(f, parts.last);
+        for (int i = 0; i < parts.length - 1; i++) {
+          await ftp.cwd('..');
+        }
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${LanguageService.tr('تم رفع', 'Uploaded')} ${files.length} ${LanguageService.tr('ملف ✅', 'files ✅')}'),
+          backgroundColor: AppColors.success,
+        ));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${LanguageService.tr('فشل الرفع', 'Upload failed')}: $e'),
+          backgroundColor: AppColors.error,
+        ));
+      }
+    } finally {
+      await ftp.close();
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return WillPopScope(
@@ -1352,5 +1488,94 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
       await PrinterService.printNetCard(num, _lastPrice, _lastQuota, '$_lastDays ${LanguageService.tr('يوم', 'days')}');
     }
     setState(() => _msg = LanguageService.tr('تمت الطباعة', 'Printed'));
+  }
+
+  Future<void> _printSingleCard(Map<String, dynamic> u) async {
+    await PrinterService.printNetCard(
+      '${u['name'] ?? ''}',
+      _priceForCard(u),
+      _quotaForCard(u),
+      '${_daysForCard(u)} ${LanguageService.tr('يوم', 'days')}',
+    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(LanguageService.tr('تمت الطباعة', 'Printed'))),
+      );
+    }
+  }
+}
+
+class _FtpClient {
+  Socket? _sock;
+  String _buf = '';
+
+  Future<String> _readReply() async {
+    final deadline = DateTime.now().add(const Duration(seconds: 10));
+    while (DateTime.now().isBefore(deadline)) {
+      final lines = _buf.split('\r\n');
+      for (final line in lines) {
+        if (line.length >= 4 && int.tryParse(line.substring(0, 3)) != null && line[3] == ' ') {
+          _buf = '';
+          return line;
+        }
+      }
+      await Future.delayed(const Duration(milliseconds: 30));
+    }
+    throw Exception('FTP timeout');
+  }
+
+  Future<String> _cmd(String c) async {
+    _sock!.write('$c\r\n');
+    await _sock!.flush();
+    return _readReply();
+  }
+
+  Future<void> connect(String host, String user, String pass) async {
+    _sock = await Socket.connect(host, 21, timeout: const Duration(seconds: 5));
+    _sock!.listen((d) => _buf += String.fromCharCodes(d));
+    await _readReply();
+    await _cmd('USER $user');
+    final r = await _cmd('PASS $pass');
+    if (!r.startsWith('230')) throw Exception('FTP login failed');
+    await _cmd('TYPE I');
+  }
+
+  Future<void> cwd(String dir) async {
+    await _cmd('CWD $dir');
+  }
+
+  Future<void> mkdir(String dir) async {
+    await _cmd('MKD $dir');
+  }
+
+  Future<void> cwdHotspot() async {
+    final r = await _cmd('CWD hotspot');
+    if (!r.startsWith('250')) throw Exception('hotspot folder not found');
+  }
+
+  Future<void> upload(File file, String name) async {
+    final pasv = await _cmd('PASV');
+    final m = RegExp(r'\((\d+),(\d+),(\d+),(\d+),(\d+),(\d+)\)').firstMatch(pasv);
+    if (m == null) throw Exception('PASV failed');
+    final ip = '${m.group(1)}.${m.group(2)}.${m.group(3)}.${m.group(4)}';
+    final port = int.parse(m.group(5)!) * 256 + int.parse(m.group(6)!);
+    final data = await Socket.connect(ip, port, timeout: const Duration(seconds: 5));
+    final r = await _cmd('STOR $name');
+    if (!r.startsWith('150') && !r.startsWith('125')) {
+      await data.close();
+      throw Exception('STOR failed: $r');
+    }
+    data.add(await file.readAsBytes());
+    await data.flush();
+    await data.close();
+    final done = await _readReply();
+    if (!done.startsWith('226')) throw Exception('upload incomplete');
+  }
+
+  Future<void> close() async {
+    try {
+      await _cmd('QUIT');
+    } catch (_) {}
+    await _sock?.close();
   }
 }
