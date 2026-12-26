@@ -24,6 +24,8 @@ class DbService {
   static const String machinesBox = 'machines';
   static const String machineOpsBox = 'machine_ops';
   static const String netCardsBox = 'net_cards';
+  static const String matchesCacheBox = 'matches_cache';
+  static const String channelsCacheBox = 'channels_cache';
 
   static const _pinSalt = 'fazlaka_master_pin_salt_v1';
 
@@ -41,6 +43,8 @@ class DbService {
     await Hive.openBox(machinesBox);
     await Hive.openBox(machineOpsBox);
     await Hive.openBox(netCardsBox);
+    await Hive.openBox(matchesCacheBox);
+    await Hive.openBox(channelsCacheBox);
 
     // ترحيل PIN القديم إلى Hash (مرة واحدة بس)
     final box = Hive.box(settingsBox);
@@ -64,7 +68,6 @@ class DbService {
     final box = Hive.box(settingsBox);
     final stored = box.get('app_pin_hash')?.toString();
     if (stored == null) {
-      // fallback: ممكن يكون قديم لسه في app_pin
       final old = box.get('app_pin', defaultValue: '1234').toString();
       if (old == pin) {
         await box.put('app_pin_hash', _hashPin(pin));
@@ -720,6 +723,42 @@ class DbService {
       }
     }
     return alerts;
+  }
+
+  // ===== كاش المباريات والقنوات =====
+  static Future<void> clearMatchesCache() async {
+    await Hive.box(matchesCacheBox).clear();
+    await Hive.box(channelsCacheBox).clear();
+  }
+
+  static int getMatchesCacheCount() => Hive.box(matchesCacheBox).length;
+
+  static Future<void> clearOldMatchesCache() async {
+    final box = Hive.box(matchesCacheBox);
+    final now = DateTime.now();
+    final keysToDelete = <dynamic>[];
+    for (final k in box.keys) {
+      final keyStr = k.toString();
+      final parts = keyStr.split('_');
+      if (parts.length >= 3) {
+        final ymd = parts.last;
+        if (ymd.length == 8) {
+          try {
+            final date = DateTime(
+              int.parse(ymd.substring(0, 4)),
+              int.parse(ymd.substring(4, 6)),
+              int.parse(ymd.substring(6, 8)),
+            );
+            if (now.difference(date).inDays > 7) {
+              keysToDelete.add(k);
+            }
+          } catch (_) {}
+        }
+      }
+    }
+    for (final k in keysToDelete) {
+      await box.delete(k);
+    }
   }
 
   static Future<void> closeMonth() async {
