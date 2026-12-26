@@ -1,85 +1,11 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:intl/intl.dart' hide TextDirection;
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
-import 'package:timezone/timezone.dart' as tz;
-import 'matches_data.dart';
-import 'matches_service.dart';
-
-const _primary = Color(0xFF00B8A9);
-const _petrol = Color(0xFF0B3D3A);
-const _bg = Color(0xFFF0FDF9);
-const _mint = Color(0xFFCFF7EC);
-const _gold = Color(0xFFD4AF37);
-
-class _MatchNotifications {
-  static final _plugin = FlutterLocalNotificationsPlugin();
-  static bool _ready = false;
-  static const _key = 'match_alert_ids';
-
-  static Future<void> _init() async {
-    if (_ready) return;
-    tzdata.initializeTimeZones();
-    tz.setLocalLocation(tz.getLocation('Africa/Cairo'));
-    const settings = InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-    );
-    await _plugin.initialize(settings);
-    final android = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    await android?.requestNotificationsPermission();
-    await android?.requestExactAlarmsPermission();
-    _ready = true;
-  }
-
-  static Future<Set<String>> savedIds() async {
-    final prefs = await SharedPreferences.getInstance();
-    return (prefs.getStringList(_key) ?? []).toSet();
-  }
-
-  static int _notifId(String matchId) => matchId.hashCode & 0x7fffffff;
-
-  static Future<bool> toggle(MatchItem m) async {
-    await _init();
-    final prefs = await SharedPreferences.getInstance();
-    final ids = (prefs.getStringList(_key) ?? []).toSet();
-
-    if (ids.contains(m.id)) {
-      ids.remove(m.id);
-      await prefs.setStringList(_key, ids.toList());
-      await _plugin.cancel(_notifId(m.id));
-      return false;
-    }
-
-    final when = m.kickoff.subtract(const Duration(minutes: 15));
-    if (when.isBefore(DateTime.now())) return false;
-
-    await _plugin.zonedSchedule(
-      _notifId(m.id),
-      'الماتش قرب يبدأ',
-      '${m.home} × ${m.away} - ${m.leagueName}',
-      tz.TZDateTime.from(when, tz.local),
-      const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'matches_alerts',
-          'تنبيهات المباريات',
-          channelDescription: 'تنبيه قبل بداية المباراة بـ15 دقيقة',
-          importance: Importance.high,
-          priority: Priority.high,
-        ),
-      ),
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
-    );
-
-    ids.add(m.id);
-    await prefs.setStringList(_key, ids.toList());
-    return true;
-  }
-}
+import '../../core/constants/app_colors.dart';
+import '../../core/services/language_service.dart';
+import '../../core/services/theme_service.dart';
+import 'models/match_models.dart';
+import 'services/espn_service.dart';
+import 'services/channels_service.dart';
+import 'match_detail_screen.dart';
 
 class MatchesScreen extends StatefulWidget {
   const MatchesScreen({super.key});
@@ -87,258 +13,370 @@ class MatchesScreen extends StatefulWidget {
   State<MatchesScreen> createState() => _MatchesScreenState();
 }
 
-class _MatchesScreenState extends State<MatchesScreen> {
-  DateTime _day = DateTime.now();
-  List<MatchItem> _matches = [];
-  Set<String> _alerts = {};
+class _MatchesScreenState extends State<MatchesScreen> with SingleTickerProviderStateMixin {
+  late TabController _dayTabs;
+  final Map<int, List<LiveMatch>> _matches = {};
   bool _loading = true;
-  bool _liveOnly = false;
-  String _query = '';
-  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    _load();
-    _timer = Timer.periodic(const Duration(seconds: 60), (_) {
-      if (mounted && _isToday) _load(silent: true);
-    });
+    _dayTabs = TabController(length: 3, vsync: this);
+    _loadAll();
+  }
+
+  Future<void> _loadAll() async {
+    setState(() => _loading = true);
+    final today = DateTime.now();
+    final dates = [
+      today,
+      today.add(const Duration(days: 1)),
+      today.add(const Duration(days: 2)),
+    ];
+
+    final results = await Future.wait(
+      dates.map((d) => EspnService.fetchMatchesForDate(d)),
+    );
+
+    // نجيب القنوات لكل ماتش (بالتوازي)
+    for (int i = 0; i < results.length; i++) {
+      final matches = results[i];
+      final withChannels = await Future.wait(matches.map((m) async {
+        final ch = await ChannelsService.fetchChannelsForMatch(m);
+        return m.copyWith(channels: ch);
+      }));
+      _matches[i] = withChannels;
+    }
+
+    if (mounted) setState(() => _loading = false);
   }
 
   @override
-  void dispose() { _timer?.cancel(); super.dispose(); }
-
-  bool get _isToday {
-    final n = DateTime.now();
-    return _day.year == n.year && _day.month == n.month && _day.day == n.day;
-  }
-
-  Future<void> _load({bool silent = false}) async {
-    if (!silent) setState(() => _loading = true);
-    final m = await MatchesService.fetchDay(_day);
-    final a = await _MatchNotifications.savedIds();
-    if (!mounted) return;
-    setState(() { _matches = m; _alerts = a; _loading = false; });
-  }
-
-  List<MatchItem> get _shown => _matches.where((m) {
-        if (_liveOnly && !m.isLive) return false;
-        if (_query.isEmpty) return true;
-        final q = _query.toLowerCase();
-        return m.home.toLowerCase().contains(q) ||
-            m.away.toLowerCase().contains(q) ||
-            m.leagueName.contains(_query);
-      }).toList();
-
-  String _arabicDate(DateTime d) {
-    const days = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
-    const months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-      'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-    return '${days[d.weekday - 1]} ${d.day} ${months[d.month - 1]} ${d.year}';
+  void dispose() {
+    _dayTabs.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final grouped = <String, List<MatchItem>>{};
-    for (final m in _shown) {
-      grouped.putIfAbsent(m.leagueName, () => []).add(m);
-    }
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        backgroundColor: _bg,
-        appBar: AppBar(
-          backgroundColor: _petrol,
-          foregroundColor: Colors.white,
-          title: const Text('المباريات والقنوات الناقلة'),
-          actions: [
-            IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
-          ],
-        ),
-        body: Column(children: [
-          _dateBar(),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(children: [
-              Expanded(
-                child: TextField(
-                  onChanged: (v) => setState(() => _query = v.trim()),
-                  decoration: InputDecoration(
-                    hintText: 'دور على فريق أو بطولة',
-                    prefixIcon: const Icon(Icons.search),
-                    filled: true, fillColor: _mint,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
+    final isDark = ThemeService.isDark.value;
+    final bg = ThemeService.bg(context);
+    final textColor = ThemeService.text(context);
+
+    return Scaffold(
+      backgroundColor: bg,
+      body: SafeArea(
+        child: Column(
+          children: [
+            // هيدر
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40, height: 40,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(colors: [AppColors.primary, AppColors.primaryDark]),
+                      borderRadius: BorderRadius.circular(12),
                     ),
+                    child: const Icon(Icons.sports_soccer, color: Colors.white, size: 22),
                   ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              FilterChip(
-                label: const Text('لايف بس'),
-                selected: _liveOnly,
-                selectedColor: _primary,
-                onSelected: (v) => setState(() => _liveOnly = v),
-              ),
-            ]),
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator(color: _primary))
-                : _shown.isEmpty
-                    ? const Center(child: Text('مفيش ماتشات في اليوم ده'))
-                    : ListView(
-                        padding: const EdgeInsets.all(12),
-                        children: [
-                          for (final e in grouped.entries) ...[
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: Text(e.key,
-                                  style: const TextStyle(
-                                      fontSize: 17, fontWeight: FontWeight.bold, color: _petrol)),
-                            ),
-                            ...e.value.map(_matchCard),
-                          ],
-                        ],
-                      ),
-          ),
-        ]),
-      ),
-    );
-  }
-
-  Widget _dateBar() {
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        IconButton(
-          icon: const Icon(Icons.chevron_right),
-          onPressed: () { _day = _day.subtract(const Duration(days: 1)); _load(); },
-        ),
-        Text(_arabicDate(_day),
-            style: const TextStyle(fontWeight: FontWeight.bold, color: _petrol)),
-        IconButton(
-          icon: const Icon(Icons.chevron_left),
-          onPressed: () { _day = _day.add(const Duration(days: 1)); _load(); },
-        ),
-      ]),
-    );
-  }
-
-  Widget _matchCard(MatchItem m) {
-    final time = DateFormat('h:mm a').format(m.kickoff);
-    final hasAlert = _alerts.contains(m.id);
-    return Card(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: ListTile(
-        onTap: () => _details(m),
-        title: Text('${m.home} × ${m.away}',
-            style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text(m.isLive
-            ? 'لايف ${m.clock} - ${m.homeScore ?? 0} : ${m.awayScore ?? 0}'
-            : m.isFinished
-                ? 'انتهت ${m.homeScore ?? 0} : ${m.awayScore ?? 0}'
-                : time),
-        leading: m.isLive
-            ? const Icon(Icons.circle, color: Colors.red, size: 14)
-            : const Icon(Icons.sports_soccer, color: _primary),
-        trailing: IconButton(
-          icon: Icon(hasAlert ? Icons.notifications_active : Icons.notifications_none,
-              color: hasAlert ? _gold : _petrol),
-          onPressed: m.isFinished || m.isLive
-              ? null
-              : () async {
-                  final on = await _MatchNotifications.toggle(m);
-                  if (!mounted) return;
-                  setState(() {
-                    if (on) { _alerts.add(m.id); } else { _alerts.remove(m.id); }
-                  });
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: Text(on ? 'التنبيه اتفعل قبل الماتش بـ15 دقيقة' : 'التنبيه اتلغى')));
-                },
-        ),
-      ),
-    );
-  }
-
-  void _details(MatchItem m) {
-    final channels = channelsFor(m.group);
-    final freeCount = channels.where((c) => c.free).length;
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: _bg,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (_) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: DraggableScrollableSheet(
-          expand: false, initialChildSize: 0.85,
-          builder: (_, controller) => ListView(
-            controller: controller,
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text('${m.home} × ${m.away}',
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: _petrol)),
-              Text('${m.leagueName} - ${DateFormat('h:mm a').format(m.kickoff)}'),
-              if (m.isLive || m.isFinished)
-                Text('النتيجة ${m.homeScore ?? 0} : ${m.awayScore ?? 0} ${m.isLive ? m.clock : ''}',
-                    style: const TextStyle(fontSize: 18, color: Colors.red)),
-              const SizedBox(height: 14),
-              Text('القنوات الناقلة (${channels.length} قناة - $freeCount مفتوحة)',
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: _petrol)),
-              ...channels.map((c) => ListTile(
-                    dense: true,
-                    leading: Icon(c.free ? Icons.lock_open : Icons.lock,
-                        color: c.free ? _primary : _gold),
-                    title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text(c.sat),
-                    trailing: Text(c.free ? 'مفتوحة' : 'مشفرة',
-                        style: TextStyle(
-                            color: c.free ? _primary : Colors.red,
-                            fontWeight: FontWeight.bold)),
-                  )),
-              const SizedBox(height: 14),
-              const Text('التشكيل الأساسي',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: _petrol)),
-              FutureBuilder<Map<String, List<String>>>(
-                future: MatchesService.fetchLineup(m),
-                builder: (_, snap) {
-                  if (snap.connectionState == ConnectionState.waiting) {
-                    return const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Center(child: CircularProgressIndicator(color: _primary)),
-                    );
-                  }
-                  final data = snap.data ?? {};
-                  if (data.isEmpty) {
-                    return const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: Text('التشكيل لسه منزلش للماتش ده'),
-                    );
-                  }
-                  return Column(
+                  const SizedBox(width: 10),
+                  Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      for (final e in data.entries) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(top: 10, bottom: 4),
-                          child: Text(e.key,
-                              style: const TextStyle(fontWeight: FontWeight.bold)),
-                        ),
-                        ...e.value.map((p) => Text('• $p')),
-                      ],
+                      Text(
+                        LanguageService.tr('مباريات اليوم', 'Today\'s Matches'),
+                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: textColor),
+                      ),
+                      Text(
+                        LanguageService.tr('كل الدوريات والقنوات الناقلة', 'All leagues & channels'),
+                        style: TextStyle(fontSize: 11, color: ThemeService.textLight(context)),
+                      ),
                     ],
-                  );
-                },
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    icon: Icon(Icons.refresh_rounded, color: AppColors.primary),
+                    onPressed: _loadAll,
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+
+            // تبويبات الأيام
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: ThemeService.card(context),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: ThemeService.border(context)),
+              ),
+              child: TabBar(
+                controller: _dayTabs,
+                labelColor: Colors.white,
+                unselectedLabelColor: ThemeService.textLight(context),
+                indicator: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                indicatorPadding: const EdgeInsets.all(4),
+                dividerColor: Colors.transparent,
+                tabs: [
+                  Tab(text: LanguageService.tr('اليوم', 'Today')),
+                  Tab(text: LanguageService.tr('غداً', 'Tomorrow')),
+                  Tab(text: LanguageService.tr('بعد غد', 'Day After')),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            // قائمة المباريات
+            Expanded(
+              child: _loading
+                  ? Center(child: CircularProgressIndicator(color: AppColors.primary))
+                  : TabBarView(
+                      controller: _dayTabs,
+                      children: List.generate(3, (dayIdx) {
+                        final list = _matches[dayIdx] ?? [];
+                        if (list.isEmpty) {
+                          return _emptyState(context);
+                        }
+                        return RefreshIndicator(
+                          color: AppColors.primary,
+                          onRefresh: _loadAll,
+                          child: ListView.builder(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
+                            itemCount: list.length,
+                            itemBuilder: (_, i) => _MatchCard(
+                              match: list[i],
+                              onTap: () => _openDetails(list[i]),
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+            ),
+          ],
         ),
       ),
     );
+  }
+
+  Widget _emptyState(BuildContext context) => Center(
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.sports_soccer_outlined, size: 64, color: ThemeService.textLight(context).withOpacity(0.4)),
+        const SizedBox(height: 12),
+        Text(
+          LanguageService.tr('لا توجد مباريات في هذا اليوم', 'No matches on this day'),
+          style: TextStyle(color: ThemeService.textLight(context), fontSize: 14),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _openDetails(LiveMatch match) async {
+    // نجيب التفاصيل (التشكيل) قبل ما نفتح
+    final detailed = await EspnService.fetchDetails(match);
+    if (!mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => MatchDetailScreen(match: detailed)),
+    );
+  }
+}
+
+// ============ كارت الماتش ============
+class _MatchCard extends StatelessWidget {
+  final LiveMatch match;
+  final VoidCallback onTap;
+  const _MatchCard({required this.match, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = ThemeService.isDark.value;
+    final card = ThemeService.card(context);
+    final border = ThemeService.border(context);
+    final text = ThemeService.text(context);
+    final textL = ThemeService.textLight(context);
+
+    final isLive = match.status == MatchStatus.live || match.status == MatchStatus.halftime;
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: card,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: border),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
+              blurRadius: 10, offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          children: [
+            // شريط علوي: الدوري + الحالة
+            Row(
+              children: [
+                Container(
+                  width: 26, height: 26,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(Icons.emoji_events, color: AppColors.primary, size: 15),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    match.leagueName,
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: text),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (isLive)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: Colors.red.shade700, borderRadius: BorderRadius.circular(10)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(width: 5, height: 5, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle)),
+                        const SizedBox(width: 4),
+                        Text("${match.minute ?? ''}", style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                  )
+                else
+                  Text(
+                    _formatTime(match.kickoff),
+                    style: TextStyle(fontSize: 12, color: textL, fontWeight: FontWeight.bold),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+
+            // الفرق والنتيجة
+            Row(
+              children: [
+                Expanded(child: _teamCol(match.homeTeam, match.homeLogo, text, textL)),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    match.status == MatchStatus.scheduled
+                        ? '- : -'
+                        : '${match.homeScore} : ${match.awayScore}',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: text),
+                  ),
+                ),
+                Expanded(child: _teamCol(match.awayTeam, match.awayLogo, text, textL)),
+              ],
+            ),
+
+            // مسجلي الأهداف
+            if (match.goals.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: ThemeService.cardMint2(context),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.sports_soccer, size: 12, color: AppColors.primary),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        match.goals.map((g) => "${g.scorer} ${g.minute}").join(' • '),
+                        style: TextStyle(fontSize: 10, color: text, fontWeight: FontWeight.w600),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
+            // شريط القنوات
+            if (match.channels.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Divider(color: border, height: 1),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Icon(Icons.tv, size: 15, color: AppColors.primary),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      match.channels.map((c) => c.name).take(2).join(' • ') +
+                          (match.channels.length > 2 ? " +${match.channels.length - 2}" : ''),
+                      style: TextStyle(fontSize: 11, color: text, fontWeight: FontWeight.w600),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: match.channels.any((c) => c.isFree)
+                          ? AppColors.success.withOpacity(0.15)
+                          : AppColors.warning.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      match.channels.any((c) => c.isFree)
+                          ? LanguageService.tr('مفتوحة', 'FTA')
+                          : LanguageService.tr('مشفرة', 'Encrypted'),
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                        color: match.channels.any((c) => c.isFree)
+                            ? AppColors.success : AppColors.warning,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _teamCol(String name, String? logo, Color text, Color textL) {
+    return Column(
+      children: [
+        if (logo != null && logo.isNotEmpty)
+          Image.network(logo, width: 34, height: 34, errorBuilder: (_, __, ___) => const Icon(Icons.shield, size: 30, color: AppColors.primary))
+        else
+          const Icon(Icons.shield, size: 30, color: AppColors.primary),
+        const SizedBox(height: 4),
+        Text(
+          name,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: text),
+          maxLines: 2, overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
+  }
+
+  String _formatTime(DateTime dt) {
+    final h = dt.hour.toString().padLeft(2, '0');
+    final m = dt.minute.toString().padLeft(2, '0');
+    return '$h:$m';
   }
 }
