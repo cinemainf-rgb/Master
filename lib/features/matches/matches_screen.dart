@@ -196,6 +196,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
 
   void _details(MatchItem m) {
     final channels = channelsFor(m.group);
+    final freeCount = channels.where((c) => c.free).length;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -217,14 +218,14 @@ class _MatchesScreenState extends State<MatchesScreen> {
                 Text('النتيجة ${m.homeScore ?? 0} : ${m.awayScore ?? 0} ${m.isLive ? m.clock : ''}',
                     style: const TextStyle(fontSize: 18, color: Colors.red)),
               const SizedBox(height: 14),
-              const Text('القنوات الناقلة',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: _petrol)),
+              Text('القنوات الناقلة (${channels.length} قناة - $freeCount مفتوحة)',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: _petrol)),
               ...channels.map((c) => ListTile(
                     dense: true,
                     leading: Icon(c.free ? Icons.lock_open : Icons.lock,
                         color: c.free ? _primary : _gold),
-                    title: Text(c.name),
-                    subtitle: Text('${c.sat} - ${c.freq}'),
+                    title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text(c.sat),
                     trailing: Text(c.free ? 'مفتوحة' : 'مشفرة',
                         style: TextStyle(
                             color: c.free ? _primary : Colors.red,
