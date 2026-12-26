@@ -33,7 +33,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
           for (var op in ops) {
             if (op['type'] == 'SALE') posProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
             if (op['type'] == 'MACHINE') machineProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
-            if (op['type'] == 'NET_CARD') netCardProfit += (op['profit'] as num?)?.toDouble() ?? (op['amount'] as num?)?.toDouble() ?? 0.0;
+            if (op['type'] == 'NET_CARD' || op['type'] == 'NET_CARD_RENEW') netCardProfit += (op['profit'] as num?)?.toDouble() ?? (op['amount'] as num?)?.toDouble() ?? 0.0;
             if (op['type'] == 'WALLET_IN' || op['type'] == 'WALLET_OUT') walletProfit += (op['profit'] as num?)?.toDouble() ?? 0.0;
           }
         }
