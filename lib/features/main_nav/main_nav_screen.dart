@@ -4,8 +4,9 @@ import '../../core/services/language_service.dart';
 import '../../core/services/sms_inbox_reader.dart';
 import '../../core/services/theme_service.dart';
 import '../dashboard/dashboard_screen.dart';
-import '../services/services_screen.dart';
+import '../matches/matches_screen.dart';
 import '../reports/reports_screen.dart';
+import '../services/services_screen.dart';
 import '../settings/settings_screen.dart';
 
 class MainNavScreen extends StatefulWidget {
@@ -42,16 +43,33 @@ class _MainNavScreenState extends State<MainNavScreen> {
           builder: (context, isDark, __) {
             final pages = [
               DashboardScreen(key: _dashboardKey),
+              const MatchesScreen(),
               const ServicesScreen(),
               const ReportsScreen(),
               const SettingsScreen(),
             ];
 
             final items = [
-              BottomNavigationBarItem(icon: const Icon(Icons.home_filled), label: LanguageService.tr('الرئيسية', 'Home')),
-              BottomNavigationBarItem(icon: const Icon(Icons.grid_view_rounded), label: LanguageService.tr('خدمات', 'Services')),
-              BottomNavigationBarItem(icon: const Icon(Icons.bar_chart_rounded), label: LanguageService.tr('تقارير', 'Reports')),
-              BottomNavigationBarItem(icon: const Icon(Icons.person), label: LanguageService.tr('الحساب', 'Account')),
+              BottomNavigationBarItem(
+                icon: const Icon(Icons.home_filled),
+                label: LanguageService.tr('الرئيسية', 'Home'),
+              ),
+              BottomNavigationBarItem(
+                icon: const Icon(Icons.sports_soccer),
+                label: LanguageService.tr('المباريات', 'Matches'),
+              ),
+              BottomNavigationBarItem(
+                icon: const Icon(Icons.grid_view_rounded),
+                label: LanguageService.tr('خدمات', 'Services'),
+              ),
+              BottomNavigationBarItem(
+                icon: const Icon(Icons.bar_chart_rounded),
+                label: LanguageService.tr('تقارير', 'Reports'),
+              ),
+              BottomNavigationBarItem(
+                icon: const Icon(Icons.person),
+                label: LanguageService.tr('الحساب', 'Account'),
+              ),
             ];
 
             return WillPopScope(
@@ -72,16 +90,26 @@ class _MainNavScreenState extends State<MainNavScreen> {
                 bottomNavigationBar: Container(
                   decoration: BoxDecoration(
                     color: ThemeService.card(context),
-                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -5))],
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.05),
+                        blurRadius: 10,
+                        offset: const Offset(0, -5),
+                      ),
+                    ],
                   ),
                   child: SafeArea(
                     child: BottomNavigationBar(
                       currentIndex: _currentIndex,
                       backgroundColor: ThemeService.card(context),
-                      selectedItemColor: isDark ? AppColors.gold : AppColors.primary,
-                      unselectedItemColor: isDark ? const Color(0xFF6B8A86) : Colors.grey,
+                      selectedItemColor:
+                          isDark ? AppColors.gold : AppColors.primary,
+                      unselectedItemColor:
+                          isDark ? const Color(0xFF6B8A86) : Colors.grey,
                       type: BottomNavigationBarType.fixed,
                       elevation: 0,
+                      selectedFontSize: 11,
+                      unselectedFontSize: 10,
                       onTap: (index) {
                         setState(() => _currentIndex = index);
                         _dashboardKey.currentState?.loadData();
