@@ -8,9 +8,8 @@ class LeagueInfo {
 class ChannelInfo {
   final String name;
   final String sat;
-  final String freq;
   final bool free;
-  const ChannelInfo(this.name, this.sat, this.freq, this.free);
+  const ChannelInfo(this.name, this.sat, this.free);
 }
 
 const kLeagues = <LeagueInfo>[
@@ -57,99 +56,150 @@ const kLeagues = <LeagueInfo>[
   LeagueInfo('uefa.u21', 'أمم أوروبا تحت 21', 'youth'),
 ];
 
-// ===== قنوات مشتركة =====
-const _persiana = [
-  ChannelInfo('Persiana Sport 1', 'موناكو سات 52E', '10762 V 27500', true),
-  ChannelInfo('Persiana Sports 2', 'موناكو سات 52E', '10804 H 27500', true),
-  ChannelInfo('Persiana Sports 3', 'موناكو سات 52E', '11344 H 27500', true),
+// ===== مفتوحة =====
+const _free = [
+  ChannelInfo('Persiana Sport 1', 'موناكو سات 52E', true),
+  ChannelInfo('Persiana Sports 2', 'موناكو سات 52E', true),
+  ChannelInfo('Persiana Sports 3', 'موناكو سات 52E', true),
+  ChannelInfo('Persiana Sports 4', 'موناكو سات 52E', true),
+  ChannelInfo('GEM Sport 1', 'موناكو سات 52E', true),
+  ChannelInfo('Varzish Sport (BISS وقت الماتش)', 'ياه سات 52.5E', true),
+  ChannelInfo('Football HD (BISS وقت الماتش)', 'ياه سات 52.5E', true),
+  ChannelInfo('IRIB TV3 (BISS وقت الماتش)', 'إيراني 62E', true),
+  ChannelInfo('IRIB Varzesh (BISS وقت الماتش)', 'إيراني 62E', true),
+  ChannelInfo('Idman TV (BISS وقت الماتش)', 'أذربيجان 46E', true),
+  ChannelInfo('CBC Sport (BISS وقت الماتش)', 'أذربيجان 46E', true),
+  ChannelInfo('Ictimai TV (BISS وقت الماتش)', 'أذربيجان 46E', true),
 ];
-const _iran = [
-  ChannelInfo('Varzish Sport (BISS وقت الماتش)', 'ياه سات 52.5E', '11785 H 27500', true),
-  ChannelInfo('IRIB TV3 (BISS وقت الماتش)', 'إيراني 62E', '11555 V 30000', true),
+const _turkFree = [
+  ChannelInfo('TRT 1 (BISS وقت الماتش)', 'ترك سات 42E', true),
+  ChannelInfo('TRT Spor (BISS وقت الماتش)', 'ترك سات 42E', true),
+  ChannelInfo('A Spor', 'ترك سات 42E', true),
+  ChannelInfo('ATV تركيا', 'ترك سات 42E', true),
 ];
-const _azeri = [
-  ChannelInfo('Idman TV (BISS وقت الماتش)', 'أذربيجان 46E', '11175 H 27500', true),
-  ChannelInfo('CBC Sport (BISS وقت الماتش)', 'أذربيجان 46E', '11175 H 27500', true),
-];
-const _turk = [
-  ChannelInfo('TRT 1 (BISS وقت الماتش)', 'ترك سات 42E', '11054 V 30000', true),
-  ChannelInfo('TRT Spor (BISS وقت الماتش)', 'ترك سات 42E', '11054 V 30000', true),
-  ChannelInfo('A Spor', 'ترك سات 42E', '12054 H 27500', true),
-];
+
+// ===== مشفرة =====
 const _bein = [
-  ChannelInfo('【entity-beIN SPORTS¦canonical_name=beIN】', 'يوتلسات 7W', '12245 V 27500', false),
-  ChannelInfo('【entity-beIN SPORTS¦canonical_name=beIN】 1-3', 'سهيل سات 26E', '10810 H 27500', false),
-  ChannelInfo('【entity-beIN SPORTS¦canonical_name=beIN】 4-6', 'سهيل سات 26E', '11390 V 27500', false),
+  ChannelInfo(' 【entity-beIN SPORTS¦canonical_name=beIN SPORTS】', 'يوتلسات 7W', false),
+  ChannelInfo(' 【entity-beIN SPORTS¦canonical_name=beIN SPORTS】', 'سهيل سات 26E', false),
 ];
 const _europePay = [
-  ChannelInfo('SuperSport Albania', 'يوتلسات 16E', '10845 H 30000', false),
-  ChannelInfo('Arena Sport', 'يوتلسات 16E', '11678 V 30000', false),
-  ChannelInfo('【entity-Canal+ Sport¦canonical_name=Canal+ Sport】 بولندا', 'هوت بيرد 13E', '11278 V 27500', false),
+  ChannelInfo('SuperSport Albania', 'يوتلسات 16E', false),
+  ChannelInfo('Arena Sport', 'يوتلسات 16E', false),
+  ChannelInfo('Tring Sport', 'يوتلسات 16E', false),
+  ChannelInfo(' Canal+ Sport بولندا', 'هوت بيرد 13E', false),
+  ChannelInfo('Eleven Sports بولندا', 'هوت بيرد 13E', false),
+  ChannelInfo('Polsat Sport', 'هوت بيرد 13E', false),
+  ChannelInfo('Nova Sport اليونان', 'هيلاس سات 39E', false),
+  ChannelInfo('Diema Sport بلغاريا', 'هيلاس سات 39E', false),
+  ChannelInfo('Digi Sport رومانيا', 'ثور 0.8W', false),
+  ChannelInfo('Prima Sport رومانيا', 'ثور 0.8W', false),
+  ChannelInfo('Sport 1 إسرائيل', 'أموس 4W', false),
+  ChannelInfo('Sport 2 إسرائيل', 'أموس 4W', false),
+  ChannelInfo('Ziggo Sport هولندا', 'أسترا 23.5E', false),
+  ChannelInfo('Sport TV البرتغال', 'هيسباسات 30W', false),
 ];
 
 const kChannels = <String, List<ChannelInfo>>{
   'eng': [
-    ..._persiana, ..._iran, ..._azeri, ..._bein, ..._europePay,
-    ChannelInfo('Sky Sports Main Event', 'أسترا 28.2E', '12012 V 27500', false),
-    ChannelInfo('TNT Sports', 'أسترا 28.2E', '11582 H 23000', false),
+    ..._free, ..._bein, ..._europePay,
+    ChannelInfo('Sky Sports Main Event', 'أسترا 28.2E', false),
+    ChannelInfo('Sky Sports Premier League', 'أسترا 28.2E', false),
+    ChannelInfo('【entity-TNT Sports¦canonical_name=TNT Sports】', 'أسترا 28.2E', false),
+    ChannelInfo('Premier Sports', 'أسترا 28.2E', false),
   ],
   'esp': [
-    ..._persiana, ..._iran, ..._bein, ..._europePay,
-    ChannelInfo('Movistar / DAZN إسبانيا', 'أسترا 19.2E', '10729 V 22000', false),
+    ..._free, ..._bein, ..._europePay,
+    ChannelInfo('Movistar LaLiga', 'أسترا 19.2E', false),
+    ChannelInfo('DAZN إسبانيا', 'أسترا 19.2E', false),
   ],
   'ger': [
-    ..._persiana, ..._iran, ..._bein, ..._europePay,
-    ChannelInfo('【entity-MBC Action¦canonical_name=MBC Action】', 'بدر 26E', '11270 V 27500', true),
-    ChannelInfo('Sky Sport Bundesliga', 'أسترا 19.2E', '11914 H 27500', false),
+    ..._free, ..._bein, ..._europePay,
+    ChannelInfo(' MBC Action', 'بدر 26E', true),
+    ChannelInfo('SAT.1', 'أسترا 19.2E', true),
+    ChannelInfo('ZDF', 'أسترا 19.2E', true),
+    ChannelInfo('Sky Sport Bundesliga', 'أسترا 19.2E', false),
+    ChannelInfo('DAZN ألمانيا', 'أسترا 19.2E', false),
   ],
-  'ita': [..._persiana, ..._iran, ..._bein, ..._europePay],
+  'ita': [
+    ..._free, ..._bein, ..._europePay,
+    ChannelInfo('DAZN إيطاليا', 'هوت بيرد 13E', false),
+    ChannelInfo('Sky Sport إيطاليا', 'هوت بيرد 13E', false),
+    ChannelInfo('Rai 1', 'هوت بيرد 13E', true),
+  ],
   'fra': [
-    ..._persiana, ..._iran, ..._bein, ..._europePay,
-    ChannelInfo('【entity-beIN Sports¦canonical_name=beIN】 فرنسا', 'أسترا 19.2E', '12168 V 29700', false),
+    ..._free, ..._bein, ..._europePay,
+    ChannelInfo(' 【entity-beIN Sports¦canonical_name=beIN SPORTS】 فرنسا', 'أسترا 19.2E', false),
+    ChannelInfo(' Canal+ فرنسا', 'أسترا 19.2E', false),
   ],
-  'eur': [..._persiana, ..._bein, ..._europePay],
+  'eur': [..._free, ..._bein, ..._europePay],
   'tur': [
-    ..._turk, ..._persiana,
-    ChannelInfo('【entity-beIN SPORTS¦canonical_name=beIN】 تركيا', 'ترك سات 42E', '11676 V 24444', false),
+    ..._turkFree, ..._free,
+    ChannelInfo(' 【entity-beIN SPORTS¦canonical_name=beIN SPORTS】 تركيا', 'ترك سات 42E', false),
+    ChannelInfo('【entity-S Sport¦canonical_name=S Sport】 تركيا', 'ترك سات 42E', false),
+    ChannelInfo('Tivibu Spor', 'ترك سات 42E', false),
   ],
   'ucl': [
-    ..._turk, ..._azeri, ..._persiana, ..._iran, ..._bein, ..._europePay,
-    ChannelInfo('TNT Sports', 'أسترا 28.2E', '11582 H 23000', false),
+    ..._turkFree, ..._free, ..._bein, ..._europePay,
+    ChannelInfo('【entity-TNT Sports¦canonical_name=TNT Sports】', 'أسترا 28.2E', false),
+    ChannelInfo('【entity-Amazon Prime¦canonical_name=Amazon Prime】 / Paramount+', 'أسترا 19.2E', false),
+    ChannelInfo('【entity-TVP Sport¦canonical_name=TVP Sport】 بولندا', 'هوت بيرد 13E', true),
   ],
-  'uel': [..._turk, ..._azeri, ..._persiana, ..._iran, ..._bein, ..._europePay],
+  'uel': [
+    ..._turkFree, ..._free, ..._bein, ..._europePay,
+    ChannelInfo('【entity-TNT Sports¦canonical_name=TNT Sports】', 'أسترا 28.2E', false),
+  ],
   'egy': [
-    ChannelInfo('【entity-ON Sport¦canonical_name=ON Sport】 HD / Max / Plus', 'نايل سات 7W', '11977 V 27500', true),
-    ChannelInfo('【entity-ON Sport¦canonical_name=ON Sport】', 'نايل سات 7W', '12015 V 27500', true),
+    ChannelInfo(' ON Sport HD', 'نايل سات 7W', true),
+    ChannelInfo(' ON Sport Max', 'نايل سات 7W', true),
+    ChannelInfo(' ON Sport Plus', 'نايل سات 7W', true),
+    ChannelInfo('Nile Sport', 'نايل سات 7W', true),
   ],
   'afr': [
-    ChannelInfo('Arryadia المغربية', 'نايل سات 7W', '11476 V 27500', true),
-    ChannelInfo('Al Kass', 'نايل سات 7W', '11919 H 27500', true),
+    ChannelInfo('【entity-Arryadia¦canonical_name=Arryadia】 المغربية', 'نايل سات 7W', true),
+    ChannelInfo('【entity-Arryadia¦canonical_name=Arryadia】', 'بدر 26E', true),
+    ChannelInfo('ENTV الجزائرية (BISS وقت الماتش)', 'نايل سات 7W', true),
+    ChannelInfo('Al Kass', 'نايل سات 7W', true),
+    ChannelInfo('Al Kass', 'سهيل سات 26E', true),
     ..._bein,
   ],
   'caf': [
     ..._bein,
-    ChannelInfo('ON Sport HD', 'نايل سات 7W', '11977 V 27500', true),
-    ChannelInfo('Arryadia المغربية', 'نايل سات 7W', '11476 V 27500', true),
+    ChannelInfo(' ON Sport HD', 'نايل سات 7W', true),
+    ChannelInfo('【entity-Arryadia¦canonical_name=Arryadia】 المغربية', 'نايل سات 7W', true),
+    ChannelInfo('ENTV الجزائرية (BISS وقت الماتش)', 'نايل سات 7W', true),
   ],
   'ksa': [
-    ChannelInfo('ثمانية 1-3', 'بدر 26E', '11919 H 27500', true),
-    ChannelInfo('KSA Sports', 'نايل سات 7W', '12149 H 27500', true),
+    ChannelInfo('ثمانية 1', 'بدر 26E', true),
+    ChannelInfo('ثمانية 2', 'بدر 26E', true),
+    ChannelInfo('ثمانية 3', 'بدر 26E', true),
+    ChannelInfo('KSA Sports', 'نايل سات 7W', true),
+    ChannelInfo('KSA Sports', 'بدر 26E', true),
   ],
-  'bra': [..._persiana, ..._bein, ..._europePay],
-  'arg': [..._persiana, ..._bein, ..._europePay],
-  'amr': [..._persiana, ..._bein, ..._europePay],
+  'bra': [..._free, ..._bein, ..._europePay],
+  'arg': [..._free, ..._bein, ..._europePay],
+  'amr': [..._free, ..._bein, ..._europePay],
   'asia': [
     ..._bein,
-    ChannelInfo('Al Kass', 'نايل سات 7W', '11919 H 27500', true),
-    ChannelInfo('KSA Sports', 'نايل سات 7W', '12149 H 27500', true),
+    ChannelInfo('Al Kass', 'نايل سات 7W', true),
+    ChannelInfo('Al Kass', 'سهيل سات 26E', true),
+    ChannelInfo('KSA Sports', 'نايل سات 7W', true),
+    ChannelInfo('Dubai Sports', 'نايل سات 7W', true),
+    ChannelInfo('Abu Dhabi Sports', 'نايل سات 7W', true),
+    ChannelInfo('Sharjah Sport', 'نايل سات 7W', true),
   ],
   'world': [
-    ..._turk, ..._azeri, ..._persiana, ..._iran, ..._bein,
-    ChannelInfo('ON Sport HD', 'نايل سات 7W', '11977 V 27500', true),
-    ChannelInfo('Arryadia المغربية', 'نايل سات 7W', '11476 V 27500', true),
+    ..._turkFree, ..._free, ..._bein,
+    ChannelInfo(' ON Sport HD', 'نايل سات 7W', true),
+    ChannelInfo('【entity-Arryadia¦canonical_name=Arryadia】 المغربية', 'نايل سات 7W', true),
+    ChannelInfo('Al Kass', 'نايل سات 7W', true),
+    ChannelInfo('ZDF', 'أسترا 19.2E', true),
+    ChannelInfo('Das Erste', 'أسترا 19.2E', true),
+    ChannelInfo('Rai 1', 'هوت بيرد 13E', true),
+    ChannelInfo('【entity-TVP Sport¦canonical_name=TVP Sport】 بولندا', 'هوت بيرد 13E', true),
   ],
-  'youth': [..._turk, ..._persiana, ..._bein],
+  'youth': [..._turkFree, ..._free, ..._bein],
 };
 
 List<ChannelInfo> channelsFor(String group) =>
-    kChannels[group] ?? [..._persiana, ..._bein, ..._europePay];
+    kChannels[group] ?? [..._free, ..._bein, ..._europePay];
