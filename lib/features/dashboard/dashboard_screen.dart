@@ -12,6 +12,7 @@ import '../../core/theme/page_transitions.dart';
 import '../auth/lock_screen.dart';
 import '../customers/customers_screen.dart';
 import '../inventory/inventory_screen.dart';
+import '../matches/matches_screen.dart';
 import '../network/network_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../reports/reports_screen.dart';
@@ -55,6 +56,7 @@ class DashboardScreenState extends State<DashboardScreen>
     {'id': 'inventory', 'title': 'المخزون', 'titleEn': 'Inventory', 'icon': Icons.inventory_2, 'color': Color(0xFF0F766E), 'screen': const InventoryScreen()},
     {'id': 'expenses', 'title': 'المصروفات', 'titleEn': 'Expenses', 'icon': Icons.money_off, 'color': Color(0xFFBE123C), 'screen': const ExpensesScreen()},
     {'id': 'reports', 'title': 'التقارير', 'titleEn': 'Reports', 'icon': Icons.bar_chart, 'color': Color(0xFF0D9488), 'screen': const ReportsScreen()},
+    {'id': 'matches', 'title': 'المباريات', 'titleEn': 'Matches', 'icon': Icons.sports_soccer, 'color': Color(0xFF0891B2), 'screen': const MatchesScreen()},
     {'id': 'audit', 'title': 'سجل التعديلات', 'titleEn': 'Audit Log', 'icon': Icons.history, 'color': Color(0xFF475569), 'screen': const AuditLogScreen()},
     {'id': 'settings', 'title': 'الإعدادات', 'titleEn': 'Settings', 'icon': Icons.settings, 'color': Color(0xFF6B7280), 'screen': const SettingsScreen()},
   ];
