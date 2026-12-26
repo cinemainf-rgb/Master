@@ -117,7 +117,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     } catch (_) {}
   }
 
-  // ===== Parse Time =====
   int _parseTime(String s) {
     if (s.isEmpty) return 0;
     if (s.contains(':')) {
@@ -156,14 +155,12 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     return 30;
   }
 
-  // ===== هل الكارت استُخدم؟ (بأي بيانات اتنقلت) =====
   bool _hasBeenUsed(Map<String, dynamic> u) {
     final bi = int.tryParse('${u['bytes-in'] ?? '0'}') ?? 0;
     final bo = int.tryParse('${u['bytes-out'] ?? '0'}') ?? 0;
     return (bi + bo) > 0;
   }
 
-  // ===== إجمالي أيام صلاحية الكارت =====
   int _cardTotalDays(Map<String, dynamic> u) {
     final comment = '${u['comment'] ?? ''}';
     final m = RegExp(r'days:(\d+)').firstMatch(comment);
@@ -171,15 +168,11 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     return _daysForProfile('${u['profile'] ?? ''}');
   }
 
-  // ===== الأيام المتبقية (من تاريخ أول استخدام) =====
   int _remainingDays(Map<String, dynamic> u) {
     final days = _cardTotalDays(u);
     final comment = '${u['comment'] ?? ''}';
     final usedMatch = RegExp(r'used:(\d{4}-\d{2}-\d{2})').firstMatch(comment);
-    if (usedMatch == null) {
-      // لسه مستخدمش → الصلاحية كاملة
-      return days;
-    }
+    if (usedMatch == null) return days;
     try {
       final usedDate = DateTime.parse(usedMatch.group(1)!);
       final diff = DateTime.now().difference(usedDate).inDays;
@@ -190,7 +183,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     }
   }
 
-  // ===== هل الكارت منتهي؟ =====
   bool _isExpiredReal(Map<String, dynamic> u) {
     if ((u['disabled'] ?? 'false') == 'true') return true;
 
@@ -198,7 +190,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     final daysMatch = RegExp(r'days:(\d+)').firstMatch(comment);
     final usedMatch = RegExp(r'used:(\d{4}-\d{2}-\d{2})').firstMatch(comment);
 
-    // انتهاء بالتاريخ (من أول استخدام)
     if (daysMatch != null && usedMatch != null) {
       try {
         final days = int.tryParse(daysMatch.group(1) ?? '30') ?? 30;
@@ -207,7 +198,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
       } catch (_) {}
     }
 
-    // انتهاء بالبيانات
     final limitBytesStr = '${u['limit-bytes-total'] ?? ''}';
     if (limitBytesStr.isNotEmpty) {
       final limitBytes = int.tryParse(limitBytesStr) ?? 0;
@@ -277,9 +267,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     return '';
   }
 
-  int _daysForCard(Map<String, dynamic> u) {
-    return _cardTotalDays(u);
-  }
+  int _daysForCard(Map<String, dynamic> u) => _cardTotalDays(u);
 
   void _showCardDetails(Map<String, dynamic> u) {
     final name = '${u['name'] ?? ''}';
@@ -310,6 +298,269 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
         TextButton(onPressed: () => Navigator.pop(context), child: Text(LanguageService.tr('تمام', 'OK'), style: const TextStyle(color: AppColors.textDark))),
       ],
     ));
+  }
+
+  // ===== حوار تجديد الكارت المنتهي =====
+  Future<void> _showRenewDialog(Map<String, dynamic> u) async {
+    final cardName = '${u['name'] ?? ''}';
+    String selectedProfile = '20';
+    bool isCustom = false;
+    final customPriceCtrl = TextEditingController();
+    final customQuotaCtrl = TextEditingController();
+    final customDaysCtrl = TextEditingController();
+    String payMethod = LanguageService.tr('كاش', 'Cash');
+    String? selectedWalletId;
+    String? selectedCustomerId;
+    bool busy = false;
+    final wallets = DbService.getWallets();
+    final customers = DbService.getCustomers();
+
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => StatefulBuilder(
+        builder: (context, setSt) {
+          return AlertDialog(
+            backgroundColor: AppColors.cardMint2,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(LanguageService.tr('تجديد كارت', 'Renew Card'), style: const TextStyle(color: AppColors.textDark, fontSize: 18)),
+                Text(cardName, style: const TextStyle(color: AppColors.primary, fontSize: 20, fontWeight: FontWeight.bold)),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(LanguageService.tr('اختر الفئة الجديدة', 'Choose new category'), style: const TextStyle(color: AppColors.textDark, fontSize: 14, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: ['20', '50', '100', '200'].map((p) => Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: GestureDetector(
+                          onTap: () => setSt(() { selectedProfile = p; isCustom = false; }),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: !isCustom && selectedProfile == p ? AppColors.primary : Colors.white.withOpacity(0.6),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: AppColors.primary.withOpacity(0.4)),
+                            ),
+                            child: Text(p, style: TextStyle(color: !isCustom && selectedProfile == p ? Colors.white : AppColors.textDark, fontWeight: FontWeight.bold, fontSize: 14)),
+                          ),
+                        ),
+                      ),
+                    )).toList(),
+                  ),
+                  const SizedBox(height: 8),
+                  GestureDetector(
+                    onTap: () => setSt(() => isCustom = !isCustom),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        color: isCustom ? AppColors.primary : Colors.white.withOpacity(0.6),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.primaryDark),
+                      ),
+                      child: Text(LanguageService.tr('باقة مخصوص', 'Custom Package'), textAlign: TextAlign.center, style: TextStyle(color: isCustom ? Colors.white : AppColors.textDark, fontWeight: FontWeight.bold, fontSize: 13)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  if (isCustom) ...[
+                    TextField(controller: customPriceCtrl, keyboardType: TextInputType.number, decoration: _field(LanguageService.tr('السعر', 'Price'))),
+                    const SizedBox(height: 6),
+                    TextField(controller: customQuotaCtrl, keyboardType: TextInputType.number, decoration: _field(LanguageService.tr('الجيجا', 'Quota (GB)'))),
+                    const SizedBox(height: 6),
+                    TextField(controller: customDaysCtrl, keyboardType: TextInputType.number, decoration: _field(LanguageService.tr('الأيام', 'Days'))),
+                    const SizedBox(height: 6),
+                  ] else ...[
+                    Text('${quotaFor(selectedProfile)} ${LanguageService.tr('جيجا', 'GB')} - ${daysForProfile(selectedProfile)} ${LanguageService.tr('يوم', 'days')}',
+                      style: const TextStyle(color: AppColors.petrolSoft, fontSize: 12, fontWeight: FontWeight.bold)),
+                  ],
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: payMethod,
+                    decoration: InputDecoration(labelText: LanguageService.tr('طريقة الدفع', 'Payment Method')),
+                    items: [
+                      DropdownMenuItem(value: LanguageService.tr('كاش', 'Cash'), child: Text(LanguageService.tr('كاش', 'Cash'))),
+                      DropdownMenuItem(value: LanguageService.tr('محفظة', 'Wallet'), child: Text(LanguageService.tr('محفظة', 'Wallet'))),
+                      DropdownMenuItem(value: LanguageService.tr('أجل', 'Credit'), child: Text(LanguageService.tr('أجل', 'Credit'))),
+                    ],
+                    onChanged: (v) => setSt(() => payMethod = v!),
+                  ),
+                  if (payMethod == LanguageService.tr('محفظة', 'Wallet')) ...[
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      value: selectedWalletId,
+                      decoration: InputDecoration(labelText: LanguageService.tr('اختر المحفظة', 'Select Wallet')),
+                      items: wallets.map((w) => DropdownMenuItem(value: w.id, child: Text(w.name))).toList(),
+                      onChanged: (v) => setSt(() => selectedWalletId = v),
+                    ),
+                  ],
+                  if (payMethod == LanguageService.tr('أجل', 'Credit')) ...[
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      value: selectedCustomerId,
+                      decoration: InputDecoration(labelText: LanguageService.tr('اختر العميل', 'Select Customer')),
+                      items: customers.map((cu) => DropdownMenuItem(value: cu.id, child: Text(cu.name))).toList(),
+                      onChanged: (v) => setSt(() => selectedCustomerId = v),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: busy ? null : () => Navigator.pop(c), child: Text(LanguageService.tr('إلغاء', 'Cancel'))),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+                onPressed: busy ? null : () async {
+                  if (isCustom && (customPriceCtrl.text.trim().isEmpty || customQuotaCtrl.text.trim().isEmpty || customDaysCtrl.text.trim().isEmpty)) {
+                    if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(LanguageService.tr('اكتب السعر والجيجا والأيام', 'Enter price, quota, and days')), backgroundColor: AppColors.error));
+                    return;
+                  }
+                  if (payMethod == LanguageService.tr('محفظة', 'Wallet') && selectedWalletId == null) {
+                    if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(LanguageService.tr('اختر المحفظة!', 'Select wallet!')), backgroundColor: AppColors.error));
+                    return;
+                  }
+                  if (payMethod == LanguageService.tr('أجل', 'Credit') && selectedCustomerId == null) {
+                    if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(LanguageService.tr('اختر العميل!', 'Select customer!')), backgroundColor: AppColors.error));
+                    return;
+                  }
+
+                  final effProfile = isCustom ? 'custom' : selectedProfile;
+                  final effPrice = isCustom ? customPriceCtrl.text.trim() : selectedProfile;
+                  final effQuota = isCustom ? customQuotaCtrl.text.trim() : quotaFor(selectedProfile);
+                  final effDays = isCustom ? (int.tryParse(customDaysCtrl.text.trim()) ?? 30) : daysForProfile(selectedProfile);
+                  final effBytes = isCustom
+                      ? (double.parse(effQuota) * 1024 * 1024 * 1024).toInt().toString()
+                      : bytesFor(selectedProfile);
+
+                  setSt(() => busy = true);
+                  final ok = await _performRenewal(
+                    cardName: cardName,
+                    newProfile: effProfile,
+                    newPrice: double.tryParse(effPrice) ?? 0,
+                    newDays: effDays,
+                    newBytes: effBytes,
+                    paymentMethod: payMethod,
+                    walletId: selectedWalletId,
+                    customerId: selectedCustomerId,
+                  );
+                  setSt(() => busy = false);
+                  if (ok && c.mounted) Navigator.pop(c);
+                },
+                child: busy
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : Text(LanguageService.tr('تجديد', 'Renew')),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    customPriceCtrl.dispose();
+    customQuotaCtrl.dispose();
+    customDaysCtrl.dispose();
+  }
+
+  // ===== تنفيذ التجديد: حذف القديم + إنشاء الجديد على الراوتر + تسجيل الدفع =====
+  Future<bool> _performRenewal({
+    required String cardName,
+    required String newProfile,
+    required double newPrice,
+    required int newDays,
+    required String newBytes,
+    required String paymentMethod,
+    String? walletId,
+    String? customerId,
+  }) async {
+    try {
+      // 1) البحث عن الكارت القديم على الراوتر
+      final allRes = await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/print');
+      final found = allRes.where((m) => '${m['name'] ?? ''}' == cardName).toList();
+      if (found.isEmpty) {
+        throw Exception(LanguageService.tr('الكارت مش موجود على الراوتر', 'Card not found on router'));
+      }
+      final oldId = found.first['.id']?.toString() ?? '';
+
+      // 2) تحقق من البروفايل
+      String profileToUse = newProfile;
+      try {
+        final profilesRes = await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/profile/print');
+        final availableNames = profilesRes.map((p) => '${p['name'] ?? ''}').where((n) => n.isNotEmpty).toSet();
+        if (availableNames.isNotEmpty && !availableNames.contains(newProfile)) {
+          profileToUse = availableNames.first;
+        }
+      } catch (_) {}
+
+      // 3) حذف القديم (ده بيصفّر كل العدادات تلقائياً)
+      if (oldId.isNotEmpty) {
+        await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/remove', ['=numbers=$oldId']);
+      }
+
+      // 4) إنشاء جديد بنفس الاسم (عدادات جديدة من الصفر)
+      final todayStr = DateTime.now().toIso8601String().substring(0, 10);
+      final addRes = await MikrotikService().run(
+        _hostCtrl.text.trim(),
+        _userCtrl.text.trim(),
+        _passCtrl.text,
+        '/ip/hotspot/user/add',
+        [
+          '=name=$cardName',
+          '=password=',
+          '=profile=$profileToUse',
+          '=server=all',
+          '=comment=created:$todayStr|days:$newDays',
+          '=limit-bytes-total=$newBytes',
+        ],
+      );
+      if (addRes.any((m) => m['__type__'] == '!trap')) {
+        throw Exception(LanguageService.tr('فشل إنشاء الكارت الجديد', 'Failed to create new card'));
+      }
+
+      // 5) تسجيل الدفع (بعد ما الراوتر نجح)
+      final err = await DbService.renewNetCard(
+        cardName: cardName,
+        price: newPrice,
+        paymentMethod: paymentMethod,
+        walletId: walletId,
+        customerId: customerId,
+      );
+      if (err != null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('${LanguageService.tr('تم التجديد لكن فشل تسجيل الدفع', 'Renewed but failed to record payment')}: $err'),
+            backgroundColor: AppColors.warning,
+          ));
+        }
+        _fetchData();
+        return true;
+      }
+
+      _fetchData();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(LanguageService.tr('تم التجديد ✅', 'Renewed ✅')),
+          backgroundColor: AppColors.success,
+        ));
+      }
+      return true;
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${LanguageService.tr('فشل التجديد', 'Renewal failed')}: $e'),
+          backgroundColor: AppColors.error,
+        ));
+      }
+      return false;
+    }
   }
 
   Future<void> _disconnectAll() async {
@@ -391,14 +642,12 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     });
   }
 
-  // ===== جلب البيانات + تعليم أول استخدام + تعطيل المنتهي =====
   Future<void> _fetchData({bool silent = false}) async {
     if (!mounted) return;
     if (!silent) setState(() => _isLoading = true);
     try {
       final all = await MikrotikService().getAllUsers(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text);
 
-      // 1) علّم أول استخدام
       for (final u in all) {
         final comment = '${u['comment'] ?? ''}';
         if (comment.contains('|used:')) continue;
@@ -416,10 +665,8 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
         }
       }
 
-      // 2) جهز المتصلين
       var active = await MikrotikService().getActiveUsers(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text);
 
-      // 3) عطّل المنتهي واطرد المتصل
       final kickedNames = <String>{};
       for (final u in all) {
         if (!_isExpiredReal(u)) continue;
@@ -445,7 +692,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
         }
       }
 
-      // 4) فلترة المتصلين
       active = active.where((a) => !kickedNames.contains('${a['user'] ?? ''}')).toList();
 
       setState(() {
@@ -459,7 +705,6 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
     if (mounted) setState(() => _isLoading = false);
   }
 
-  // ===== حذف المنتهي (مع PIN) =====
   Future<void> _deleteExpired() async {
     if (!await PinGuard.verify(context)) return;
     if (!mounted) return;
@@ -782,6 +1027,7 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
                   itemBuilder: (c, i) {
                     final u = filtered[i];
                     final isDis = (u['disabled'] ?? 'false') == 'true';
+                    final isExpired = _isExpiredReal(u);
                     final r = _cardRemaining(u);
                     final name = '${u['name'] ?? ''}';
                     final left = _remainingDays(u);
@@ -817,6 +1063,12 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          if (isExpired)
+                            IconButton(
+                              icon: const Icon(Icons.autorenew, color: AppColors.primary, size: 22),
+                              tooltip: LanguageService.tr('تجديد', 'Renew'),
+                              onPressed: () => _showRenewDialog(u),
+                            ),
                           IconButton(
                             icon: const Icon(Icons.share, color: AppColors.primaryDark, size: 20),
                             tooltip: LanguageService.tr('مشاركة واتساب', 'Share WhatsApp'),
@@ -921,224 +1173,4 @@ class _NetworkScreenState extends State<NetworkScreen> with SingleTickerProvider
                 const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text('${LanguageService.tr('عدد الكروت', 'Count')}:', style: const TextStyle(color: AppColors.textDark, fontSize: 13, fontWeight: FontWeight.bold)),
-                    const SizedBox(width: 12),
-                    IconButton(icon: const Icon(Icons.add_circle, color: AppColors.primaryDark), onPressed: () => setState(() => _count++)),
-                    Text('$_count', style: const TextStyle(color: AppColors.textDark, fontSize: 18, fontWeight: FontWeight.bold)),
-                    IconButton(icon: const Icon(Icons.remove_circle, color: Colors.red), onPressed: () { if (_count > 1) setState(() => _count--); }),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity, height: 46,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                    onPressed: _busy ? null : _create,
-                    child: Text(_busy ? '...' : LanguageService.tr('إنشاء', 'Create'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.primaryDark), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), padding: const EdgeInsets.symmetric(vertical: 12)),
-                  onPressed: _print,
-                  icon: const Icon(Icons.print, color: AppColors.textDark, size: 18),
-                  label: Text(LanguageService.tr('طباعة', 'Print'), style: const TextStyle(color: AppColors.textDark, fontSize: 14, fontWeight: FontWeight.bold)),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.cardMint, foregroundColor: AppColors.textDark, side: const BorderSide(color: AppColors.primaryDark), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), padding: const EdgeInsets.symmetric(vertical: 12)),
-                  onPressed: _pickPrinter,
-                  icon: const Icon(Icons.bluetooth, color: AppColors.primaryDark, size: 18),
-                  label: Text(
-                    PrinterService.printerName == 'غير متصلة' ? LanguageService.tr('الطابعة', 'Printer') : PrinterService.printerName,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (_msg.isNotEmpty) Text(_msg, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark)),
-          if (_created.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: _glass(),
-              child: Column(
-                children: [
-                  Align(alignment: Alignment.centerRight, child: Text(LanguageService.tr('الكروت الجاهزة', 'Generated Cards'), style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark))),
-                  const SizedBox(height: 6),
-                  ..._created.map((c) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Column(
-                      children: [
-                        const Text('FAZLAKA', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: 2, color: AppColors.textDark)),
-                        Text(c, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textDark)),
-                        Text('${LanguageService.tr('السعر', 'Price')}: $_lastPrice  |  ${LanguageService.tr('الباقة', 'Quota')}: ${_lastQuota}GB  |  ${LanguageService.tr('الصلاحية', 'Validity')}: $_lastDays ${LanguageService.tr('يوم', 'days')}', style: const TextStyle(color: AppColors.petrolSoft, fontSize: 11)),
-                        const SizedBox(height: 4),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            TextButton.icon(
-                              onPressed: () => _shareCardWhatsApp(number: c, price: _lastPrice, quota: '${_lastQuota}GB', validity: '$_lastDays ${LanguageService.tr('يوم', 'days')}'),
-                              icon: const Icon(Icons.share, size: 16, color: AppColors.primaryDark),
-                              label: Text(LanguageService.tr('واتساب', 'WhatsApp'), style: const TextStyle(fontSize: 12, color: AppColors.primaryDark)),
-                            ),
-                          ],
-                        ),
-                        const Divider(),
-                      ],
-                    ),
-                  )),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: _onWillPop,
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          backgroundColor: AppColors.cardMint2,
-          elevation: 0,
-          title: Text(LanguageService.tr('شبكة المايكروتيك', 'MikroTik Network'), style: const TextStyle(color: AppColors.textDark, fontWeight: FontWeight.bold, fontSize: 18)),
-          iconTheme: const IconThemeData(color: AppColors.textDark),
-          actions: [
-            if (_isConnected) ...[
-              IconButton(icon: const Icon(Icons.logout, color: Colors.red), onPressed: _logout, tooltip: LanguageService.tr('خروج', 'Logout')),
-              IconButton(icon: const Icon(Icons.refresh, color: AppColors.primaryDark), onPressed: _fetchData, tooltip: LanguageService.tr('تحديث', 'Refresh')),
-            ]
-          ],
-        ),
-        body: _isConnected ? _buildMainView() : _buildLoginView(),
-      ),
-    );
-  }
-
-  Future<void> _pickPrinter() async {
-    bool ok = await PrinterService.pickAndConnect();
-    if (ok) {
-      setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('تم الاتصال بالطابعة', 'Printer connected'))));
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('تعذر الاتصال', 'Connection failed'))));
-    }
-  }
-
-  // ===== إنشاء الكروت (اتصال واحد + تحقق من البروفايل) =====
-  Future<void> _create() async {
-    String effProfile;
-    String effPrice;
-    String effQuota;
-    int effDays;
-    String effBytes;
-
-    if (_isCustom) {
-      if (_customPriceCtrl.text.trim().isEmpty || _customQuotaCtrl.text.trim().isEmpty || _customDaysCtrl.text.trim().isEmpty) {
-        setState(() => _msg = LanguageService.tr('اكتب السعر والجيجا والأيام', 'Enter price, quota, and days'));
-        return;
-      }
-      effProfile = 'custom';
-      effPrice = _customPriceCtrl.text.trim();
-      effQuota = _customQuotaCtrl.text.trim();
-      effDays = int.tryParse(_customDaysCtrl.text.trim()) ?? 30;
-      effBytes = (double.parse(effQuota) * 1024 * 1024 * 1024).toInt().toString();
-    } else {
-      effProfile = _profile;
-      effPrice = _profile;
-      effQuota = quotaFor(_profile);
-      effDays = daysForProfile(_profile);
-      effBytes = bytesFor(_profile);
-    }
-
-    setState(() { _busy = true; _msg = ''; _created = []; });
-    try {
-      // تحقق من البروفايل
-      String profileToUse = effProfile;
-      try {
-        final profilesRes = await MikrotikService().run(_hostCtrl.text.trim(), _userCtrl.text.trim(), _passCtrl.text, '/ip/hotspot/user/profile/print');
-        final availableNames = profilesRes.map((p) => '${p['name'] ?? ''}').where((n) => n.isNotEmpty).toSet();
-        if (availableNames.isNotEmpty && !availableNames.contains(effProfile)) {
-          profileToUse = availableNames.first;
-        }
-      } catch (_) {}
-
-      final rnd = Random();
-      final names = <String>[];
-      for (int i = 0; i < _count; i++) names.add('${1000000 + rnd.nextInt(9000000)}');
-      final todayStr = DateTime.now().toIso8601String().substring(0, 10);
-
-      for (final name in names) {
-        final res = await MikrotikService().run(
-          _hostCtrl.text.trim(),
-          _userCtrl.text.trim(),
-          _passCtrl.text,
-          '/ip/hotspot/user/add',
-          [
-            '=name=$name',
-            '=password=',
-            '=profile=$profileToUse',
-            '=server=all',
-            '=comment=created:$todayStr|days:$effDays',
-            '=limit-bytes-total=$effBytes',
-          ],
-        );
-        if (res.any((m) => m['__type__'] == '!trap')) {
-          throw Exception('create failed');
-        }
-        final card = NetCard(
-          id: DateTime.now().millisecondsSinceEpoch.toString() + name,
-          username: name,
-          password: '',
-          profile: effProfile,
-          date: todayStr,
-        );
-        await DbService.saveNetCard(card);
-      }
-
-      final sellErr = await DbService.sellNetCard(double.parse(effPrice) * _count);
-      if (sellErr != null) throw Exception(sellErr);
-
-      setState(() {
-        _created = names;
-        _msg = '${LanguageService.tr('تم إنشاء', 'Created')} $_count ${LanguageService.tr('كارت بنجاح', 'cards successfully')}';
-        _lastPrice = effPrice;
-        _lastQuota = effQuota;
-        _lastDays = effDays.toString();
-      });
-      _playCardSound();
-      _fetchData();
-    } catch (_) {
-      setState(() => _msg = LanguageService.tr('تعذر إنشاء الكارت، تأكد من اتصال الراوتر', 'Failed to create card, check router'));
-    }
-    setState(() => _busy = false);
-  }
-
-  Future<void> _print() async {
-    if (_created.isEmpty) {
-      setState(() => _msg = LanguageService.tr('أنشئ كارت أولاً', 'Create a card first'));
-      return;
-    }
-    for (final num in _created) {
-      await PrinterService.printNetCard(num, _lastPrice, _lastQuota, '$_lastDays ${LanguageService.tr('يوم', 'days')}');
-    }
-    setState(() => _msg = LanguageService.tr('تمت الطباعة', 'Printed'));
-  }
-}
+                  children
