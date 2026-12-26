@@ -3,50 +3,155 @@ class TvChannel {
   final String satellite;
   final String frequency;
   final bool isFree;
-
-  const TvChannel({
-    required this.name,
-    required this.satellite,
-    required this.frequency,
-    required this.isFree,
-  });
+  const TvChannel({required this.name, required this.satellite, required this.frequency, required this.isFree});
 }
 
 class LeagueInfo {
   final String id;
   final String nameAr;
   final List<TvChannel> channels;
-
-  const LeagueInfo({
-    required this.id,
-    required this.nameAr,
-    required this.channels,
-  });
+  const LeagueInfo({required this.id, required this.nameAr, required this.channels});
 }
 
 class MatchesData {
-  static const List<TvChannel> _premierChannels = [
+  static const List<TvChannel> _premier = [
     TvChannel(name: 'Idman TV', satellite: '46E', frequency: '11175 H 30000', isFree: true),
     TvChannel(name: 'Persiana Sport', satellite: '52E', frequency: '10762 V 27500', isFree: true),
     TvChannel(name: 'IRIB Varzesh', satellite: '62E', frequency: '11555 V 30000', isFree: true),
-    TvChannel(name: 'beIN Sports 1', satellite: 'Nilesat', frequency: '11013 H 27500', isFree: false),
+    TvChannel(name: '【entity-beIN¦canonical_name=beIN】 Sports 1', satellite: 'Nilesat', frequency: '11013 H 27500', isFree: false),
   ];
-
-  static const List<TvChannel> _beINChannels = [
-    TvChannel(name: 'beIN Sports 1', satellite: 'Nilesat', frequency: '11013 H 27500', isFree: false),
-    TvChannel(name: 'beIN Sports 2', satellite: 'Nilesat', frequency: '11054 H 27500', isFree: false),
+  static const List<TvChannel> _beIN = [
+    TvChannel(name: '【entity-beIN¦canonical_name=beIN】 Sports 1', satellite: 'Nilesat', frequency: '11013 H 27500', isFree: false),
+    TvChannel(name: '【entity-beIN¦canonical_name=beIN】 Sports 2', satellite: 'Nilesat', frequency: '11054 H 27500', isFree: false),
+  ];
+  static const List<TvChannel> _turkish = [
+    TvChannel(name: '【entity-TRT Spor¦canonical_name=TRT Spor】', satellite: '42E', frequency: '11054 V 30000', isFree: true),
+    TvChannel(name: '【entity-beIN¦canonical_name=beIN】 Sports 1', satellite: 'Nilesat', frequency: '11013 H 27500', isFree: false),
   ];
 
   static const List<LeagueInfo> leagues = [
-    LeagueInfo(id: 'eng.1', nameAr: 'الدوري الإنجليزي', channels: _premierChannels),
-    LeagueInfo(id: 'esp.1', nameAr: 'الدوري الإسباني', channels: _beINChannels),
-    LeagueInfo(id: 'ita.1', nameAr: 'الدوري الإيطالي', channels: _beINChannels),
-    LeagueInfo(id: 'ger.1', nameAr: 'الدوري الألماني', channels: _beINChannels),
-    LeagueInfo(id: 'fra.1', nameAr: 'الدوري الفرنساوي', channels: _beINChannels),
-    LeagueInfo(id: 'uefa.champions', nameAr: 'أبطال أوروبا', channels: _beINChannels),
+    LeagueInfo(id: 'fifa.world', nameAr: 'كأس العالم', channels: _beIN),
+    LeagueInfo(id: 'fifa.worldq.uefa', nameAr: 'تصفيات كأس العالم أوروبا', channels: _beIN),
+    LeagueInfo(id: 'fifa.worldq.caf', nameAr: 'تصفيات كأس العالم أفريقيا', channels: _beIN),
+    LeagueInfo(id: 'fifa.worldq.conmebol', nameAr: 'تصفيات كأس العالم أمريكا الجنوبية', channels: _beIN),
+    LeagueInfo(id: 'fifa.worldq.afc', nameAr: 'تصفيات كأس العالم آسيا', channels: _beIN),
+    LeagueInfo(id: 'fifa.worldq.concacaf', nameAr: 'تصفيات كأس العالم أمريكا الشمالية', channels: _beIN),
+    LeagueInfo(id: 'uefa.euro', nameAr: 'يورو', channels: _beIN),
+    LeagueInfo(id: 'uefa.euroq', nameAr: 'تصفيات اليورو', channels: _beIN),
+    LeagueInfo(id: 'uefa.nations', nameAr: 'دوري الأمم الأوروبية', channels: _beIN),
+    LeagueInfo(id: 'conmebol.america', nameAr: 'كوبا أمريكا', channels: _beIN),
+    LeagueInfo(id: 'caf.nations', nameAr: 'كأس أمم أفريقيا', channels: _beIN),
+    LeagueInfo(id: 'afc.asian', nameAr: 'كأس آسيا', channels: _beIN),
+    LeagueInfo(id: 'concacaf.gold', nameAr: 'الكأس الذهبية', channels: _beIN),
+    LeagueInfo(id: 'fifa.cwc', nameAr: 'كأس العالم للأندية', channels: _beIN),
+    LeagueInfo(id: 'fifa.friendly', nameAr: 'مباريات ودية دولية', channels: _beIN),
+    LeagueInfo(id: 'fifa.olympics', nameAr: 'أولمبياد كرة القدم', channels: _beIN),
+    LeagueInfo(id: 'uefa.champions', nameAr: 'دوري أبطال أوروبا', channels: _beIN),
+    LeagueInfo(id: 'uefa.europa', nameAr: 'الدوري الأوروبي', channels: _beIN),
+    LeagueInfo(id: 'uefa.europa.conf', nameAr: 'دوري المؤتمر الأوروبي', channels: _beIN),
+    LeagueInfo(id: 'uefa.super', nameAr: 'السوبر الأوروبي', channels: _beIN),
+    LeagueInfo(id: 'conmebol.libertadores', nameAr: 'كوبا ليبرتادوريس', channels: _beIN),
+    LeagueInfo(id: 'conmebol.sudamericana', nameAr: 'كوبا سودأمريكانا', channels: _beIN),
+    LeagueInfo(id: 'caf.champions', nameAr: 'دوري أبطال أفريقيا', channels: _beIN),
+    LeagueInfo(id: 'caf.confed', nameAr: 'الكونفدرالية الأفريقية', channels: _beIN),
+    LeagueInfo(id: 'afc.champions', nameAr: 'دوري أبطال آسيا', channels: _beIN),
+    LeagueInfo(id: 'eng.1', nameAr: 'الدوري الإنجليزي', channels: _premier),
+    LeagueInfo(id: 'eng.2', nameAr: 'تشامبيونشيب إنجلترا', channels: _beIN),
+    LeagueInfo(id: 'esp.1', nameAr: 'الدوري الإسباني', channels: _beIN),
+    LeagueInfo(id: 'esp.2', nameAr: 'الدرجة الثانية إسبانيا', channels: _beIN),
+    LeagueInfo(id: 'ita.1', nameAr: 'الدوري الإيطالي', channels: _beIN),
+    LeagueInfo(id: 'ita.2', nameAr: 'الدرجة الثانية إيطاليا', channels: _beIN),
+    LeagueInfo(id: 'ger.1', nameAr: 'الدوري الألماني', channels: _beIN),
+    LeagueInfo(id: 'ger.2', nameAr: 'الدرجة الثانية ألمانيا', channels: _beIN),
+    LeagueInfo(id: 'fra.1', nameAr: 'الدوري الفرنساوي', channels: _beIN),
+    LeagueInfo(id: 'fra.2', nameAr: 'الدرجة الثانية فرنسا', channels: _beIN),
+    LeagueInfo(id: 'tur.1', nameAr: 'الدوري التركي', channels: _turkish),
+    LeagueInfo(id: 'tur.2', nameAr: 'الدرجة الثانية تركيا', channels: _turkish),
+    LeagueInfo(id: 'ned.1', nameAr: 'الدوري الهولندي', channels: _beIN),
+    LeagueInfo(id: 'por.1', nameAr: 'الدوري البرتغالي', channels: _beIN),
+    LeagueInfo(id: 'bel.1', nameAr: 'الدوري البلجيكي', channels: _beIN),
+    LeagueInfo(id: 'sco.1', nameAr: 'الدوري الاسكتلندي', channels: _beIN),
+    LeagueInfo(id: 'aut.1', nameAr: 'الدوري النمساوي', channels: _beIN),
+    LeagueInfo(id: 'sui.1', nameAr: 'الدوري السويسري', channels: _beIN),
+    LeagueInfo(id: 'gre.1', nameAr: 'الدوري اليوناني', channels: _beIN),
+    LeagueInfo(id: 'den.1', nameAr: 'الدوري الدنماركي', channels: _beIN),
+    LeagueInfo(id: 'nor.1', nameAr: 'الدوري النرويجي', channels: _beIN),
+    LeagueInfo(id: 'swe.1', nameAr: 'الدوري السويدي', channels: _beIN),
+    LeagueInfo(id: 'cro.1', nameAr: 'الدوري الكرواتي', channels: _beIN),
+    LeagueInfo(id: 'cze.1', nameAr: 'الدوري التشيكي', channels: _beIN),
+    LeagueInfo(id: 'pol.1', nameAr: 'الدوري البولندي', channels: _beIN),
+    LeagueInfo(id: 'rou.1', nameAr: 'الدوري الروماني', channels: _beIN),
+    LeagueInfo(id: 'srb.1', nameAr: 'الدوري الصربي', channels: _beIN),
+    LeagueInfo(id: 'ukr.1', nameAr: 'الدوري الأوكراني', channels: _beIN),
+    LeagueInfo(id: 'rus.1', nameAr: 'الدوري الروسي', channels: _beIN),
+    LeagueInfo(id: 'eng.fa', nameAr: 'كأس الاتحاد الإنجليزي', channels: _premier),
+    LeagueInfo(id: 'eng.league_cup', nameAr: 'كأس الرابطة الإنجليزية', channels: _premier),
+    LeagueInfo(id: 'eng.charity', nameAr: 'الدرع الخيرية إنجلترا', channels: _premier),
+    LeagueInfo(id: 'esp.copa_del_rey', nameAr: 'كأس ملك إسبانيا', channels: _beIN),
+    LeagueInfo(id: 'esp.super_copa', nameAr: 'السوبر الإسباني', channels: _beIN),
+    LeagueInfo(id: 'ita.coppa_italia', nameAr: 'كأس إيطاليا', channels: _beIN),
+    LeagueInfo(id: 'ita.super_cup', nameAr: 'السوبر الإيطالي', channels: _beIN),
+    LeagueInfo(id: 'ger.dfb_pokal', nameAr: 'كأس ألمانيا', channels: _beIN),
+    LeagueInfo(id: 'ger.super_cup', nameAr: 'السوبر الألماني', channels: _beIN),
+    LeagueInfo(id: 'fra.coupe_de_france', nameAr: 'كأس فرنسا', channels: _beIN),
+    LeagueInfo(id: 'fra.super_cup', nameAr: 'السوبر الفرنساوي', channels: _beIN),
+    LeagueInfo(id: 'tur.cup', nameAr: 'كأس تركيا', channels: _turkish),
+    LeagueInfo(id: 'tur.super_cup', nameAr: 'السوبر التركي', channels: _turkish),
+    LeagueInfo(id: 'ned.cup', nameAr: 'كأس هولندا', channels: _beIN),
+    LeagueInfo(id: 'por.taca.portugal', nameAr: 'كأس البرتغال', channels: _beIN),
+    LeagueInfo(id: 'bra.1', nameAr: 'الدوري البرازيلي', channels: _beIN),
+    LeagueInfo(id: 'bra.2', nameAr: 'الدرجة الثانية البرازيل', channels: _beIN),
+    LeagueInfo(id: 'bra.copa_do_brazil', nameAr: 'كأس البرازيل', channels: _beIN),
+    LeagueInfo(id: 'arg.1', nameAr: 'الدوري الأرجنتيني', channels: _beIN),
+    LeagueInfo(id: 'arg.copa', nameAr: 'كأس الأرجنتين', channels: _beIN),
+    LeagueInfo(id: 'col.1', nameAr: 'الدوري الكولومبي', channels: _beIN),
+    LeagueInfo(id: 'chi.1', nameAr: 'الدوري التشيلي', channels: _beIN),
+    LeagueInfo(id: 'uru.1', nameAr: 'دوري أوروجواي', channels: _beIN),
+    LeagueInfo(id: 'par.1', nameAr: 'دوري باراجواي', channels: _beIN),
+    LeagueInfo(id: 'per.1', nameAr: 'دوري بيرو', channels: _beIN),
+    LeagueInfo(id: 'ecu.1', nameAr: 'دوري الإكوادور', channels: _beIN),
+    LeagueInfo(id: 'usa.1', nameAr: 'الدوري الأمريكي', channels: _beIN),
+    LeagueInfo(id: 'usa.open', nameAr: 'كأس أمريكا المفتوحة', channels: _beIN),
+    LeagueInfo(id: 'mex.1', nameAr: 'الدوري المكسيكي', channels: _beIN),
     LeagueInfo(id: 'egy.1', nameAr: 'الدوري المصري', channels: [
       TvChannel(name: 'ON Sport 1', satellite: 'Nilesat', frequency: '11861 V 27500', isFree: true),
       TvChannel(name: 'ON Sport 2', satellite: 'Nilesat', frequency: '10853 H 27500', isFree: true),
     ]),
+    LeagueInfo(id: 'ksa.1', nameAr: 'الدوري السعودي', channels: [
+      TvChannel(name: 'SSC 1', satellite: 'Nilesat', frequency: '12523 H 27500', isFree: false),
+    ]),
+    LeagueInfo(id: 'mar.1', nameAr: 'الدوري المغربي', channels: [
+      TvChannel(name: 'Arryadia HD', satellite: 'Nilesat', frequency: '11474 V 27500', isFree: true),
+    ]),
+    LeagueInfo(id: 'alg.1', nameAr: 'الدوري الجزائري', channels: _beIN),
+    LeagueInfo(id: 'tun.1', nameAr: 'الدوري التونسي', channels: _beIN),
+    LeagueInfo(id: 'uae.1', nameAr: 'الدوري الإماراتي', channels: _beIN),
+    LeagueInfo(id: 'qat.1', nameAr: 'الدوري القطري', channels: _beIN),
+    LeagueInfo(id: 'irq.1', nameAr: 'الدوري العراقي', channels: _beIN),
+    LeagueInfo(id: 'jor.1', nameAr: 'الدوري الأردني', channels: _beIN),
+    LeagueInfo(id: 'irn.1', nameAr: 'الدوري الإيراني', channels: _beIN),
+    LeagueInfo(id: 'rsa.1', nameAr: 'دوري جنوب أفريقيا', channels: _beIN),
+    LeagueInfo(id: 'nga.1', nameAr: 'الدوري النيجيري', channels: _beIN),
+    LeagueInfo(id: 'jpn.1', nameAr: 'الدوري الياباني', channels: _beIN),
+    LeagueInfo(id: 'kor.1', nameAr: 'الدوري الكوري', channels: _beIN),
+    LeagueInfo(id: 'aus.1', nameAr: 'الدوري الأسترالي', channels: _beIN),
+    LeagueInfo(id: 'ind.1', nameAr: 'الدوري الهندي', channels: _beIN),
+    LeagueInfo(id: 'chn.1', nameAr: 'الدوري الصيني', channels: _beIN),
+    LeagueInfo(id: 'fifa.u20', nameAr: 'كأس العالم للشباب', channels: _beIN),
+    LeagueInfo(id: 'fifa.u17', nameAr: 'كأس العالم للناشئين', channels: _beIN),
+    LeagueInfo(id: 'uefa.u21', nameAr: 'يورو تحت 21 سنة', channels: 【entity-_beIN¦canonical_name=beIN】),
+    LeagueInfo(id: 'uefa.u21q', nameAr: 'تصفيات يورو تحت 21', channels: 【entity-_beIN¦canonical_name=beIN】),
+    LeagueInfo(id: 'uefa.u19', nameAr: 'يورو تحت 19 سنة', channels: 【entity-_beIN¦canonical_name=beIN】),
+    LeagueInfo(id: 'uefa.u17', nameAr: 'يورو تحت 17 سنة', channels: 【entity-_beIN¦canonical_name=beIN】),
+    LeagueInfo(id: 'uefa.youth', nameAr: 'دوري أبطال أوروبا للشباب', channels: 【entity-_beIN¦canonical_name=beIN】),
+    LeagueInfo(id: 'caf.u20', nameAr: 'كأس أمم أفريقيا للشباب', channels: 【entity-_beIN¦canonical_name=beIN】),
+    LeagueInfo(id: 'caf.u17', nameAr: 'كأس أمم أفريقيا للناشئين', channels: _beIN),
+    LeagueInfo(id: 'afc.u23', nameAr: 'كأس آسيا تحت 23 سنة', channels: _beIN),
+    LeagueInfo(id: 'afc.u20', nameAr: 'كأس آسيا للشباب', channels: _beIN),
+    LeagueInfo(id: 'afc.u17', nameAr: 'كأس آسيا للناشئين', channels: _beIN),
+    LeagueInfo(id: 'conmebol.u20', nameAr: 'كوبا أمريكا للشباب', channels: _beIN),
+    LeagueInfo(id: 'conmebol.u17', nameAr: 'كوبا أمريكا للناشئين', channels: _beIN),
+    LeagueInfo(id: 'eng.u21', nameAr: 'دوري إنجلترا تحت 21', channels: _beIN),
+    LeagueInfo(id: 'eng.u18', nameAr: 'دوري إنجلترا تحت 18', channels: _beIN),
   ];
 }
