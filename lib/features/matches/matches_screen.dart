@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:intl/intl.dart' hide TextDirection;
-import 'match_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
 import 'matches_data.dart';
 import 'matches_service.dart';
 
@@ -10,6 +13,73 @@ const _petrol = Color(0xFF0B3D3A);
 const _bg = Color(0xFFF0FDF9);
 const _mint = Color(0xFFCFF7EC);
 const _gold = Color(0xFFD4AF37);
+
+class _MatchNotifications {
+  static final _plugin = FlutterLocalNotificationsPlugin();
+  static bool _ready = false;
+  static const _key = 'match_alert_ids';
+
+  static Future<void> _init() async {
+    if (_ready) return;
+    tzdata.initializeTimeZones();
+    tz.setLocalLocation(tz.getLocation('Africa/Cairo'));
+    const settings = InitializationSettings(
+      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+    );
+    await _plugin.initialize(settings);
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    await android?.requestNotificationsPermission();
+    await android?.requestExactAlarmsPermission();
+    _ready = true;
+  }
+
+  static Future<Set<String>> savedIds() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (prefs.getStringList(_key) ?? []).toSet();
+  }
+
+  static int _notifId(String matchId) => matchId.hashCode & 0x7fffffff;
+
+  static Future<bool> toggle(MatchItem m) async {
+    await _init();
+    final prefs = await SharedPreferences.getInstance();
+    final ids = (prefs.getStringList(_key) ?? []).toSet();
+
+    if (ids.contains(m.id)) {
+      ids.remove(m.id);
+      await prefs.setStringList(_key, ids.toList());
+      await _plugin.cancel(_notifId(m.id));
+      return false;
+    }
+
+    final when = m.kickoff.subtract(const Duration(minutes: 15));
+    if (when.isBefore(DateTime.now())) return false;
+
+    await _plugin.zonedSchedule(
+      _notifId(m.id),
+      'الماتش قرب يبدأ',
+      '${m.home} × ${m.away} - ${m.leagueName}',
+      tz.TZDateTime.from(when, tz.local),
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'matches_alerts',
+          'تنبيهات المباريات',
+          channelDescription: 'تنبيه قبل بداية المباراة بـ15 دقيقة',
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+      ),
+      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      uiLocalNotificationDateInterpretation:
+          UILocalNotificationDateInterpretation.absoluteTime,
+    );
+
+    ids.add(m.id);
+    await prefs.setStringList(_key, ids.toList());
+    return true;
+  }
+}
 
 class MatchesScreen extends StatefulWidget {
   const MatchesScreen({super.key});
@@ -46,7 +116,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
   Future<void> _load({bool silent = false}) async {
     if (!silent) setState(() => _loading = true);
     final m = await MatchesService.fetchDay(_day);
-    final a = await MatchNotifications.savedIds();
+    final a = await _MatchNotifications.savedIds();
     if (!mounted) return;
     setState(() { _matches = m; _alerts = a; _loading = false; });
   }
@@ -181,7 +251,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
           onPressed: m.isFinished || m.isLive
               ? null
               : () async {
-                  final on = await MatchNotifications.toggle(m);
+                  final on = await _MatchNotifications.toggle(m);
                   if (!mounted) return;
                   setState(() {
                     if (on) { _alerts.add(m.id); } else { _alerts.remove(m.id); }
