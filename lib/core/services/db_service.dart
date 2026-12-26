@@ -578,6 +578,53 @@ class DbService {
     return null;
   }
 
+  // ===== تجديد كارت شبكة =====
+  static Future<String?> renewNetCard({
+    required String cardName,
+    required double price,
+    required String paymentMethod,
+    String? walletId,
+    String? customerId,
+  }) async {
+    if (price <= 0) return 'السعر لازم يكون أكبر من صفر!';
+
+    if (paymentMethod == 'محفظة') {
+      if (walletId == null) return 'اختر المحفظة!';
+      final wBox = Hive.box(walletsBox);
+      final wMap = wBox.get(walletId);
+      if (wMap == null) return 'المحفظة غير موجودة!';
+      Wallet w = Wallet.fromMap(wMap);
+      w.balance += price;
+      await saveWallet(w);
+    } else if (paymentMethod == 'أجل') {
+      if (customerId == null) return 'اختر العميل!';
+      final cBox = Hive.box(customersBox);
+      final cMap = cBox.get(customerId);
+      if (cMap == null) return 'العميل غير موجود!';
+      Customer c = Customer.fromMap(cMap);
+      c.totalDebt += price;
+      await saveCustomer(c);
+    } else {
+      await setCash(getCash() + price);
+    }
+
+    final t = Transaction(
+      id: newId(),
+      type: 'NET_CARD_RENEW',
+      amount: price,
+      profit: price,
+      date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
+      method: paymentMethod == 'محفظة'
+          ? 'WALLET'
+          : (paymentMethod == 'أجل' ? 'CUSTOMER' : 'CASH'),
+      referenceId: cardName,
+    );
+    await Hive.box(transactionsBox).put(t.id, t.toMap());
+
+    await addAuditLog('تجديد كارت', 'تم تجديد كارت $cardName بمبلغ $price');
+    return null;
+  }
+
   // ===== سجل التعديلات =====
   static Future<void> addAuditLog(String action, String details) async {
     final log = AuditLog(
