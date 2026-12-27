@@ -29,21 +29,19 @@ class _MatchesScreenState extends State<MatchesScreen>
     _loadAll();
   }
 
-  /// تنظيف الكاش القديم (قبل v2) عشان البيانات الوهمية متفضلش محفوظة
+  /// تنظيف الكاش القديم (أي مفاتيح مش v4) عشان البيانات الوهمية/القديمة متفضلش محفوظة
   Future<void> _cleanLegacyCache() async {
     try {
-      // تنظيف كاش القنوات القديم (كان اسمه channels_<id>)
       if (Hive.isBoxOpen('channels_cache')) {
         final box = Hive.box('channels_cache');
         final legacyKeys = box.keys
-            .where((k) => !k.toString().startsWith('channels_v2_'))
+            .where((k) => !k.toString().startsWith('channels_v4_'))
             .toList();
         for (final k in legacyKeys) {
           await box.delete(k);
         }
       }
 
-      // تنظيف كاش المباريات القديم (أقدم من 7 أيام)
       await DbService.clearOldMatchesCache();
     } catch (_) {}
   }
