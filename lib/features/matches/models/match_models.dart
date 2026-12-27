@@ -5,13 +5,14 @@ enum MatchStatus { live, finished, scheduled, halftime, postponed }
 class MatchChannel {
   final String name;
   final String satellite;
-  final String position;   // "26.0° East"
+  final String position;
   final bool isFree;
   final String? frequency;
   final String? polarity;
   final String? symbolRate;
   final String? quality;
   final Color? logoColor;
+  final String? logoText;
 
   const MatchChannel({
     required this.name,
@@ -23,6 +24,7 @@ class MatchChannel {
     this.symbolRate,
     this.quality,
     this.logoColor,
+    this.logoText,
   });
 }
 
@@ -36,9 +38,9 @@ class GoalEvent {
 class LineupPlayer {
   final String name;
   final String? number;
-  final String position;   // G, D, M, F
-  final double x;          // 0.0 -> 1.0 (يسار -> يمين)
-  final double y;          // 0.0 -> 1.0 (أعلى -> أسفل)
+  final String position;
+  final double x;
+  final double y;
   final bool isGoalkeeper;
 
   const LineupPlayer({
