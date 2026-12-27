@@ -9,6 +9,23 @@ import 'services/espn_service.dart';
 import 'services/channels_service.dart';
 import 'match_detail_screen.dart';
 
+/// تحويل أي ميعاد لتوقيت مصر (شتوي +2 / صيفي +3)
+DateTime egyptTime(DateTime dt) {
+  final utc = dt.toUtc();
+  // الصيفي: من آخر جمعة في أبريل لآخر خميس في أكتوبر
+  DateTime lastWeekday(int year, int month, int weekday) {
+    var d = DateTime.utc(year, month + 1, 0);
+    while (d.weekday != weekday) {
+      d = d.subtract(const Duration(days: 1));
+    }
+    return d;
+  }
+  final summerStart = lastWeekday(utc.year, 4, DateTime.friday);
+  final summerEnd = lastWeekday(utc.year, 10, DateTime.thursday);
+  final isSummer = utc.isAfter(summerStart) && utc.isBefore(summerEnd);
+  return utc.add(Duration(hours: isSummer ? 3 : 2));
+}
+
 class MatchesScreen extends StatefulWidget {
   const MatchesScreen({super.key});
   @override
@@ -29,26 +46,26 @@ class _MatchesScreenState extends State<MatchesScreen>
     _loadAll();
   }
 
-  /// تنظيف الكاش القديم (أي مفاتيح مش v4) عشان البيانات الوهمية/القديمة متفضلش محفوظة
   Future<void> _cleanLegacyCache() async {
     try {
       if (Hive.isBoxOpen('channels_cache')) {
         final box = Hive.box('channels_cache');
         final legacyKeys = box.keys
-            .where((k) => !k.toString().startsWith('channels_v4_'))
+            .where((k) => !k.toString().startsWith('channels_v5_'))
             .toList();
         for (final k in legacyKeys) {
           await box.delete(k);
         }
       }
-
       await DbService.clearOldMatchesCache();
     } catch (_) {}
   }
 
   Future<void> _loadAll() async {
     setState(() => _loading = true);
-    final today = DateTime.now();
+    // اليوم بتوقيت مصر مش بتوقيت الجهاز
+    final todayEg = egyptTime(DateTime.now());
+    final today = DateTime(todayEg.year, todayEg.month, todayEg.day);
     final dates = [
       today,
       today.add(const Duration(days: 1)),
@@ -56,10 +73,9 @@ class _MatchesScreenState extends State<MatchesScreen>
     ];
 
     final results = await Future.wait(
-      dates.map((d) => EspnService.fetchMatchesForDate(d)),
+      dates.map((d) => 【entity-EspnService¦canonical_name=ESPN】.fetchMatchesForDate(d)),
     );
 
-    // نجيب القنوات لكل ماتش بالتوازي
     for (int i = 0; i < results.length; i++) {
       final matches = results[i];
       final withChannels = await Future.wait(matches.map((m) async {
@@ -88,7 +104,6 @@ class _MatchesScreenState extends State<MatchesScreen>
       body: SafeArea(
         child: Column(
           children: [
-            // هيدر
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: Row(
@@ -117,7 +132,8 @@ class _MatchesScreenState extends State<MatchesScreen>
                         ),
                       ),
                       Text(
-                        LanguageService.tr('كل الدوريات والقنوات الناقلة', 'All leagues & channels'),
+                        LanguageService.tr('كل الدوريات والقنوات الناقلة • بتوقيت مصر',
+                            'All leagues & channels • Egypt time'),
                         style: TextStyle(
                           fontSize: 11,
                           color: ThemeService.textLight(context),
@@ -133,8 +149,6 @@ class _MatchesScreenState extends State<MatchesScreen>
                 ],
               ),
             ),
-
-            // تبويبات الأيام
             Container(
               margin: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
@@ -146,11 +160,15 @@ class _MatchesScreenState extends State<MatchesScreen>
                 controller: _dayTabs,
                 labelColor: Colors.white,
                 unselectedLabelColor: ThemeService.textLight(context),
+                labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                unselectedLabelStyle: const TextStyle(fontSize: 13),
                 indicator: BoxDecoration(
                   color: AppColors.primary,
                   borderRadius: BorderRadius.circular(10),
                 ),
+                indicatorSize: TabBarIndicatorSize.tab,
                 indicatorPadding: const EdgeInsets.all(4),
+                labelPadding: EdgeInsets.zero,
                 dividerColor: Colors.transparent,
                 tabs: [
                   Tab(text: LanguageService.tr('اليوم', 'Today')),
@@ -160,8 +178,6 @@ class _MatchesScreenState extends State<MatchesScreen>
               ),
             ),
             const SizedBox(height: 8),
-
-            // قائمة المباريات
             Expanded(
               child: _loading
                   ? const Center(
@@ -171,9 +187,7 @@ class _MatchesScreenState extends State<MatchesScreen>
                       controller: _dayTabs,
                       children: List.generate(3, (dayIdx) {
                         final list = _matches[dayIdx] ?? [];
-                        if (list.isEmpty) {
-                          return _emptyState(context);
-                        }
+                        if (list.isEmpty) return _emptyState(context);
                         return RefreshIndicator(
                           color: AppColors.primary,
                           onRefresh: _loadAll,
@@ -214,7 +228,6 @@ class _MatchesScreenState extends State<MatchesScreen>
       );
 
   Future<void> _openDetails(LiveMatch match) async {
-    // نجيب التفاصيل (التشكيل) قبل ما نفتح
     final detailed = await EspnService.fetchDetails(match);
     if (!mounted) return;
     Navigator.push(
@@ -224,7 +237,6 @@ class _MatchesScreenState extends State<MatchesScreen>
   }
 }
 
-// ============ كارت الماتش ============
 class _MatchCard extends StatelessWidget {
   final LiveMatch match;
   final VoidCallback onTap;
@@ -237,7 +249,6 @@ class _MatchCard extends StatelessWidget {
     final border = ThemeService.border(context);
     final text = ThemeService.text(context);
     final textL = ThemeService.textLight(context);
-
     final isLive =
         match.status == MatchStatus.live || match.status == MatchStatus.halftime;
 
@@ -260,7 +271,6 @@ class _MatchCard extends StatelessWidget {
         ),
         child: Column(
           children: [
-            // شريط علوي: الدوري + الحالة
             Row(
               children: [
                 Container(
@@ -322,8 +332,6 @@ class _MatchCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-
-            // الفرق والنتيجة
             Row(
               children: [
                 Expanded(child: _teamCol(match.homeTeam, match.homeLogo, text, textL)),
@@ -347,8 +355,6 @@ class _MatchCard extends StatelessWidget {
                 Expanded(child: _teamCol(match.awayTeam, match.awayLogo, text, textL)),
               ],
             ),
-
-            // مسجلي الأهداف
             if (match.goals.isNotEmpty) ...[
               const SizedBox(height: 8),
               Container(
@@ -377,8 +383,6 @@ class _MatchCard extends StatelessWidget {
                 ),
               ),
             ],
-
-            // شريط القنوات
             if (match.channels.isNotEmpty) ...[
               const SizedBox(height: 10),
               Divider(color: border, height: 1),
@@ -457,8 +461,9 @@ class _MatchCard extends StatelessWidget {
   }
 
   String _formatTime(DateTime dt) {
-    final h = dt.hour.toString().padLeft(2, '0');
-    final m = dt.minute.toString().padLeft(2, '0');
+    final eg = egyptTime(dt);
+    final h = eg.hour.toString().padLeft(2, '0');
+    final m = eg.minute.toString().padLeft(2, '0');
     return '$h:$m';
   }
 }
