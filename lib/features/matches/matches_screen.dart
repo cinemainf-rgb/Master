@@ -9,10 +9,8 @@ import 'services/espn_service.dart';
 import 'services/channels_service.dart';
 import 'match_detail_screen.dart';
 
-/// تحويل أي ميعاد لتوقيت مصر (شتوي +2 / صيفي +3)
 DateTime egyptTime(DateTime dt) {
   final utc = dt.toUtc();
-  // الصيفي: من آخر جمعة في أبريل لآخر خميس في أكتوبر
   DateTime lastWeekday(int year, int month, int weekday) {
     var d = DateTime.utc(year, month + 1, 0);
     while (d.weekday != weekday) {
@@ -63,7 +61,6 @@ class _MatchesScreenState extends State<MatchesScreen>
 
   Future<void> _loadAll() async {
     setState(() => _loading = true);
-    // اليوم بتوقيت مصر مش بتوقيت الجهاز
     final todayEg = egyptTime(DateTime.now());
     final today = DateTime(todayEg.year, todayEg.month, todayEg.day);
     final dates = [
@@ -71,11 +68,9 @@ class _MatchesScreenState extends State<MatchesScreen>
       today.add(const Duration(days: 1)),
       today.add(const Duration(days: 2)),
     ];
-
     final results = await Future.wait(
       dates.map((d) => 【entity-EspnService¦canonical_name=ESPN】.fetchMatchesForDate(d)),
     );
-
     for (int i = 0; i < results.length; i++) {
       final matches = results[i];
       final withChannels = await Future.wait(matches.map((m) async {
@@ -84,7 +79,6 @@ class _MatchesScreenState extends State<MatchesScreen>
       }));
       _matches[i] = withChannels;
     }
-
     if (mounted) setState(() => _loading = false);
   }
 
@@ -98,7 +92,6 @@ class _MatchesScreenState extends State<MatchesScreen>
   Widget build(BuildContext context) {
     final bg = ThemeService.bg(context);
     final textColor = ThemeService.text(context);
-
     return Scaffold(
       backgroundColor: bg,
       body: SafeArea(
@@ -117,7 +110,8 @@ class _MatchesScreenState extends State<MatchesScreen>
                       ),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.sports_soccer, color: Colors.white, size: 22),
+                    child: const Icon(Icons.sports_soccer,
+                        color: Colors.white, size: 22),
                   ),
                   const SizedBox(width: 10),
                   Column(
@@ -132,7 +126,8 @@ class _MatchesScreenState extends State<MatchesScreen>
                         ),
                       ),
                       Text(
-                        LanguageService.tr('كل الدوريات والقنوات الناقلة • بتوقيت مصر',
+                        LanguageService.tr(
+                            'كل الدوريات والقنوات الناقلة • بتوقيت مصر',
                             'All leagues & channels • Egypt time'),
                         style: TextStyle(
                           fontSize: 11,
@@ -143,7 +138,8 @@ class _MatchesScreenState extends State<MatchesScreen>
                   ),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
+                    icon: const Icon(Icons.refresh_rounded,
+                        color: AppColors.primary),
                     onPressed: _loadAll,
                   ),
                 ],
@@ -160,7 +156,8 @@ class _MatchesScreenState extends State<MatchesScreen>
                 controller: _dayTabs,
                 labelColor: Colors.white,
                 unselectedLabelColor: ThemeService.textLight(context),
-                labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                labelStyle:
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                 unselectedLabelStyle: const TextStyle(fontSize: 13),
                 indicator: BoxDecoration(
                   color: AppColors.primary,
@@ -181,7 +178,8 @@ class _MatchesScreenState extends State<MatchesScreen>
             Expanded(
               child: _loading
                   ? const Center(
-                      child: CircularProgressIndicator(color: AppColors.primary),
+                      child:
+                          CircularProgressIndicator(color: AppColors.primary),
                     )
                   : TabBarView(
                       controller: _dayTabs,
@@ -220,15 +218,17 @@ class _MatchesScreenState extends State<MatchesScreen>
             ),
             const SizedBox(height: 12),
             Text(
-              LanguageService.tr('لا توجد مباريات في هذا اليوم', 'No matches on this day'),
-              style: TextStyle(color: ThemeService.textLight(context), fontSize: 14),
+              LanguageService.tr(
+                  'لا توجد مباريات في هذا اليوم', 'No matches on this day'),
+              style: TextStyle(
+                  color: ThemeService.textLight(context), fontSize: 14),
             ),
           ],
         ),
       );
 
   Future<void> _openDetails(LiveMatch match) async {
-    final detailed = await EspnService.fetchDetails(match);
+    final detailed = await 【entity-EspnService¦canonical_name=ESPN】.fetchDetails(match);
     if (!mounted) return;
     Navigator.push(
       context,
@@ -280,19 +280,22 @@ class _MatchCard extends StatelessWidget {
                     color: AppColors.primary.withOpacity(0.15),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(Icons.emoji_events, color: AppColors.primary, size: 15),
+                  child: const Icon(Icons.emoji_events,
+                      color: AppColors.primary, size: 15),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     match.leagueName,
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: text),
+                    style: TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.bold, color: text),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 if (isLive)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: Colors.red.shade700,
                       borderRadius: BorderRadius.circular(10),
@@ -334,9 +337,11 @@ class _MatchCard extends StatelessWidget {
             const SizedBox(height: 10),
             Row(
               children: [
-                Expanded(child: _teamCol(match.homeTeam, match.homeLogo, text, textL)),
+                Expanded(
+                    child: _teamCol(match.homeTeam, match.homeLogo, text, textL)),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
                     color: AppColors.primary.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(12),
@@ -352,13 +357,15 @@ class _MatchCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                Expanded(child: _teamCol(match.awayTeam, match.awayLogo, text, textL)),
+                Expanded(
+                    child: _teamCol(match.awayTeam, match.awayLogo, text, textL)),
               ],
             ),
             if (match.goals.isNotEmpty) ...[
               const SizedBox(height: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: ThemeService.cardMint2(context),
                   borderRadius: BorderRadius.circular(10),
@@ -366,11 +373,14 @@ class _MatchCard extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.sports_soccer, size: 12, color: AppColors.primary),
+                    const Icon(Icons.sports_soccer,
+                        size: 12, color: AppColors.primary),
                     const SizedBox(width: 5),
                     Flexible(
                       child: Text(
-                        match.goals.map((g) => "${g.scorer} ${g.minute}").join(' • '),
+                        match.goals
+                            .map((g) => "${g.scorer} ${g.minute}")
+                            .join(' • '),
                         style: TextStyle(
                           fontSize: 10,
                           color: text,
@@ -406,7 +416,8 @@ class _MatchCard extends StatelessWidget {
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
                       color: match.channels.any((c) => c.isFree)
                           ? AppColors.success.withOpacity(0.15)
@@ -452,7 +463,8 @@ class _MatchCard extends StatelessWidget {
         Text(
           name,
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: text),
+          style:
+              TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: text),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
