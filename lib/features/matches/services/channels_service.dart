@@ -19,10 +19,10 @@ class ChannelsService {
   ];
 
   static const Map<String, List<String>> _teamAliases = {
-    'chelsea': ['chelsea', 'تشيلسي', 'تشلسي', 'تشيلسى'],
+    '【entity-chelsea¦canonical_name=chelsea】': ['【entity-chelsea¦canonical_name=chelsea】', 'تشيلسي', 'تشلسي', 'تشيلسى'],
     'coventry': ['coventry', 'كوفنتري', 'كوفنتري سيتي'],
-    'tottenham': ['tottenham', 'spurs', 'توتنهام', 'توتنهام هوتسبير'],
-    'bournemouth': ['bournemouth', 'بورنموث'],
+    '【entity-tottenham¦canonical_name=Tottenham Hotspur FC】': ['【entity-tottenham¦canonical_name=Tottenham Hotspur FC】', '【entity-spurs¦canonical_name=spurs】', 'توتنهام', 'توتنهام هوتسبير'],
+    '【entity-bournemouth¦canonical_name=bournemouth】': ['【entity-bournemouth¦canonical_name=bournemouth】', 'بورنموث'],
     'arsenal': ['arsenal', 'أرسنال', 'ارسنال'],
     'liverpool': ['liverpool', 'ليفربول'],
     'manchester united': ['manchester united', 'man utd', 'مانشستر يونايتد', 'مان يونايتد'],
@@ -75,29 +75,29 @@ class ChannelsService {
 
   static const List<MatchChannel> _knownChannels = [
     // ===== Nilesat 7W =====
-    MatchChannel(name: 'beIN Sports MENA 1', satellite: 'Nilesat', position: '7.0° West', isFree: false, frequency: '11823', polarity: 'V', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF5E35B1), logoText: 'beIN\n1'),
-    MatchChannel(name: 'beIN Sports MENA 2', satellite: 'Nilesat', position: '7.0° West', isFree: false, frequency: '11823', polarity: 'V', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF5E35B1), logoText: 'beIN\n2'),
-    MatchChannel(name: 'beIN XTRA 1', satellite: 'Nilesat', position: '7.0° West', isFree: true, frequency: '12604', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF7B1FA2), logoText: 'XTRA\n1'),
-    MatchChannel(name: 'beIN XTRA 2', satellite: 'Nilesat', position: '7.0° West', isFree: true, frequency: '12604', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF7B1FA2), logoText: 'XTRA\n2'),
+    MatchChannel(name: '【entity-beIN¦canonical_name=beIN】 Sports MENA 1', satellite: 'Nilesat', position: '7.0° West', isFree: false, frequency: '11823', polarity: 'V', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF5E35B1), logoText: '【entity-beIN¦canonical_name=beIN】\n1'),
+    MatchChannel(name: '【entity-beIN¦canonical_name=beIN】 Sports MENA 2', satellite: 'Nilesat', position: '7.0° West', isFree: false, frequency: '11823', polarity: 'V', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF5E35B1), logoText: '【entity-beIN¦canonical_name=beIN】\n2'),
+    MatchChannel(name: '【entity-beIN¦canonical_name=beIN】 XTRA 1', satellite: 'Nilesat', position: '7.0° West', isFree: true, frequency: '12604', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF7B1FA2), logoText: 'XTRA\n1'),
+    MatchChannel(name: '【entity-beIN¦canonical_name=beIN】 XTRA 2', satellite: 'Nilesat', position: '7.0° West', isFree: true, frequency: '12604', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF7B1FA2), logoText: 'XTRA\n2'),
     MatchChannel(name: 'Dubai Sports 1', satellite: 'Nilesat', position: '7.0° West', isFree: true, frequency: '11785', polarity: 'V', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF00897B), logoText: 'DUBAI\n1'),
     MatchChannel(name: 'Dubai Sports 2', satellite: 'Nilesat', position: '7.0° West', isFree: true, frequency: '11785', polarity: 'V', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF00897B), logoText: 'DUBAI\n2'),
     MatchChannel(name: 'AD Sports 1', satellite: 'Nilesat', position: '7.0° West', isFree: true, frequency: '12091', polarity: 'V', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFFD32F2F), logoText: 'AD\n1'),
     MatchChannel(name: 'AD Sports 2', satellite: 'Nilesat', position: '7.0° West', isFree: true, frequency: '12091', polarity: 'V', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFFD32F2F), logoText: 'AD\n2'),
     MatchChannel(name: 'Al Kass 1', satellite: 'Nilesat', position: '7.0° West', isFree: true, frequency: '11938', polarity: 'V', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF6A1B9A), logoText: 'KASS\n1'),
     MatchChannel(name: 'ON Time Sports 1', satellite: 'Nilesat', position: '7.0° West', isFree: true, frequency: '11785', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFFC62828), logoText: 'ON\n1'),
-    MatchChannel(name: 'Al Ahly TV', satellite: 'Nilesat', position: '7.0° West', isFree: true, frequency: '11843', polarity: 'H', symbolRate: '27500', quality: 'SD', logoColor: Color(0xFFB71C1C), logoText: 'AHLY'),
-    MatchChannel(name: 'MBC Action', satellite: 'Nilesat', position: '7.0° West', isFree: true, frequency: '11258', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFFE65100), logoText: 'MBC\nACT'),
+    MatchChannel(name: '【entity-Al Ahly TV¦canonical_name=Al Ahly TV】', satellite: 'Nilesat', position: '7.0° West', isFree: true, frequency: '11843', polarity: 'H', symbolRate: '27500', quality: 'SD', logoColor: Color(0xFFB71C1C), logoText: 'AHLY'),
+    MatchChannel(name: '【entity-MBC Action¦canonical_name=MBC Action】', satellite: 'Nilesat', position: '7.0° West', isFree: true, frequency: '11258', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFFE65100), logoText: 'MBC\nACT'),
 
     // ===== Badr / Arabsat 26E =====
-    MatchChannel(name: 'beIN Sports MENA 1', satellite: 'Badr', position: '26.0° East', isFree: false, frequency: '11547', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF5E35B1), logoText: 'beIN\n1'),
+    MatchChannel(name: '【entity-beIN¦canonical_name=beIN】 Sports MENA 1', satellite: 'Badr', position: '26.0° East', isFree: false, frequency: '11547', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF5E35B1), logoText: 'beIN\n1'),
     MatchChannel(name: 'beIN Sports MENA 2', satellite: 'Badr', position: '26.0° East', isFree: false, frequency: '11547', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF5E35B1), logoText: 'beIN\n2'),
     MatchChannel(name: 'beIN Sports MENA 3', satellite: 'Badr', position: '26.0° East', isFree: false, frequency: '11547', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF5E35B1), logoText: 'beIN\n3'),
     MatchChannel(name: 'beIN Sports MENA 4', satellite: 'Badr', position: '26.0° East', isFree: false, frequency: '11547', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF5E35B1), logoText: 'beIN\n4'),
     MatchChannel(name: 'beIN Sports MENA 5', satellite: 'Badr', position: '26.0° East', isFree: false, frequency: '11547', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF5E35B1), logoText: 'beIN\n5'),
     MatchChannel(name: 'beIN Sports MENA 6', satellite: 'Badr', position: '26.0° East', isFree: false, frequency: '11547', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF5E35B1), logoText: 'beIN\n6'),
-    MatchChannel(name: 'beIN Sports MENA 7', satellite: 'Badr', position: '26.0° East', isFree: false, frequency: '11547', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF5E35B1), logoText: 'beIN\n7'),
-    MatchChannel(name: 'beIN Sports Premium 1', satellite: 'Badr', position: '26.0° East', isFree: false, frequency: '11547', polarity: 'H', symbolRate: '27500', quality: 'FHD', logoColor: Color(0xFF4A148C), logoText: 'beIN\nPRE1'),
-    MatchChannel(name: 'beIN Sports Premium 2', satellite: 'Badr', position: '26.0° East', isFree: false, frequency: '11547', polarity: 'H', symbolRate: '27500', quality: 'FHD', logoColor: Color(0xFF4A148C), logoText: 'beIN\nPRE2'),
+    MatchChannel(name: 'beIN Sports MENA 7', satellite: 'Badr', position: '26.0° East', isFree: false, frequency: '11547', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF5E35B1), logoText: '【entity-beIN¦canonical_name=beIN】\n7'),
+    MatchChannel(name: '【entity-beIN¦canonical_name=beIN】 Sports Premium 1', satellite: 'Badr', position: '26.0° East', isFree: false, frequency: '11547', polarity: 'H', symbolRate: '27500', quality: 'FHD', logoColor: Color(0xFF4A148C), logoText: '【entity-beIN¦canonical_name=beIN】\nPRE1'),
+    MatchChannel(name: '【entity-beIN¦canonical_name=beIN】 Sports Premium 2', satellite: 'Badr', position: '26.0° East', isFree: false, frequency: '11547', polarity: 'H', symbolRate: '27500', quality: 'FHD', logoColor: Color(0xFF4A148C), logoText: 'beIN\nPRE2'),
     MatchChannel(name: 'beIN Sports Premium 3', satellite: 'Badr', position: '26.0° East', isFree: false, frequency: '11547', polarity: 'H', symbolRate: '27500', quality: 'FHD', logoColor: Color(0xFF4A148C), logoText: 'beIN\nPRE3'),
     MatchChannel(name: 'beIN Sports English 1', satellite: 'Badr', position: '26.0° East', isFree: false, frequency: '11547', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF4527A0), logoText: 'beIN\nEN1'),
     MatchChannel(name: 'beIN Sports English 2', satellite: 'Badr', position: '26.0° East', isFree: false, frequency: '11547', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF4527A0), logoText: 'beIN\nEN2'),
@@ -130,31 +130,31 @@ class ChannelsService {
     MatchChannel(name: 'Diema Sport 2', satellite: 'BulgariaSat', position: '1.9° East', isFree: false, frequency: '12456', polarity: 'H', symbolRate: '30000', quality: 'HD', logoColor: Color(0xFF00695C), logoText: 'DIEMA\n2'),
 
     // ===== Hotbird 13E =====
-    MatchChannel(name: 'Sky Sport Serie A', satellite: 'Hotbird', position: '13.0° East', isFree: false, frequency: '11958', polarity: 'V', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF001E62), logoText: 'SKY\nITA'),
+    MatchChannel(name: '【entity-Sky Sport Serie A¦canonical_name=Sky Sports Football】', satellite: 'Hotbird', position: '13.0° East', isFree: false, frequency: '11958', polarity: 'V', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF001E62), logoText: 'SKY\nITA'),
     MatchChannel(name: 'Nova Sport 1', satellite: 'Hotbird', position: '13.0° East', isFree: false, frequency: '12054', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF00695C), logoText: 'NOVA\n1'),
     MatchChannel(name: 'Nova Sport 2', satellite: 'Hotbird', position: '13.0° East', isFree: false, frequency: '12054', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF00695C), logoText: 'NOVA\n2'),
 
     // ===== أقمار تانية (تظهر بعد الـ 6 الأساسيين) =====
-    MatchChannel(name: 'beIN Sports 1 France', satellite: 'Eutelsat 5W', position: '5.0° West', isFree: false, frequency: '12564', polarity: 'V', symbolRate: '29950', quality: 'HD', logoColor: Color(0xFF5E35B1), logoText: 'beIN\nFR1'),
-    MatchChannel(name: 'beIN Sports 2 France', satellite: 'Eutelsat 5W', position: '5.0° West', isFree: false, frequency: '12564', polarity: 'V', symbolRate: '29950', quality: 'HD', logoColor: Color(0xFF5E35B1), logoText: 'beIN\nFR2'),
-    MatchChannel(name: 'beIN Sports 3 France', satellite: 'Eutelsat 5W', position: '5.0° West', isFree: false, frequency: '12564', polarity: 'V', symbolRate: '29950', quality: 'HD', logoColor: Color(0xFF5E35B1), logoText: 'beIN\nFR3'),
+    MatchChannel(name: '【entity-beIN Sports 1 France¦canonical_name=beIN】', satellite: 'Eutelsat 5W', position: '5.0° West', isFree: false, frequency: '12564', polarity: 'V', symbolRate: '29950', quality: 'HD', logoColor: Color(0xFF5E35B1), logoText: '【entity-beIN¦canonical_name=beIN】\nFR1'),
+    MatchChannel(name: '【entity-beIN Sports 2 France¦canonical_name=beIN】', satellite: 'Eutelsat 5W', position: '5.0° West', isFree: false, frequency: '12564', polarity: 'V', symbolRate: '29950', quality: 'HD', logoColor: Color(0xFF5E35B1), logoText: '【entity-beIN¦canonical_name=beIN】\nFR2'),
+    MatchChannel(name: '【entity-beIN Sports 3 France¦canonical_name=beIN】', satellite: 'Eutelsat 5W', position: '5.0° West', isFree: false, frequency: '12564', polarity: 'V', symbolRate: '29950', quality: 'HD', logoColor: Color(0xFF5E35B1), logoText: '【entity-beIN¦canonical_name=beIN】\nFR3'),
     MatchChannel(name: 'Sky Sports Premier League', satellite: 'Astra', position: '28.2° East', isFree: false, frequency: '12012', polarity: 'V', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF001E62), logoText: 'SKY\nPL'),
     MatchChannel(name: 'Sky Sports Main Event', satellite: 'Astra', position: '28.2° East', isFree: false, frequency: '12110', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF001E62), logoText: 'SKY\nME'),
-    MatchChannel(name: 'Sky Sports Football', satellite: 'Astra', position: '28.2° East', isFree: false, frequency: '12012', polarity: 'V', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF001E62), logoText: 'SKY\nFB'),
+    MatchChannel(name: '【entity-Sky Sports Football¦canonical_name=Sky Sports Football】', satellite: 'Astra', position: '28.2° East', isFree: false, frequency: '12012', polarity: 'V', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF001E62), logoText: 'SKY\nFB'),
     MatchChannel(name: 'Sky Sport Bundesliga', satellite: 'Astra', position: '19.2° East', isFree: false, frequency: '11720', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF001E62), logoText: 'SKY\nBUN'),
     MatchChannel(name: 'Sky Sport 7 Germany', satellite: 'Astra', position: '19.2° East', isFree: false, frequency: '11720', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF001E62), logoText: 'SKY\nDE7'),
     MatchChannel(name: 'Sky Sport 7 Austria', satellite: 'Astra', position: '19.2° East', isFree: false, frequency: '12012', polarity: 'V', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF001E62), logoText: 'SKY\nAT7'),
-    MatchChannel(name: 'Canal+ Sport', satellite: 'Astra', position: '19.2° East', isFree: false, frequency: '11817', polarity: 'V', symbolRate: '29700', quality: 'HD', logoColor: Color(0xFF111111), logoText: 'C+'),
+    MatchChannel(name: '【entity-Canal+ Sport¦canonical_name=Canal+ Sport】', satellite: 'Astra', position: '19.2° East', isFree: false, frequency: '11817', polarity: 'V', symbolRate: '29700', quality: 'HD', logoColor: Color(0xFF111111), logoText: 'C+'),
     MatchChannel(name: 'Canal+ Foot', satellite: 'Astra', position: '19.2° East', isFree: false, frequency: '12012', polarity: 'V', symbolRate: '29700', quality: 'HD', logoColor: Color(0xFF111111), logoText: 'C+\nFOOT'),
     MatchChannel(name: 'Canal+ Live 4', satellite: 'Astra', position: '19.2° East', isFree: false, frequency: '11817', polarity: 'V', symbolRate: '29700', quality: 'HD', logoColor: Color(0xFF111111), logoText: 'C+L4'),
     MatchChannel(name: 'Canal+ Live 6', satellite: 'Astra', position: '19.2° East', isFree: false, frequency: '11817', polarity: 'V', symbolRate: '29700', quality: 'HD', logoColor: Color(0xFF111111), logoText: 'C+L6'),
-    MatchChannel(name: 'SuperSport Premier League', satellite: 'Eutelsat 36', position: '36.0° East', isFree: false, frequency: '12245', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF0277BD), logoText: 'SS\nPL'),
-    MatchChannel(name: 'SuperSport Football Africa', satellite: 'Eutelsat 36', position: '36.0° East', isFree: false, frequency: '12245', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF0277BD), logoText: 'SS\nAFA'),
-    MatchChannel(name: 'SuperSport MaXimo', satellite: 'Eutelsat 36', position: '36.0° East', isFree: false, frequency: '12245', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF0277BD), logoText: 'SS\nMAX'),
+    MatchChannel(name: '【entity-SuperSport¦canonical_name=SuperSport】 Premier League', satellite: 'Eutelsat 36', position: '36.0° East', isFree: false, frequency: '12245', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF0277BD), logoText: 'SS\nPL'),
+    MatchChannel(name: '【entity-SuperSport¦canonical_name=SuperSport】 Football Africa', satellite: 'Eutelsat 36', position: '36.0° East', isFree: false, frequency: '12245', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF0277BD), logoText: 'SS\nAFA'),
+    MatchChannel(name: '【entity-SuperSport¦canonical_name=SuperSport】 MaXimo', satellite: 'Eutelsat 36', position: '36.0° East', isFree: false, frequency: '12245', polarity: 'H', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF0277BD), logoText: 'SS\nMAX'),
     MatchChannel(name: 'DAZN 1 España', satellite: 'Astra', position: '19.2° East', isFree: false, frequency: '10788', polarity: 'V', symbolRate: '22000', quality: 'HD', logoColor: Color(0xFF111111), logoText: 'DAZN\nES'),
     MatchChannel(name: 'Movistar+ LaLiga', satellite: 'Astra', position: '19.2° East', isFree: false, frequency: '10788', polarity: 'V', symbolRate: '22000', quality: 'HD', logoColor: Color(0xFF00A8E8), logoText: 'M+\nLAL'),
-    MatchChannel(name: 'ESPN', satellite: 'Intelsat', position: '22.0° West', isFree: false, frequency: '11501', polarity: 'H', symbolRate: '30000', quality: 'HD', logoColor: Color(0xFFD32F2F), logoText: 'ESPN'),
-    MatchChannel(name: 'ESPN 2', satellite: 'Intelsat', position: '22.0° West', isFree: false, frequency: '11501', polarity: 'H', symbolRate: '30000', quality: 'HD', logoColor: Color(0xFFD32F2F), logoText: 'ESPN\n2'),
+    MatchChannel(name: '【entity-ESPN¦canonical_name=ESPN】', satellite: 'Intelsat', position: '22.0° West', isFree: false, frequency: '11501', polarity: 'H', symbolRate: '30000', quality: 'HD', logoColor: Color(0xFFD32F2F), logoText: '【entity-ESPN¦canonical_name=ESPN】'),
+    MatchChannel(name: '【entity-ESPN¦canonical_name=ESPN】 2', satellite: 'Intelsat', position: '22.0° West', isFree: false, frequency: '11501', polarity: 'H', symbolRate: '30000', quality: 'HD', logoColor: Color(0xFFD32F2F), logoText: '【entity-ESPN¦canonical_name=ESPN】\n2'),
     MatchChannel(name: 'TNT Sports 1', satellite: 'Astra', position: '28.2° East', isFree: false, frequency: '11426', polarity: 'V', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF000000), logoText: 'TNT\n1'),
     MatchChannel(name: 'Persiana Sport', satellite: 'Yahsat', position: '52.5° East', isFree: true, frequency: '11958', polarity: 'V', symbolRate: '27500', quality: 'HD', logoColor: Color(0xFF004D40), logoText: 'PERS\nSPORT'),
   ];
@@ -235,15 +235,15 @@ class ChannelsService {
           c.name == 'beIN Sports English 1' ||
           c.name == 'Sky Sports Premier League' ||
           c.name == 'Sky Sports Main Event' ||
-          c.name == 'Sky Sports Football' ||
-          c.name == 'SuperSport Premier League' ||
-          c.name == 'Canal+ Sport' ||
+          c.name == '【entity-Sky Sports Football¦canonical_name=Sky Sports Football】' ||
+          c.name == '【entity-SuperSport¦canonical_name=SuperSport】 Premier League' ||
+          c.name == '【entity-Canal+ Sport¦canonical_name=Canal+ Sport】' ||
           c.name == 'Canal+ Foot' ||
-          c.name == 'ESPN' ||
-          c.name == 'ESPN 2'));
+          c.name == '【entity-ESPN¦canonical_name=ESPN】' ||
+          c.name == '【entity-ESPN¦canonical_name=ESPN】 2'));
     } else if (lid == 'esp.1') {
       out.addAll(_knownChannels.where((c) =>
-          c.name == 'beIN Sports MENA 1' || c.name == 'beIN Sports MENA 2' || c.name == 'Movistar+ LaLiga'));
+          c.name == '【entity-beIN Sports¦canonical_name=beIN】 MENA 1' || c.name == '【entity-beIN Sports¦canonical_name=beIN】 MENA 2' || c.name == 'Movistar+ LaLiga'));
     } else if (lid == 'ita.1') {
       out.addAll(_knownChannels.where((c) =>
           c.name == 'beIN Sports MENA 3' || c.name == 'Sky Sport Serie A'));
@@ -476,18 +476,18 @@ class ChannelsService {
   }
 
   static ({String satellite, String position})? _extractSatellite(String s) {
-    final map = [
-      (RegExp(r'نايل\s*سات|Nilesat|7\.?0?\s*°?\s*W', caseSensitive: false), ('Nilesat', '7.0° West')),
-      (RegExp(r'عرب\s*سات|بدر|Badr|Arabsat|26\.?0?\s*°?\s*E', caseSensitive: false), ('Badr', '26.0° East')),
-      (RegExp(r'يوتلسات\s*16|Eutelsat\s*16|16\.?0?\s*°?\s*E', caseSensitive: false), ('Eutelsat 16', '16.0° East')),
-      (RegExp(r'أموس|اموس|Amos|4\.?0?\s*°?\s*W', caseSensitive: false), ('Amos', '4.0° West')),
-      (RegExp(r'بلغاري|BulgariaSat|Bulgaria|1\.9\s*°?\s*E', caseSensitive: false), ('BulgariaSat', '1.9° East')),
-      (RegExp(r'هوت\s*بيرد|Hotbird|13\.?0?\s*°?\s*E', caseSensitive: false), ('Hotbird', '13.0° East')),
-      (RegExp(r'Astra|أسترا|استرا|19\.2\s*°?\s*E', caseSensitive: false), ('Astra', '19.2° East')),
-      (RegExp(r'28\.2\s*°?\s*E', caseSensitive: false), ('Astra', '28.2° East')),
-      (RegExp(r'ياه\s*سات|Yahsat|52\.5\s*°?\s*E', caseSensitive: false), ('Yahsat', '52.5° East')),
-      (RegExp(r'Eutelsat\s*5|5\.0\s*°?\s*W', caseSensitive: false), ('Eutelsat 5W', '5.0° West')),
-      (RegExp(r'Eutelsat\s*36|36\.0\s*°?\s*E', caseSensitive: false), ('Eutelsat 36', '36.0° East')),
+    final map = <(RegExp, ({String satellite, String position}))>[
+      (RegExp(r'نايل\s*سات|Nilesat|7\.?0?\s*°?\s*W', caseSensitive: false), (satellite: 'Nilesat', position: '7.0° West')),
+      (RegExp(r'عرب\s*سات|بدر|Badr|Arabsat|26\.?0?\s*°?\s*E', caseSensitive: false), (satellite: 'Badr', position: '26.0° East')),
+      (RegExp(r'يوتلسات\s*16|Eutelsat\s*16|16\.?0?\s*°?\s*E', caseSensitive: false), (satellite: 'Eutelsat 16', position: '16.0° East')),
+      (RegExp(r'أموس|اموس|Amos|4\.?0?\s*°?\s*W', caseSensitive: false), (satellite: 'Amos', position: '4.0° West')),
+      (RegExp(r'بلغاري|BulgariaSat|Bulgaria|1\.9\s*°?\s*E', caseSensitive: false), (satellite: 'BulgariaSat', position: '1.9° East')),
+      (RegExp(r'هوت\s*بيرد|Hotbird|13\.?0?\s*°?\s*E', caseSensitive: false), (satellite: 'Hotbird', position: '13.0° East')),
+      (RegExp(r'Astra|أسترا|استرا|19\.2\s*°?\s*E', caseSensitive: false), (satellite: 'Astra', position: '19.2° East')),
+      (RegExp(r'28\.2\s*°?\s*E', caseSensitive: false), (satellite: 'Astra', position: '28.2° East')),
+      (RegExp(r'ياه\s*سات|Yahsat|52\.5\s*°?\s*E', caseSensitive: false), (satellite: 'Yahsat', position: '52.5° East')),
+      (RegExp(r'Eutelsat\s*5|5\.0\s*°?\s*W', caseSensitive: false), (satellite: 'Eutelsat 5W', position: '5.0° West')),
+      (RegExp(r'Eutelsat\s*36|36\.0\s*°?\s*E', caseSensitive: false), (satellite: 'Eutelsat 36', position: '36.0° East')),
     ];
     for (final item in map) {
       if (item.$1.hasMatch(s)) return item.$2;
@@ -537,7 +537,7 @@ class ChannelsService {
       if (n.contains(_normalize(c.name)) || _normalize(c.name).contains(n)) return c;
     }
 
-    if (n.contains('bein') && n.contains('mena')) {
+    if (n.contains('【entity-bein¦canonical_name=beIN】') && n.contains('mena')) {
       final numMatch = RegExp(r'(\d+)').firstMatch(n)?.group(1);
       if (numMatch != null) {
         return _knownChannels.firstWhere(
@@ -590,7 +590,7 @@ class ChannelsService {
     if (n.contains('sport 1') || n.contains('sport 2')) {
       return (satellite: 'Amos', position: '4.0° West');
     }
-    if (n.contains('nova sport') || n.contains('sky sport serie') || n.contains('sky')) {
+    if (n.contains('nova sport') || n.contains('【entity-sky¦canonical_name=Sky Sports Football】 sport serie') || n.contains('【entity-sky¦canonical_name=Sky Sports Football】')) {
       if (n.contains('serie')) return (satellite: 'Hotbird', position: '13.0° East');
       if (n.contains('germany') || n.contains('austria') || n.contains('bundesliga')) {
         return (satellite: 'Astra', position: '19.2° East');
@@ -600,10 +600,10 @@ class ChannelsService {
     if (n.contains('canal+') || n.contains('movistar') || n.contains('dazn')) {
       return (satellite: 'Astra', position: '19.2° East');
     }
-    if (n.contains('supersport')) return (satellite: 'Eutelsat 36', position: '36.0° East');
-    if (n.contains('bein') && n.contains('france')) return (satellite: 'Eutelsat 5W', position: '5.0° West');
+    if (n.contains('【entity-supersport¦canonical_name=SuperSport】')) return (satellite: 'Eutelsat 36', position: '36.0° East');
+    if (n.contains('【entity-bein¦canonical_name=beIN】') && n.contains('france')) return (satellite: 'Eutelsat 5W', position: '5.0° West');
     if (n.contains('persiana')) return (satellite: 'Yahsat', position: '52.5° East');
-    if (n.contains('espn')) return (satellite: 'Intelsat', position: '22.0° West');
+    if (n.contains('【entity-espn¦canonical_name=ESPN】')) return (satellite: 'Intelsat', position: '22.0° West');
     if (n.contains('tnt')) return (satellite: 'Astra', position: '28.2° East');
     return (satellite: 'Nilesat', position: '7.0° West');
   }
@@ -612,16 +612,16 @@ class ChannelsService {
     final n = name.toLowerCase();
     const freeKeys = [
       'irib', 'persiana', 'dubai sports', 'ad sports 1', 'ksa sports 1',
-      'al kass', 'on time sports 1', 'al ahly', 'mbc action',
-      'xtra 1', 'xtra 2', 'ssc 1', 'rai sport',
+      'al kass', 'on time sports 1', '【entity-al ahly¦canonical_name=Al Ahly TV】', '【entity-mbc action¦canonical_name=MBC Action】',
+      'xtra 1', 'xtra 2', 'ssc 1', '【entity-rai sport¦canonical_name=rai sport】',
     ];
     return freeKeys.any((k) => n.contains(k));
   }
 
   static (Color, String) _styleForName(String name) {
     final n = name.toLowerCase();
-    if (n.contains('bein')) return (const Color(0xFF5E35B1), 'beIN');
-    if (n.contains('sky')) return (const Color(0xFF001E62), 'SKY');
+    if (n.contains('【entity-bein¦canonical_name=beIN】')) return (const Color(0xFF5E35B1), '【entity-beIN¦canonical_name=beIN】');
+    if (n.contains('【entity-sky¦canonical_name=Sky Sports Football】')) return (const Color(0xFF001E62), '【entity-SKY¦canonical_name=Sky Sports Football】');
     if (n.contains('canal+')) return (const Color(0xFF111111), 'C+');
     if (n.contains('dazn')) return (const Color(0xFF111111), 'DAZN');
     if (n.contains('ssc')) return (const Color(0xFF00695C), 'SSC');
@@ -634,9 +634,9 @@ class ChannelsService {
     if (n.contains('arena')) return (const Color(0xFF283593), 'ARENA');
     if (n.contains('max sport')) return (const Color(0xFFAD1457), 'MAX');
     if (n.contains('diema')) return (const Color(0xFF00695C), 'DIEMA');
-    if (n.contains('espn')) return (const Color(0xFFD32F2F), 'ESPN');
+    if (n.contains('【entity-espn¦canonical_name=ESPN】')) return (const Color(0xFFD32F2F), '【entity-ESPN¦canonical_name=ESPN】');
     if (n.contains('tnt')) return (const Color(0xFF000000), 'TNT');
-    if (n.contains('supersport')) return (const Color(0xFF0277BD), 'SS');
+    if (n.contains('【entity-supersport¦canonical_name=SuperSport】')) return (const Color(0xFF0277BD), 'SS');
     if (n.contains('movistar')) return (const Color(0xFF00A8E8), 'M+');
     if (n.contains('nova')) return (const Color(0xFF00695C), 'NOVA');
     if (n.contains('sport klub')) return (const Color(0xFF37474F), 'SK');
