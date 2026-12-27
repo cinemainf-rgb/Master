@@ -8,6 +8,7 @@ class EspnService {
   static const _base = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
 
   static const List<Map<String, String>> leagues = [
+    // أوروبا الكبرى
     {'id': 'eng.1', 'ar': 'الدوري الإنجليزي', 'en': 'Premier League'},
     {'id': 'esp.1', 'ar': 'الدوري الإسباني', 'en': 'La Liga'},
     {'id': 'ita.1', 'ar': 'الدوري الإيطالي', 'en': 'Serie A'},
@@ -16,16 +17,53 @@ class EspnService {
     {'id': 'ned.1', 'ar': 'الدوري الهولندي', 'en': 'Eredivisie'},
     {'id': 'por.1', 'ar': 'الدوري البرتغالي', 'en': 'Primeira Liga'},
     {'id': 'tur.1', 'ar': 'الدوري التركي', 'en': 'Süper Lig'},
+    {'id': 'bel.1', 'ar': 'الدوري البلجيكي', 'en': 'Belgian Pro League'},
+    {'id': 'sco.1', 'ar': 'الدوري الاسكتلندي', 'en': 'Scottish Premiership'},
+    {'id': 'eng.2', 'ar': 'دوري البطولة الإنجليزية', 'en': 'Championship'},
+
+    // بطولات أوروبا
     {'id': 'uefa.champions', 'ar': 'دوري أبطال أوروبا', 'en': 'UEFA Champions League'},
     {'id': 'uefa.europa', 'ar': 'الدوري الأوروبي', 'en': 'UEFA Europa League'},
-    {'id': 'eng.2', 'ar': 'دوري البطولة الإنجليزية', 'en': 'Championship'},
-    {'id': 'eng.fa', 'ar': 'كأس الاتحاد الإنجليزي', 'en': 'FA Cup'},
+    {'id': 'uefa.europa.conf', 'ar': 'دوري المؤتمر الأوروبي', 'en': 'UEFA Conference League'},
+    {'id': 'uefa.super_cup', 'ar': 'كأس السوبر الأوروبي', 'en': 'UEFA Super Cup'},
+
+    // كؤوس أوروبا
+    {'id': 'eng.fa', 'ar': 'كأس الاتحاد الإنجليزي', 'en': '【entity-FA Cup¦canonical_name=FA Cup】'},
     {'id': 'eng.league_cup', 'ar': 'كأس الرابطة الإنجليزية', 'en': 'EFL Cup'},
+    {'id': 'esp.copa_del_rey', 'ar': 'كأس ملك إسبانيا', 'en': 'Copa del Rey'},
+    {'id': 'ita.coppa_italia', 'ar': 'كأس إيطاليا', 'en': 'Coppa Italia'},
+    {'id': 'ger.dfb_pokal', 'ar': 'كأس ألمانيا', 'en': 'DFB Pokal'},
+    {'id': 'fra.coupe_de_france', 'ar': 'كأس فرنسا', 'en': 'Coupe de France'},
+
+    // عربي وأفريقي
+    {'id': 'egy.1', 'ar': 'الدوري المصري', 'en': 'Egyptian Premier League'},
+    {'id': 'mar.1', 'ar': 'الدوري المغربي', 'en': 'Botola Pro'},
+    {'id': 'tun.1', 'ar': 'الدوري التونسي', 'en': 'Tunisian Ligue 1'},
+    {'id': 'alg.1', 'ar': 'الدوري الجزائري', 'en': 'Algerian Ligue 1'},
+    {'id': 'ksa.1', 'ar': 'الدوري السعودي', 'en': 'Saudi Pro League'},
+    {'id': 'caf.champions', 'ar': 'دوري أبطال أفريقيا', 'en': 'CAF Champions League'},
+    {'id': 'caf.confed', 'ar': 'كأس الكونفدرالية', 'en': 'CAF Confederation Cup'},
+
+    // آسيا
+    {'id': 'afc.champions', 'ar': 'دوري أبطال آسيا', 'en': 'AFC Champions League'},
+
+    // أمريكا الجنوبية
+    {'id': 'bra.1', 'ar': 'الدوري البرازيلي', 'en': 'Brasileirão'},
+    {'id': 'arg.1', 'ar': 'الدوري الأرجنتيني', 'en': 'Argentine Primera'},
+    {'id': 'conmebol.libertadores', 'ar': 'كوبا ليبرتادوريس', 'en': '【entity-Copa Libertadores¦canonical_name=Copa Libertadores】'},
+    {'id': 'conmebol.sudamericana', 'ar': 'كوبا سودأمريكانا', 'en': '【entity-Copa Sudamericana¦canonical_name=Copa Sudamericana】'},
+
+    // منتخبات وودي
+    {'id': 'fifa.world', 'ar': 'كأس العالم', 'en': '【entity-FIFA World Cup¦canonical_name=FIFA World Cup】'},
+    {'id': 'uefa.euro', 'ar': 'يورو', 'en': '【entity-UEFA Euro¦canonical_name=UEFA Euro】'},
+    {'id': 'caf.nations', 'ar': 'كأس أمم أفريقيا', 'en': 'Africa Cup of Nations'},
+    {'id': 'fifa.friendly', 'ar': 'مباريات ودية دولية', 'en': 'International Friendly'},
+    {'id': 'club.friendly', 'ar': 'مباريات ودية أندية', 'en': 'Club Friendly'},
   ];
 
   static Future<List<LiveMatch>> fetchMatchesForDate(DateTime date) async {
     final ymd = DateFormat('yyyyMMdd').format(date);
-    final cacheKey = 'espn_matches_$ymd';
+    final cacheKey = 'espn_matches_v2_$ymd';
 
     try {
       final results = await Future.wait(leagues.map((lg) => _fetchLeague(lg, ymd)));
@@ -138,7 +176,6 @@ class EspnService {
         final roster = rMap['roster'] as List? ?? [];
         final players = <LineupPlayer>[];
 
-        // نجيب الأساسيين، ولو مفيش starter ناخد أول 11
         List<dynamic> starters = roster.where((p) => p['starter'] == true).toList();
         if (starters.isEmpty && roster.isNotEmpty) {
           starters = roster.take(11).toList();
