@@ -69,7 +69,7 @@ class _MatchesScreenState extends State<MatchesScreen>
       today.add(const Duration(days: 2)),
     ];
     final results = await Future.wait(
-      dates.map((d) => 【entity-EspnService¦canonical_name=ESPN】.fetchMatchesForDate(d)),
+      dates.map((d) => MatchesApiService.fetchMatchesForDate(d)),
     );
     for (int i = 0; i < results.length; i++) {
       final matches = results[i];
@@ -228,7 +228,7 @@ class _MatchesScreenState extends State<MatchesScreen>
       );
 
   Future<void> _openDetails(LiveMatch match) async {
-    final detailed = await 【entity-EspnService¦canonical_name=ESPN】.fetchDetails(match);
+    final detailed = await MatchesApiService.fetchDetails(match);
     if (!mounted) return;
     Navigator.push(
       context,
