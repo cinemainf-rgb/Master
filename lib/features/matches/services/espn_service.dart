@@ -7,7 +7,6 @@ import '../models/match_models.dart';
 class EspnService {
   static const _base = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
 
-  /// الدوريات المدعومة — تقدر تزود عليها بسهولة
   static const List<Map<String, String>> leagues = [
     {'id': 'eng.1', 'ar': 'الدوري الإنجليزي', 'en': 'Premier League'},
     {'id': 'esp.1', 'ar': 'الدوري الإسباني', 'en': 'La Liga'},
@@ -20,6 +19,8 @@ class EspnService {
     {'id': 'uefa.champions', 'ar': 'دوري أبطال أوروبا', 'en': 'UEFA Champions League'},
     {'id': 'uefa.europa', 'ar': 'الدوري الأوروبي', 'en': 'UEFA Europa League'},
     {'id': 'eng.2', 'ar': 'دوري البطولة الإنجليزية', 'en': 'Championship'},
+    {'id': 'eng.fa', 'ar': 'كأس الاتحاد الإنجليزي', 'en': 'FA Cup'},
+    {'id': 'eng.league_cup', 'ar': 'كأس الرابطة الإنجليزية', 'en': 'EFL Cup'},
   ];
 
   static Future<List<LiveMatch>> fetchMatchesForDate(DateTime date) async {
@@ -32,12 +33,10 @@ class EspnService {
       for (final list in results) all.addAll(list);
       all.sort((a, b) => a.kickoff.compareTo(b.kickoff));
 
-      // Cache
       final box = Hive.box('matches_cache');
       await box.put(cacheKey, jsonEncode(all.map(_toJson).toList()));
       return all;
-    } catch (e) {
-      // Fallback: cache
+    } catch (_) {
       final box = Hive.box('matches_cache');
       final raw = box.get(cacheKey);
       if (raw != null) {
@@ -51,12 +50,16 @@ class EspnService {
   }
 
   static Future<List<LiveMatch>> _fetchLeague(Map<String, String> league, String ymd) async {
-    final url = Uri.parse('$_base/${league['id']}/scoreboard?dates=$ymd');
-    final res = await http.get(url).timeout(const Duration(seconds: 12));
-    if (res.statusCode != 200) return [];
-    final data = jsonDecode(res.body);
-    final events = (data['events'] as List?) ?? [];
-    return events.map((e) => _parseEvent(e as Map<String, dynamic>, league)).toList();
+    try {
+      final url = Uri.parse('$_base/${league['id']}/scoreboard?dates=$ymd');
+      final res = await http.get(url).timeout(const Duration(seconds: 12));
+      if (res.statusCode != 200) return [];
+      final data = jsonDecode(res.body);
+      final events = (data['events'] as List?) ?? [];
+      return events.map((e) => _parseEvent(e as Map<String, dynamic>, league)).toList();
+    } catch (_) {
+      return [];
+    }
   }
 
   static LiveMatch _parseEvent(Map<String, dynamic> e, Map<String, String> league) {
@@ -102,7 +105,7 @@ class EspnService {
       id: e['id'].toString(),
       leagueId: league['id']!,
       leagueName: league['en']!,
-      leagueLogo: '', // نحطها لاحقاً من ثابت
+      leagueLogo: '',
       homeTeam: home['team']['displayName'] ?? '',
       awayTeam: away['team']['displayName'] ?? '',
       homeLogo: home['team']['logo']?.toString(),
@@ -118,7 +121,6 @@ class EspnService {
     );
   }
 
-  /// يجيب تفاصيل الماتش (التشكيل الأساسي)
   static Future<LiveMatch> fetchDetails(LiveMatch match) async {
     try {
       final url = Uri.parse('$_base/${match.leagueId}/summary?event=${match.id}');
@@ -133,27 +135,45 @@ class EspnService {
         final rMap = r as Map<String, dynamic>;
         final teamName = rMap['team']?['displayName']?.toString() ?? '';
         final formation = rMap['formation']?.toString();
-        final players = <LineupPlayer>[];
         final roster = rMap['roster'] as List? ?? [];
+        final players = <LineupPlayer>[];
 
-        for (final p in roster) {
+        // نجيب الأساسيين، ولو مفيش starter ناخد أول 11
+        List<dynamic> starters = roster.where((p) => p['starter'] == true).toList();
+        if (starters.isEmpty && roster.isNotEmpty) {
+          starters = roster.take(11).toList();
+        }
+
+        for (final p in starters) {
           final pMap = p as Map<String, dynamic>;
-          final starter = pMap['starter'] == true;
-          if (!starter) continue;
-          final pos = (pMap['position']?['abbreviation'] ?? 'M').toString();
+          final posMap = pMap['position'];
+          String posAbbr = '';
+          String posName = '';
+          if (posMap is Map) {
+            posAbbr = (posMap['abbreviation'] ?? '').toString().toUpperCase();
+            posName = (posMap['name'] ?? '').toString().toLowerCase();
+          }
+          final isGk = posAbbr == 'G' || posAbbr == 'GK' || posName.contains('goalkeeper');
+          final isDef = posAbbr == 'D' || posAbbr == 'DF' || posName.contains('defender') || posName.contains('back');
+          final isMid = posAbbr == 'M' || posAbbr == 'MF' || posName.contains('midfielder');
+          final isFwd = posAbbr == 'F' || posAbbr == 'FW' || posAbbr == 'ST' || posName.contains('forward') || posName.contains('striker') || posName.contains('winger');
+
+          final normalizedPos = isGk ? 'G' : (isDef ? 'D' : (isMid ? 'M' : (isFwd ? 'F' : 'M')));
+
           final name = pMap['athlete']?['displayName']?.toString() ?? '';
           final number = pMap['athlete']?['jersey']?.toString();
+          if (name.isEmpty) continue;
+
           players.add(LineupPlayer(
             name: name,
             number: number,
-            position: pos,
+            position: normalizedPos,
             x: 0.5,
             y: 0.5,
-            isGoalkeeper: pos == 'G',
+            isGoalkeeper: isGk,
           ));
         }
 
-        // توزيع اللاعبين على الملعب حسب الخطة
         final positioned = _distributePlayers(players, formation);
         final teamLineup = TeamLineup(teamName: teamName, formation: formation, players: positioned);
 
@@ -174,19 +194,13 @@ class EspnService {
     }
   }
 
-  /// توزيع اللاعبين على الملعب بالخطة (4-3-3 / 4-2-3-1 / ...)
   static List<LineupPlayer> _distributePlayers(List<LineupPlayer> players, String? formation) {
     final gk = players.where((p) => p.isGoalkeeper).toList();
-    final defs = players.where((p) => p.position == 'D').toList();
-    final mids = players.where((p) => p.position == 'M').toList();
-    final fwds = players.where((p) => p.position == 'F').toList();
+    final defs = players.where((p) => !p.isGoalkeeper && p.position == 'D').toList();
+    final mids = players.where((p) => !p.isGoalkeeper && p.position == 'M').toList();
+    final fwds = players.where((p) => !p.isGoalkeeper && p.position == 'F').toList();
 
     final out = <LineupPlayer>[];
-
-    // GK
-    for (final p in gk) {
-      out.add(LineupPlayer(name: p.name, number: p.number, position: p.position, x: 0.5, y: 0.92, isGoalkeeper: true));
-    }
 
     double spread(int i, int count) {
       if (count <= 1) return 0.5;
@@ -195,13 +209,18 @@ class EspnService {
       return start + (end - start) * i / (count - 1);
     }
 
+    if (gk.isNotEmpty) {
+      final p = gk.first;
+      out.add(LineupPlayer(name: p.name, number: p.number, position: p.position, x: 0.5, y: 0.90, isGoalkeeper: true));
+    }
+
     for (int i = 0; i < defs.length; i++) {
       final p = defs[i];
-      out.add(LineupPlayer(name: p.name, number: p.number, position: p.position, x: spread(i, defs.length), y: 0.75));
+      out.add(LineupPlayer(name: p.name, number: p.number, position: p.position, x: spread(i, defs.length), y: 0.73));
     }
     for (int i = 0; i < mids.length; i++) {
       final p = mids[i];
-      out.add(LineupPlayer(name: p.name, number: p.number, position: p.position, x: spread(i, mids.length), y: 0.52));
+      out.add(LineupPlayer(name: p.name, number: p.number, position: p.position, x: spread(i, mids.length), y: 0.50));
     }
     for (int i = 0; i < fwds.length; i++) {
       final p = fwds[i];
@@ -210,7 +229,6 @@ class EspnService {
     return out;
   }
 
-  // ===== JSON Helpers للكاش =====
   static Map<String, dynamic> _toJson(LiveMatch m) => {
     'id': m.id, 'leagueId': m.leagueId, 'leagueName': m.leagueName,
     'home': m.homeTeam, 'away': m.awayTeam,
