@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:hive/hive.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/services/db_service.dart';
 import '../../core/services/language_service.dart';
 import '../../core/services/theme_service.dart';
 import 'models/match_models.dart';
@@ -13,7 +15,8 @@ class MatchesScreen extends StatefulWidget {
   State<MatchesScreen> createState() => _MatchesScreenState();
 }
 
-class _MatchesScreenState extends State<MatchesScreen> with SingleTickerProviderStateMixin {
+class _MatchesScreenState extends State<MatchesScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _dayTabs;
   final Map<int, List<LiveMatch>> _matches = {};
   bool _loading = true;
@@ -22,7 +25,27 @@ class _MatchesScreenState extends State<MatchesScreen> with SingleTickerProvider
   void initState() {
     super.initState();
     _dayTabs = TabController(length: 3, vsync: this);
+    _cleanLegacyCache();
     _loadAll();
+  }
+
+  /// تنظيف الكاش القديم (قبل v2) عشان البيانات الوهمية متفضلش محفوظة
+  Future<void> _cleanLegacyCache() async {
+    try {
+      // تنظيف كاش القنوات القديم (كان اسمه channels_<id>)
+      if (Hive.isBoxOpen('channels_cache')) {
+        final box = Hive.box('channels_cache');
+        final legacyKeys = box.keys
+            .where((k) => !k.toString().startsWith('channels_v2_'))
+            .toList();
+        for (final k in legacyKeys) {
+          await box.delete(k);
+        }
+      }
+
+      // تنظيف كاش المباريات القديم (أقدم من 7 أيام)
+      await DbService.clearOldMatchesCache();
+    } catch (_) {}
   }
 
   Future<void> _loadAll() async {
@@ -38,7 +61,7 @@ class _MatchesScreenState extends State<MatchesScreen> with SingleTickerProvider
       dates.map((d) => EspnService.fetchMatchesForDate(d)),
     );
 
-    // نجيب القنوات لكل ماتش (بالتوازي)
+    // نجيب القنوات لكل ماتش بالتوازي
     for (int i = 0; i < results.length; i++) {
       final matches = results[i];
       final withChannels = await Future.wait(matches.map((m) async {
@@ -59,7 +82,6 @@ class _MatchesScreenState extends State<MatchesScreen> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeService.isDark.value;
     final bg = ThemeService.bg(context);
     final textColor = ThemeService.text(context);
 
@@ -74,9 +96,12 @@ class _MatchesScreenState extends State<MatchesScreen> with SingleTickerProvider
               child: Row(
                 children: [
                   Container(
-                    width: 40, height: 40,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [AppColors.primary, AppColors.primaryDark]),
+                      gradient: const LinearGradient(
+                        colors: [AppColors.primary, AppColors.primaryDark],
+                      ),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(Icons.sports_soccer, color: Colors.white, size: 22),
@@ -86,18 +111,25 @@ class _MatchesScreenState extends State<MatchesScreen> with SingleTickerProvider
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        LanguageService.tr('مباريات اليوم', 'Today\'s Matches'),
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: textColor),
+                        LanguageService.tr('مباريات اليوم', "Today's Matches"),
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          color: textColor,
+                        ),
                       ),
                       Text(
                         LanguageService.tr('كل الدوريات والقنوات الناقلة', 'All leagues & channels'),
-                        style: TextStyle(fontSize: 11, color: ThemeService.textLight(context)),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: ThemeService.textLight(context),
+                        ),
                       ),
                     ],
                   ),
                   const Spacer(),
                   IconButton(
-                    icon: Icon(Icons.refresh_rounded, color: AppColors.primary),
+                    icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
                     onPressed: _loadAll,
                   ),
                 ],
@@ -134,7 +166,9 @@ class _MatchesScreenState extends State<MatchesScreen> with SingleTickerProvider
             // قائمة المباريات
             Expanded(
               child: _loading
-                  ? Center(child: CircularProgressIndicator(color: AppColors.primary))
+                  ? const Center(
+                      child: CircularProgressIndicator(color: AppColors.primary),
+                    )
                   : TabBarView(
                       controller: _dayTabs,
                       children: List.generate(3, (dayIdx) {
@@ -164,18 +198,22 @@ class _MatchesScreenState extends State<MatchesScreen> with SingleTickerProvider
   }
 
   Widget _emptyState(BuildContext context) => Center(
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(Icons.sports_soccer_outlined, size: 64, color: ThemeService.textLight(context).withOpacity(0.4)),
-        const SizedBox(height: 12),
-        Text(
-          LanguageService.tr('لا توجد مباريات في هذا اليوم', 'No matches on this day'),
-          style: TextStyle(color: ThemeService.textLight(context), fontSize: 14),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.sports_soccer_outlined,
+              size: 64,
+              color: ThemeService.textLight(context).withOpacity(0.4),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              LanguageService.tr('لا توجد مباريات في هذا اليوم', 'No matches on this day'),
+              style: TextStyle(color: ThemeService.textLight(context), fontSize: 14),
+            ),
+          ],
         ),
-      ],
-    ),
-  );
+      );
 
   Future<void> _openDetails(LiveMatch match) async {
     // نجيب التفاصيل (التشكيل) قبل ما نفتح
@@ -202,7 +240,8 @@ class _MatchCard extends StatelessWidget {
     final text = ThemeService.text(context);
     final textL = ThemeService.textLight(context);
 
-    final isLive = match.status == MatchStatus.live || match.status == MatchStatus.halftime;
+    final isLive =
+        match.status == MatchStatus.live || match.status == MatchStatus.halftime;
 
     return GestureDetector(
       onTap: onTap,
@@ -216,7 +255,8 @@ class _MatchCard extends StatelessWidget {
           boxShadow: [
             BoxShadow(
               color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
-              blurRadius: 10, offset: const Offset(0, 4),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
@@ -226,7 +266,8 @@ class _MatchCard extends StatelessWidget {
             Row(
               children: [
                 Container(
-                  width: 26, height: 26,
+                  width: 26,
+                  height: 26,
                   decoration: BoxDecoration(
                     color: AppColors.primary.withOpacity(0.15),
                     borderRadius: BorderRadius.circular(8),
@@ -244,20 +285,41 @@ class _MatchCard extends StatelessWidget {
                 if (isLive)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(color: Colors.red.shade700, borderRadius: BorderRadius.circular(10)),
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade700,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(width: 5, height: 5, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle)),
+                        Container(
+                          width: 5,
+                          height: 5,
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
                         const SizedBox(width: 4),
-                        Text("${match.minute ?? ''}", style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                        Text(
+                          "${match.minute ?? ''}",
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ],
                     ),
                   )
                 else
                   Text(
                     _formatTime(match.kickoff),
-                    style: TextStyle(fontSize: 12, color: textL, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: textL,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
               ],
             ),
@@ -277,7 +339,11 @@ class _MatchCard extends StatelessWidget {
                     match.status == MatchStatus.scheduled
                         ? '- : -'
                         : '${match.homeScore} : ${match.awayScore}',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: text),
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                      color: text,
+                    ),
                   ),
                 ),
                 Expanded(child: _teamCol(match.awayTeam, match.awayLogo, text, textL)),
@@ -301,7 +367,11 @@ class _MatchCard extends StatelessWidget {
                     Flexible(
                       child: Text(
                         match.goals.map((g) => "${g.scorer} ${g.minute}").join(' • '),
-                        style: TextStyle(fontSize: 10, color: text, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: text,
+                          fontWeight: FontWeight.w600,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -322,8 +392,14 @@ class _MatchCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       match.channels.map((c) => c.name).take(2).join(' • ') +
-                          (match.channels.length > 2 ? " +${match.channels.length - 2}" : ''),
-                      style: TextStyle(fontSize: 11, color: text, fontWeight: FontWeight.w600),
+                          (match.channels.length > 2
+                              ? " +${match.channels.length - 2}"
+                              : ''),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: text,
+                        fontWeight: FontWeight.w600,
+                      ),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -343,7 +419,8 @@ class _MatchCard extends StatelessWidget {
                         fontSize: 9,
                         fontWeight: FontWeight.bold,
                         color: match.channels.any((c) => c.isFree)
-                            ? AppColors.success : AppColors.warning,
+                            ? AppColors.success
+                            : AppColors.warning,
                       ),
                     ),
                   ),
@@ -360,7 +437,13 @@ class _MatchCard extends StatelessWidget {
     return Column(
       children: [
         if (logo != null && logo.isNotEmpty)
-          Image.network(logo, width: 34, height: 34, errorBuilder: (_, __, ___) => const Icon(Icons.shield, size: 30, color: AppColors.primary))
+          Image.network(
+            logo,
+            width: 34,
+            height: 34,
+            errorBuilder: (_, __, ___) =>
+                const Icon(Icons.shield, size: 30, color: AppColors.primary),
+          )
         else
           const Icon(Icons.shield, size: 30, color: AppColors.primary),
         const SizedBox(height: 4),
@@ -368,7 +451,8 @@ class _MatchCard extends StatelessWidget {
           name,
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: text),
-          maxLines: 2, overflow: TextOverflow.ellipsis,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
         ),
       ],
     );
