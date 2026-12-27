@@ -17,7 +17,6 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = ThemeService.isDark.value;
     final bg = ThemeService.bg(context);
     final text = ThemeService.text(context);
 
@@ -44,7 +43,8 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
       child: Row(
         children: [
           Container(
-            width: 40, height: 40,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
               color: ThemeService.card(context),
               shape: BoxShape.circle,
@@ -60,9 +60,12 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           Row(
             children: [
               Container(
-                width: 30, height: 30,
+                width: 30,
+                height: 30,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [AppColors.primary, AppColors.primaryDark]),
+                  gradient: const LinearGradient(
+                    colors: [AppColors.primary, AppColors.primaryDark],
+                  ),
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
@@ -90,15 +93,20 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
         borderRadius: BorderRadius.circular(22),
         gradient: const LinearGradient(
           colors: [Color(0xFF072B2E), Color(0xFF0D4A49), Color(0xFF12716B)],
-          begin: Alignment.topRight, end: Alignment.bottomLeft,
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
         ),
         boxShadow: [
-          BoxShadow(color: const Color(0xFF072B2E).withOpacity(0.3), blurRadius: 16, offset: const Offset(0, 8)),
+          BoxShadow(
+            color: const Color(0xFF072B2E).withOpacity(0.3),
+            blurRadius: 16,
+            offset: const Offset(0, 8),
+          ),
         ],
       ),
       child: Column(
         children: [
-          // شريط الدوري + المباشر
+          // شريط الدوري + الحالة
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -114,7 +122,10 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                   children: [
                     const Icon(Icons.emoji_events, color: AppColors.gold, size: 15),
                     const SizedBox(width: 6),
-                    Text(m.leagueName, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                    Text(
+                      m.leagueName,
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
                   ],
                 ),
               ),
@@ -122,11 +133,18 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
               if (isLive)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(color: Colors.red.shade700, borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(
+                    color: Colors.red.shade700,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(width: 6, height: 6, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle)),
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         '${LanguageService.tr('مباشر', 'Live')} ${m.minute ?? ''}',
@@ -138,9 +156,12 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
               else
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(color: Colors.white.withOpacity(0.15), borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   child: Text(
-                    '${m.kickoff.hour.toString().padLeft(2,'0')}:${m.kickoff.minute.toString().padLeft(2,'0')}',
+                    '${m.kickoff.hour.toString().padLeft(2, '0')}:${m.kickoff.minute.toString().padLeft(2, '0')}',
                     style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -163,7 +184,10 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
                   if (m.goals.isNotEmpty)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(10)),
+                      decoration: BoxDecoration(
+                        color: Colors.black26,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                       child: Text(
                         m.goals.map((g) => "${g.scorer} ${g.minute}").join(' • '),
                         style: const TextStyle(color: Colors.white70, fontSize: 10),
@@ -180,9 +204,16 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           // معلومات
           Row(
             children: [
-              if (m.round != null) Expanded(child: _infoChip(Icons.sports_outlined, '${LanguageService.tr('الجولة', 'Round')} ${m.round}')),
+              if (m.round != null)
+                Expanded(
+                  child: _infoChip(
+                    Icons.sports_outlined,
+                    '${LanguageService.tr('الجولة', 'Round')} ${m.round}',
+                  ),
+                ),
               const SizedBox(width: 6),
-              if (m.venue != null) Expanded(child: _infoChip(Icons.stadium_outlined, m.venue!)),
+              if (m.venue != null)
+                Expanded(child: _infoChip(Icons.stadium_outlined, m.venue!)),
             ],
           ),
         ],
@@ -191,35 +222,58 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
   }
 
   Widget _teamHero(String name, String? logo) => Column(
-    children: [
-      Container(
-        width: 60, height: 60,
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.1),
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white24),
-        ),
-        child: logo != null && logo.isNotEmpty
-            ? Padding(padding: const EdgeInsets.all(8), child: Image.network(logo, errorBuilder: (_,___,__) => const Icon(Icons.shield, color: Colors.white, size: 30)))
-            : const Icon(Icons.shield, color: Colors.white, size: 30),
-      ),
-      const SizedBox(height: 8),
-      Text(name, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold), maxLines: 2),
-    ],
-  );
+        children: [
+          Container(
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.1),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white24),
+            ),
+            child: logo != null && logo.isNotEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Image.network(
+                      logo,
+                      errorBuilder: (_, __, ___) =>
+                          const Icon(Icons.shield, color: Colors.white, size: 30),
+                    ),
+                  )
+                : const Icon(Icons.shield, color: Colors.white, size: 30),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            name,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      );
 
   Widget _infoChip(IconData icon, String text) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-    decoration: BoxDecoration(color: Colors.white.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(icon, color: Colors.white70, size: 13),
-        const SizedBox(width: 5),
-        Flexible(child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 10), overflow: TextOverflow.ellipsis)),
-      ],
-    ),
-  );
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: Colors.white70, size: 13),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                text,
+                style: const TextStyle(color: Colors.white, fontSize: 10),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      );
 
   // ===== كارت القنوات =====
   Widget _channelsCard(BuildContext context) {
@@ -244,7 +298,10 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: AppColors.primary.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 child: const Icon(Icons.tv, color: AppColors.primary, size: 20),
               ),
               const SizedBox(width: 10),
@@ -266,10 +323,17 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
               if (channels.isNotEmpty)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(color: AppColors.primary.withOpacity(0.12), borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   child: Text(
                     '${channels.length} ${LanguageService.tr('قنوات', 'ch')}',
-                    style: const TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
             ],
@@ -289,50 +353,101 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           else
             ...List.generate(channels.length, (i) {
               final ch = channels[i];
+              final logoColor = ch.logoColor ?? const Color(0xFF0B3D3A);
+              final logoText = ch.logoText ??
+                  ch.name.substring(0, ch.name.length > 4 ? 4 : ch.name.length);
               return Column(
                 children: [
                   InkWell(
                     onTap: () => _showChannelDetails(ch),
+                    borderRadius: BorderRadius.circular(12),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       child: Row(
                         children: [
                           Container(
-                            width: 42, height: 42,
-                            decoration: BoxDecoration(color: AppColors.primary.withOpacity(0.15), shape: BoxShape.circle),
-                            child: const Icon(Icons.tv, color: AppColors.primary, size: 20),
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: logoColor,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: logoColor.withOpacity(0.35),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: Center(
+                              child: Text(
+                                logoText,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w900,
+                                  height: 1.1,
+                                ),
+                              ),
+                            ),
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(ch.name, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: text)),
-                                const SizedBox(height: 2),
+                                Text(
+                                  ch.name,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    color: text,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
                                 Row(
                                   children: [
-                                    Icon(Icons.satellite_alt, size: 12, color: textL),
+                                    Icon(Icons.satellite_alt, size: 13, color: textL),
                                     const SizedBox(width: 4),
-                                    Text('${ch.satellite} • ${ch.position}', style: TextStyle(fontSize: 11, color: textL)),
+                                    Flexible(
+                                      child: Text(
+                                        '${ch.satellite} • ${ch.position}',
+                                        style: TextStyle(fontSize: 11, color: textL),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ],
                             ),
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                             decoration: BoxDecoration(
-                              color: ch.isFree ? AppColors.success.withOpacity(0.15) : AppColors.warning.withOpacity(0.15),
+                              color: ch.isFree
+                                  ? AppColors.success.withOpacity(0.15)
+                                  : AppColors.warning.withOpacity(0.15),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(ch.isFree ? Icons.lock_open_rounded : Icons.lock_rounded, size: 12, color: ch.isFree ? AppColors.success : AppColors.warning),
-                                const SizedBox(width: 3),
+                                Icon(
+                                  ch.isFree ? Icons.lock_open_rounded : Icons.lock_rounded,
+                                  size: 13,
+                                  color: ch.isFree ? AppColors.success : AppColors.warning,
+                                ),
+                                const SizedBox(width: 4),
                                 Text(
-                                  ch.isFree ? LanguageService.tr('مفتوحة', 'FTA') : LanguageService.tr('مشفرة', 'Enc'),
-                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: ch.isFree ? AppColors.success : AppColors.warning),
+                                  ch.isFree
+                                      ? LanguageService.tr('مفتوحة', 'FTA')
+                                      : LanguageService.tr('مشفرة', 'Enc'),
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: ch.isFree ? AppColors.success : AppColors.warning,
+                                  ),
                                 ),
                               ],
                             ),
@@ -349,7 +464,10 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(color: ThemeService.cardMint2(context), borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(
+                color: ThemeService.cardMint2(context),
+                borderRadius: BorderRadius.circular(10),
+              ),
               child: Row(
                 children: [
                   const Icon(Icons.info_outline, size: 14, color: AppColors.primary),
@@ -369,36 +487,113 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
     );
   }
 
+  // ===== Bottom Sheet تفاصيل القناة =====
   void _showChannelDetails(MatchChannel ch) {
+    final logoColor = ch.logoColor ?? const Color(0xFF0B3D3A);
+    final logoText = ch.logoText ??
+        ch.name.substring(0, ch.name.length > 4 ? 4 : ch.name.length);
+
     showModalBottomSheet(
       context: context,
       backgroundColor: ThemeService.card(context),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (_) => Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: ThemeService.border(context), borderRadius: BorderRadius.circular(2))),
-            const SizedBox(height: 12),
-            Text(ch.name, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: ThemeService.text(context))),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: ThemeService.border(context),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: logoColor,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: logoColor.withOpacity(0.4),
+                    blurRadius: 14,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: Center(
+                child: Text(
+                  logoText,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    height: 1.1,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              ch.name,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: ThemeService.text(context),
+              ),
+            ),
             const SizedBox(height: 4),
-            Text('${ch.satellite} • ${ch.position}', style: TextStyle(fontSize: 12, color: ThemeService.textLight(context))),
+            Text(
+              '${ch.satellite} • ${ch.position}',
+              style: TextStyle(fontSize: 12, color: ThemeService.textLight(context)),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: ch.isFree
+                    ? AppColors.success.withOpacity(0.15)
+                    : AppColors.warning.withOpacity(0.15),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                ch.isFree
+                    ? LanguageService.tr('قناة مفتوحة', 'Free to air')
+                    : LanguageService.tr('قناة مشفرة', 'Encrypted'),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: ch.isFree ? AppColors.success : AppColors.warning,
+                ),
+              ),
+            ),
             const SizedBox(height: 16),
             if (ch.frequency != null) _row('Frequency', ch.frequency!),
             if (ch.polarity != null) _row('Polarity', ch.polarity!),
             if (ch.symbolRate != null) _row('Symbol Rate', ch.symbolRate!),
             if (ch.quality != null) _row('Quality', ch.quality!),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: () {
-                  final freq = '${ch.frequency ?? ''} ${ch.polarity ?? ''} ${ch.symbolRate ?? ''}';
+                  final freq =
+                      '${ch.frequency ?? ''} ${ch.polarity ?? ''} ${ch.symbolRate ?? ''}'.trim();
                   Clipboard.setData(ClipboardData(text: freq));
                   Navigator.pop(context);
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(LanguageService.tr('تم نسخ التردد', 'Frequency copied')), backgroundColor: AppColors.primary),
+                    SnackBar(
+                      content: Text(LanguageService.tr('تم نسخ التردد', 'Frequency copied')),
+                      backgroundColor: AppColors.primary,
+                    ),
                   );
                 },
                 icon: const Icon(Icons.copy, size: 16),
@@ -418,14 +613,26 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
   }
 
   Widget _row(String k, String v) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(
-      children: [
-        Expanded(child: Text(k, style: TextStyle(color: ThemeService.textLight(context), fontSize: 12))),
-        Text(v, style: TextStyle(color: ThemeService.text(context), fontSize: 13, fontWeight: FontWeight.bold)),
-      ],
-    ),
-  );
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                k,
+                style: TextStyle(color: ThemeService.textLight(context), fontSize: 12),
+              ),
+            ),
+            Text(
+              v,
+              style: TextStyle(
+                color: ThemeService.text(context),
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      );
 
   // ===== كارت التشكيل =====
   Widget _lineupCard(BuildContext context) {
@@ -449,15 +656,31 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: AppColors.primary.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 child: const Icon(Icons.groups, color: AppColors.primary, size: 20),
               ),
               const SizedBox(width: 10),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(LanguageService.tr('التشكيل الأساسي', 'Lineups'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: ThemeService.text(context))),
-                  Text(LanguageService.tr('تشكيلة الفريقين للمباراة', 'Both teams formation'), style: TextStyle(fontSize: 11, color: ThemeService.textLight(context))),
+                  Text(
+                    LanguageService.tr('التشكيل الأساسي', 'Lineups'),
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: ThemeService.text(context),
+                    ),
+                  ),
+                  Text(
+                    LanguageService.tr('تشكيلة الفريقين للمباراة', 'Both teams formation'),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: ThemeService.textLight(context),
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -467,17 +690,23 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 20),
               child: Center(
-                child: Text(LanguageService.tr('التشكيل لم يُعلن بعد', 'Lineups not announced yet'), style: TextStyle(color: ThemeService.textLight(context), fontSize: 12)),
+                child: Text(
+                  LanguageService.tr('التشكيل لم يُعلن بعد', 'Lineups not announced yet'),
+                  style: TextStyle(color: ThemeService.textLight(context), fontSize: 12),
+                ),
               ),
             )
           else ...[
             // التبديل بين الفريقين
             Container(
               padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(color: ThemeService.cardMint2(context), borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(
+                color: ThemeService.cardMint2(context),
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: Row(
                 children: [
-                  Expanded(child: _teamTab(LanguageService.tr('بورنموث', 'Bournemouth') == m.homeTeam ? m.homeTeam : m.homeTeam, 0, homeL != null)),
+                  Expanded(child: _teamTab(m.homeTeam, 0, homeL != null)),
                   Expanded(child: _teamTab(m.awayTeam, 1, awayL != null)),
                 ],
               ),
@@ -504,7 +733,8 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           child: Text(
             title,
             style: TextStyle(
-              fontSize: 12, fontWeight: FontWeight.bold,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
               color: selected ? Colors.white : ThemeService.textLight(context),
             ),
             overflow: TextOverflow.ellipsis,
@@ -522,7 +752,8 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
           borderRadius: BorderRadius.circular(16),
           gradient: const LinearGradient(
             colors: [Color(0xFF00796B), Color(0xFF00B8A9), Color(0xFF00796B)],
-            begin: Alignment.topCenter, end: Alignment.bottomCenter,
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
           ),
         ),
         child: LayoutBuilder(
@@ -550,24 +781,44 @@ class _MatchDetailScreenState extends State<MatchDetailScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 36, height: 36,
+          width: 36,
+          height: 36,
           decoration: BoxDecoration(
             color: p.isGoalkeeper ? const Color(0xFFFFB300) : const Color(0xFF0B3D3A),
             shape: BoxShape.circle,
             border: Border.all(color: Colors.white, width: 2),
-            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 3))],
+            boxShadow: const [
+              BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 3)),
+            ],
           ),
           child: Center(
             child: p.isGoalkeeper
                 ? const Icon(Icons.sports_soccer, color: Colors.white, size: 16)
-                : Text(p.number ?? '', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                : Text(
+                    p.number ?? '',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
           ),
         ),
         const SizedBox(height: 3),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-          decoration: BoxDecoration(color: const Color(0xFF072B2E).withOpacity(0.85), borderRadius: BorderRadius.circular(6)),
-          child: Text(p.name, style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w600)),
+          decoration: BoxDecoration(
+            color: const Color(0xFF072B2E).withOpacity(0.85),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            p.name,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 8,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
       ],
     );
@@ -592,7 +843,10 @@ class _PitchPainter extends CustomPainter {
 
     final boxW = size.width * 0.5, boxH = size.height * 0.14;
     canvas.drawRect(Rect.fromLTWH((size.width - boxW) / 2, 8, boxW, boxH), p);
-    canvas.drawRect(Rect.fromLTWH((size.width - boxW) / 2, size.height - 8 - boxH, boxW, boxH), p);
+    canvas.drawRect(
+      Rect.fromLTWH((size.width - boxW) / 2, size.height - 8 - boxH, boxW, boxH),
+      p,
+    );
   }
 
   @override
