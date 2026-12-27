@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 enum MatchStatus { live, finished, scheduled, halftime, postponed }
 
 class MatchChannel {
-  final String name;              // اسم الباقة
-  final String satellite;         // القمر
-  final String position;          // الدرجة
+  final String name;
+  final String satellite;
+  final String position;
   final bool isFree;
-  final List<String> channels;    // القنوات داخل الباقة
+  final List<String> channels;
   final Color? logoColor;
   final String? logoText;
 
