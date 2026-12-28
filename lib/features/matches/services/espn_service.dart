@@ -6,91 +6,189 @@ import '../../../core/services/language_service.dart';
 import '../models/match_models.dart';
 
 class EspnService {
-  // استخدام TheSportsDB كمصدر أساسي لضمان ظهور المباريات
-  static const _baseSportsDb = 'https://www.thesportsdb.com/api/v1/json/3/eventsday.php';
+  static const _base = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
+
+  // المعرفات الحقيقية الموجودة فعلاً على ESPN
+  static const List<Map<String, String>> leagues = [
+    // الدوريات الخمسة الكبرى
+    {'id': 'eng.1', 'ar': 'الدوري الإنجليزي الممتاز', 'en': 'Premier League'},
+    {'id': 'esp.1', 'ar': 'الدوري الإسباني', 'en': 'La Liga'},
+    {'id': 'ita.1', 'ar': 'الدوري الإيطالي', 'en': 'Serie A'},
+    {'id': 'ger.1', 'ar': 'الدوري الألماني', 'en': 'Bundesliga'},
+    {'id': 'fra.1', 'ar': 'الدوري الفرنسي', 'en': 'Ligue 1'},
+    // أوروبا
+    {'id': 'uefa.champions', 'ar': 'دوري أبطال أوروبا', 'en': 'UEFA Champions League'},
+    {'id': 'uefa.europa', 'ar': 'الدوري الأوروبي', 'en': 'UEFA Europa League'},
+    {'id': 'uefa.europa.conf', 'ar': 'دوري المؤتمر الأوروبي', 'en': 'UEFA Conference League'},
+    {'id': 'uefa.super_cup', 'ar': 'كأس السوبر الأوروبي', 'en': 'UEFA Super Cup'},
+    {'id': 'eng.fa', 'ar': 'كأس الاتحاد الإنجليزي', 'en': 'FA Cup'},
+    {'id': 'eng.league_cup', 'ar': 'كأس الرابطة الإنجليزية', 'en': 'EFL Cup'},
+    {'id': 'esp.copa_del_rey', 'ar': 'كأس ملك إسبانيا', 'en': 'Copa del Rey'},
+    {'id': 'ita.coppa_italia', 'ar': 'كأس إيطاليا', 'en': 'Coppa Italia'},
+    {'id': 'ger.dfb_pokal', 'ar': 'كأس ألمانيا', 'en': 'DFB Pokal'},
+    {'id': 'fra.coupe_de_france', 'ar': 'كأس فرنسا', 'en': 'Coupe de France'},
+    {'id': 'ned.1', 'ar': 'الدوري الهولندي', 'en': 'Eredivisie'},
+    {'id': 'por.1', 'ar': 'الدوري البرتغالي', 'en': 'Primeira Liga'},
+    {'id': 'tur.1', 'ar': 'الدوري التركي', 'en': 'Süper Lig'},
+    {'id': 'bel.1', 'ar': 'الدوري البلجيكي', 'en': 'Belgian Pro League'},
+    {'id': 'sco.1', 'ar': 'الدوري الاسكتلندي', 'en': 'Scottish Premiership'},
+    {'id': 'eng.2', 'ar': 'دوري البطولة الإنجليزية', 'en': 'Championship'},
+    // عربي وأفريقي وآسيوي (المتاح على ESPN)
+    {'id': 'ksa.1', 'ar': 'الدوري السعودي', 'en': 'Saudi Pro League'},
+    {'id': 'caf.champions', 'ar': 'دوري أبطال أفريقيا', 'en': 'CAF Champions League'},
+    {'id': 'caf.confed', 'ar': 'كأس الكونفدرالية', 'en': 'CAF Confederation Cup'},
+    {'id': 'caf.nations', 'ar': 'كأس أمم أفريقيا', 'en': 'Africa Cup of Nations'},
+    {'id': 'afc.champions', 'ar': 'دوري أبطال آسيا', 'en': 'AFC Champions League'},
+    // أمريكا الجنوبية
+    {'id': 'bra.1', 'ar': 'الدوري البرازيلي', 'en': 'Brazilian Serie A'},
+    {'id': 'arg.1', 'ar': 'الدوري الأرجنتيني', 'en': 'Argentine Primera'},
+    {'id': 'conmebol.libertadores', 'ar': 'كوبا ليبرتادوريس', 'en': 'Copa Libertadores'},
+    {'id': 'conmebol.sudamericana', 'ar': 'كوبا سودأمريكانا', 'en': 'Copa Sudamericana'},
+    // دولي
+    {'id': 'fifa.world', 'ar': 'كأس العالم', 'en': 'FIFA World Cup'},
+    {'id': 'uefa.euro', 'ar': 'يورو', 'en': 'UEFA Euro'},
+    {'id': 'fifa.friendly', 'ar': 'مباريات ودية دولية', 'en': 'International Friendly'},
+  ];
 
   static Future<List<LiveMatch>> fetchMatchesForDate(DateTime date) async {
-    final iso = DateFormat('yyyy-MM-dd').format(date);
-    final cacheKey = 'matches_v8_$iso';
+    final ymd = DateFormat('yyyyMMdd').format(date);
+    final cacheKey = 'espn_matches_v9_$ymd';
 
-    try {
-      // 1. جلب البيانات من TheSportsDB
-      final list = await _fetchSportsDb(iso);
-      if (list.isNotEmpty) {
-        final sorted = _sortMatches(list);
-        await _saveCache(cacheKey, sorted);
-        return sorted;
+    final all = <LiveMatch>[];
+
+    // تقسيم الطلبات على دفعات صغيرة (4 في المرة) مع تأخير 120ms
+    // عشان ESPN متعملش Rate Limit وترجع كل الدوريات
+    for (int i = 0; i < leagues.length; i += 4) {
+      final chunk = leagues.sublist(
+        i,
+        i + 4 > leagues.length ? leagues.length : i + 4,
+      );
+      final results = await Future.wait(
+        chunk.map((lg) => _fetchLeague(lg, ymd)),
+      );
+      for (final list in results) {
+        all.addAll(list);
       }
-    } catch (_) {}
-
-    // 2. في حالة الفشل، حاول استخدام الكاش المحلي
-    return _readCache(cacheKey);
-  }
-
-  static Future<List<LiveMatch>> _fetchSportsDb(String iso) async {
-    final url = Uri.parse('$_baseSportsDb?d=$iso&s=Soccer');
-    final res = await http.get(url).timeout(const Duration(seconds: 12));
-    if (res.statusCode != 200) return [];
-
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    final events = (data['events'] as List?) ?? [];
-    final isEn = LanguageService.isEnglish.value;
-    final out = <LiveMatch>[];
-
-    for (final e in events) {
-      final map = e as Map<String, dynamic>;
-      final home = (map['strHomeTeam'] ?? '').toString();
-      final away = (map['strAwayTeam'] ?? '').toString();
-      if (home.isEmpty || away.isEmpty) continue;
-
-      DateTime kickoff;
-      try {
-        kickoff = DateTime.parse('${map['dateEvent'] ?? iso} ${map['strTime'] ?? '00:00:00'}').toLocal();
-      } catch (_) {
-        kickoff = DateTime.parse(iso);
+      if (i + 4 < leagues.length) {
+        await Future.delayed(const Duration(milliseconds: 120));
       }
-
-      final hs = _toInt(map['intHomeScore']);
-      final as = _toInt(map['intAwayScore']);
-      final st = (map['strStatus'] ?? '').toString().toLowerCase();
-      MatchStatus ms = MatchStatus.scheduled;
-      if (st.contains('match finished') || st.contains('ft')) ms = MatchStatus.finished;
-      if (st.contains('live') || st.contains('1h') || st.contains('2h')) ms = MatchStatus.live;
-
-      final leagueId = _leagueIdFromText((map['strLeague'] ?? '').toString());
-      final leagueName = isEn
-          ? (map['strLeague'] ?? '').toString()
-          : _leagueNameAr(leagueId, (map['strLeague'] ?? '').toString());
-
-      out.add(LiveMatch(
-        id: 'tsdb_${map['idEvent'] ?? '${home}_$away'}',
-        leagueId: leagueId,
-        leagueName: leagueName,
-        leagueLogo: '',
-        homeTeam: home,
-        awayTeam: away,
-        homeLogo: map['strHomeTeamBadge']?.toString(),
-        awayLogo: map['strAwayTeamBadge']?.toString(),
-        homeScore: hs,
-        awayScore: as,
-        status: ms,
-        kickoff: kickoff,
-        venue: map['strVenue']?.toString(),
-      ));
     }
-    return out;
+
+    if (all.isNotEmpty) {
+      final sorted = _sortMatches(all);
+      await _saveCache(cacheKey, sorted);
+      return sorted;
+    }
+
+    // لو فشل النت أو كلهم رجعوا فاضي، ارجع للكاش
+    return _readCache(cacheKey, ymd);
   }
 
-  // ====== الترتيب والخرائط ======
+  static Future<List<LiveMatch>> _fetchLeague(
+    Map<String, String> league,
+    String ymd,
+  ) async {
+    try {
+      final url = Uri.parse('$_base/${league['id']}/scoreboard?dates=$ymd');
+      final res = await http.get(
+        url,
+        headers: {
+          'User-Agent':
+              'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36',
+          'Accept': 'application/json',
+        },
+      ).timeout(const Duration(seconds: 12));
+
+      if (res.statusCode != 200) return [];
+
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      final events = (data['events'] as List?) ?? [];
+      final out = <LiveMatch>[];
+      for (final e in events) {
+        final parsed = _parseEvent(e as Map<String, dynamic>, league);
+        if (parsed != null) out.add(parsed);
+      }
+      return out;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static LiveMatch? _parseEvent(
+    Map<String, dynamic> e,
+    Map<String, String> league,
+  ) {
+    try {
+      final comp = (e['competitions'] as List).first as Map<String, dynamic>;
+      final comps = comp['competitors'] as List;
+      final home = comps.firstWhere((c) => c['homeAway'] == 'home') as Map<String, dynamic>;
+      final away = comps.firstWhere((c) => c['homeAway'] == 'away') as Map<String, dynamic>;
+
+      final st = (comp['status'] as Map<String, dynamic>)['type'] as Map<String, dynamic>;
+      final state = st['state'] as String? ?? 'pre';
+      final detail = st['detail'] as String? ?? '';
+
+      MatchStatus ms;
+      String? minute;
+      if (state == 'in') {
+        ms = detail.toLowerCase().contains('half') ? MatchStatus.halftime : MatchStatus.live;
+        minute = detail;
+      } else if (state == 'post') {
+        ms = MatchStatus.finished;
+      } else {
+        ms = MatchStatus.scheduled;
+      }
+
+      final goals = <GoalEvent>[];
+      for (final d in (comp['details'] as List? ?? [])) {
+        final dMap = d as Map<String, dynamic>;
+        final t = (dMap['type']?['text'] ?? '').toString().toLowerCase();
+        if (!t.contains('goal')) continue;
+        final clock = dMap['clock']?['displayValue'] ?? '';
+        final ath = dMap['athletesInvolved'] as List? ?? [];
+        final scorer = ath.isNotEmpty ? (ath.first['displayName'] ?? '').toString() : '';
+        final isHome = dMap['team']?['id']?.toString() == home['team']['id']?.toString();
+        if (scorer.isNotEmpty) {
+          goals.add(GoalEvent(scorer: scorer, minute: clock.toString(), isHome: isHome));
+        }
+      }
+
+      final isEn = LanguageService.isEnglish.value;
+
+      return LiveMatch(
+        id: e['id'].toString(),
+        leagueId: league['id']!,
+        leagueName: isEn ? league['en']! : league['ar']!,
+        leagueLogo: '',
+        homeTeam: home['team']['displayName'] ?? '',
+        awayTeam: away['team']['displayName'] ?? '',
+        homeLogo: home['team']['logo']?.toString(),
+        awayLogo: away['team']['logo']?.toString(),
+        homeScore: int.tryParse(home['score']?.toString() ?? '0') ?? 0,
+        awayScore: int.tryParse(away['score']?.toString() ?? '0') ?? 0,
+        status: ms,
+        minute: minute,
+        kickoff: DateTime.parse(e['date'].toString()).toLocal(),
+        venue: comp['venue']?['fullName']?.toString(),
+        round: e['week']?['number']?.toString(),
+        goals: goals,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   static List<LiveMatch> _sortMatches(List<LiveMatch> list) {
     final copy = List<LiveMatch>.from(list);
     copy.sort((a, b) {
       final pa = _leaguePriority(a.leagueId);
       final pb = _leaguePriority(b.leagueId);
       if (pa != pb) return pa.compareTo(pb);
+
       final la = (a.status == MatchStatus.live || a.status == MatchStatus.halftime) ? 0 : 1;
       final lb = (b.status == MatchStatus.live || b.status == MatchStatus.halftime) ? 0 : 1;
       if (la != lb) return la.compareTo(lb);
+
       return a.kickoff.compareTo(b.kickoff);
     });
     return copy;
@@ -105,117 +203,36 @@ class EspnService {
       case 'fra.1': return 4;
       case 'uefa.champions': return 5;
       case 'uefa.europa':
-      case 'uefa.europa.conf': return 6;
-      case 'egy.1': return 7;
-      case 'ksa.1': return 8;
+      case 'uefa.europa.conf':
+      case 'uefa.super_cup': return 6;
+      case 'ksa.1': return 7;
       case 'caf.champions':
       case 'caf.confed':
-      case 'caf.nations': return 9;
+      case 'caf.nations':
+      case 'afc.champions': return 8;
       case 'eng.fa':
       case 'eng.league_cup':
       case 'esp.copa_del_rey':
       case 'ita.coppa_italia':
       case 'ger.dfb_pokal':
-      case 'fra.coupe_de_france': return 10;
+      case 'fra.coupe_de_france': return 9;
       case 'ned.1':
       case 'por.1':
       case 'tur.1':
       case 'bel.1':
-      case 'sco.1': return 11;
+      case 'sco.1':
+      case 'eng.2': return 10;
       case 'bra.1':
       case 'arg.1':
       case 'conmebol.libertadores':
-      case 'conmebol.sudamericana': return 12;
+      case 'conmebol.sudamericana': return 11;
       case 'fifa.world':
-      case 'uefa.euro': return 13;
+      case 'uefa.euro':
+      case 'fifa.friendly': return 12;
       default: return 99;
     }
   }
 
-  static String _leagueIdFromText(String name) {
-    final n = name.toLowerCase().trim();
-    if (n.contains('premier league') && !n.contains('women')) return 'eng.1';
-    if (n.contains('championship')) return 'eng.2';
-    if (n.contains('fa cup')) return 'eng.fa';
-    if (n.contains('efl cup') || n.contains('carabao')) return 'eng.league_cup';
-    if (n.contains('laliga') || n.contains('la liga')) return 'esp.1';
-    if (n.contains('copa del rey')) return 'esp.copa_del_rey';
-    if (n.contains('serie a')) return 'ita.1';
-    if (n.contains('coppa italia')) return 'ita.coppa_italia';
-    if (n.contains('bundesliga')) return 'ger.1';
-    if (n.contains('dfb') || n.contains('pokal')) return 'ger.dfb_pokal';
-    if (n.contains('ligue 1')) return 'fra.1';
-    if (n.contains('coupe de france')) return 'fra.coupe_de_france';
-    if (n.contains('eredivisie')) return 'ned.1';
-    if (n.contains('primeira liga') || n.contains('liga portugal')) return 'por.1';
-    if (n.contains('süper lig') || n.contains('super lig')) return 'tur.1';
-    if (n.contains('pro league')) return 'bel.1';
-    if (n.contains('premiership')) return 'sco.1';
-    if (n.contains('champions league') && !n.contains('asia') && !n.contains('africa')) return 'uefa.champions';
-    if (n.contains('europa league')) return 'uefa.europa';
-    if (n.contains('conference league')) return 'uefa.europa.conf';
-    if (n.contains('egypt')) return 'egy.1';
-    if (n.contains('saudi')) return 'ksa.1';
-    if (n.contains('botola') || n.contains('morocc')) return 'mar.1';
-    if (n.contains('tunis')) return 'tun.1';
-    if (n.contains('alger')) return 'alg.1';
-    if (n.contains('caf') && n.contains('champions')) return 'caf.champions';
-    if (n.contains('confederation')) return 'caf.confed';
-    if (n.contains('afc')) return 'afc.champions';
-    if (n.contains('africa cup')) return 'caf.nations';
-    if (n.contains('brasileir') || n.contains('brazil')) return 'bra.1';
-    if (n.contains('argentin')) return 'arg.1';
-    if (n.contains('libertadores')) return 'conmebol.libertadores';
-    if (n.contains('sudamericana')) return 'conmebol.sudamericana';
-    if (n.contains('world cup')) return 'fifa.world';
-    if (n.contains('euro') && !n.contains('europa')) return 'uefa.euro';
-    if (n.contains('friendly')) return 'club.friendly';
-    return 'other';
-  }
-
-  static String _leagueNameAr(String id, String fallback) {
-    const map = {
-      'eng.1': 'الدوري الإنجليزي الممتاز',
-      'eng.2': 'دوري البطولة الإنجليزية',
-      'eng.fa': 'كأس الاتحاد الإنجليزي',
-      'eng.league_cup': 'كأس الرابطة الإنجليزية',
-      'esp.1': 'الدوري الإسباني',
-      'esp.copa_del_rey': 'كأس ملك إسبانيا',
-      'ita.1': 'الدوري الإيطالي',
-      'ita.coppa_italia': 'كأس إيطاليا',
-      'ger.1': 'الدوري الألماني',
-      'ger.dfb_pokal': 'كأس ألمانيا',
-      'fra.1': 'الدوري الفرنسي',
-      'fra.coupe_de_france': 'كأس فرنسا',
-      'ned.1': 'الدوري الهولندي',
-      'por.1': 'الدوري البرتغالي',
-      'tur.1': 'الدوري التركي',
-      'bel.1': 'الدوري البلجيكي',
-      'sco.1': 'الدوري الاسكتلندي',
-      'uefa.champions': 'دوري أبطال أوروبا',
-      'uefa.europa': 'الدوري الأوروبي',
-      'uefa.europa.conf': 'دوري المؤتمر الأوروبي',
-      'egy.1': 'الدوري المصري الممتاز',
-      'mar.1': 'الدوري المغربي',
-      'tun.1': 'الدوري التونسي',
-      'alg.1': 'الدوري الجزائري',
-      'ksa.1': 'الدوري السعودي',
-      'caf.champions': 'دوري أبطال أفريقيا',
-      'caf.confed': 'كأس الكونفدرالية',
-      'afc.champions': 'دوري أبطال آسيا',
-      'bra.1': 'الدوري البرازيلي',
-      'arg.1': 'الدوري الأرجنتيني',
-      'conmebol.libertadores': 'كوبا ليبرتادوريس',
-      'conmebol.sudamericana': 'كوبا سودأمريكانا',
-      'fifa.world': 'كأس العالم',
-      'uefa.euro': 'يورو',
-      'caf.nations': 'كأس أمم أفريقيا',
-      'club.friendly': 'مباريات ودية',
-    };
-    return map[id] ?? fallback;
-  }
-
-  // ====== كاش JSON ======
   static Future<void> _saveCache(String key, List<LiveMatch> list) async {
     try {
       final box = Hive.box('matches_cache');
@@ -223,10 +240,12 @@ class EspnService {
     } catch (_) {}
   }
 
-  static List<LiveMatch> _readCache(String key) {
+  static List<LiveMatch> _readCache(String key, String ymd) {
     try {
       final box = Hive.box('matches_cache');
-      final raw = box.get(key);
+      final raw = box.get(key) ??
+          box.get('espn_matches_v6_$ymd') ??
+          box.get('espn_matches_v4_$ymd');
       if (raw != null) {
         return (jsonDecode(raw as String) as List)
             .map((j) => _fromJson(j as Map<String, dynamic>))
@@ -234,12 +253,6 @@ class EspnService {
       }
     } catch (_) {}
     return [];
-  }
-
-  static int _toInt(dynamic v) {
-    if (v is int) return v;
-    if (v is num) return v.toInt();
-    return int.tryParse('${v ?? ''}') ?? 0;
   }
 
   static Map<String, dynamic> _toJson(LiveMatch m) => {
