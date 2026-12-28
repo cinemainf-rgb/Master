@@ -58,7 +58,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
 
   Future<void> _loadDay(int idx) async {
     try {
-      final res = await EspnService.fetchMatchesForDate(_dateFor(idx));
+      final res = await 【entity-EspnService¦canonical_name=ESPN】.fetchMatchesForDate(_dateFor(idx));
       final withChannels = await Future.wait(res.map((m) async {
         final ch = await ChannelsService.fetchChannelsForMatch(m);
         return m.copyWith(channels: ch);
@@ -463,9 +463,9 @@ class _MatchCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    Expanded(child: _team(match.homeTeam, match.homeLogo, text)),
+                    Expanded(child: _team(context, match.homeTeam, match.homeLogo, text)),
                     _scoreBox(text, isLive || isFinished),
-                    Expanded(child: _team(match.awayTeam, match.awayLogo, text)),
+                    Expanded(child: _team(context, match.awayTeam, match.awayLogo, text)),
                   ],
                 ),
                 if (match.goals.isNotEmpty) ...[
@@ -494,7 +494,7 @@ class _MatchCard extends StatelessWidget {
                 ],
                 if (match.channels.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  _channelsBox(text, textL, sats, pkgs),
+                  _channelsBox(context, text, textL, sats, pkgs),
                 ],
               ],
             ),
@@ -577,7 +577,7 @@ class _MatchCard extends StatelessWidget {
     );
   }
 
-  Widget _channelsBox(Color text, Color textL, List<String> sats, List<String> pkgs) {
+  Widget _channelsBox(BuildContext context, Color text, Color textL, List<String> sats, List<String> pkgs) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
@@ -635,7 +635,7 @@ class _MatchCard extends StatelessWidget {
     );
   }
 
-  Widget _team(String name, String? logo, Color text) {
+  Widget _team(BuildContext context, String name, String? logo, Color text) {
     return Column(
       children: [
         Container(
