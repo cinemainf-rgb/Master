@@ -10,15 +10,7 @@ class _SatPkg {
   final Color color;
   final String logoText;
 
-  const _SatPkg(
-    this.satellite,
-    this.position,
-    this.package,
-    this.channels,
-    this.isFree,
-    this.color,
-    this.logoText,
-  );
+  const _SatPkg(this.satellite, this.position, this.package, this.channels, this.isFree, this.color, this.logoText);
 }
 
 class ChannelsService {
@@ -32,11 +24,15 @@ class ChannelsService {
   static const _max = Color(0xFF880E4F);
   static const _sport1 = Color(0xFF1565C0);
   static const _canal = Color(0xFF111111);
+  static const _dazn = Color(0xFF111111);
+  static const _movistar = Color(0xFF00A8E8);
+  static const _viaplay = Color(0xFF6A1B9A);
   static const _onTime = Color(0xFFC62828);
   static const _ssc = Color(0xFF00695C);
   static const _arryadia = Color(0xFF2E7D32);
   static const _watania = Color(0xFFD32F2F);
   static const _epTV = Color(0xFF00695C);
+  static const _trt = Color(0xFF00897B);
 
   static const List<_SatPkg> _default = [
     _SatPkg('Nilesat', '7.0° West', 'beIN MENA', ['beIN Sports MENA 1', 'beIN Sports MENA 2'], false, _beIn, 'beIN'),
@@ -58,14 +54,16 @@ class ChannelsService {
   static const List<_SatPkg> _engCups = [
     _SatPkg('Nilesat', '7.0° West', 'beIN MENA', ['beIN Sports MENA 1', 'beIN Sports MENA 2'], false, _beIn, 'beIN'),
     _SatPkg('Badr', '26.0° East', 'beIN MENA', ['beIN Sports MENA 1', 'beIN Sports MENA 2'], false, _beIn, 'beIN'),
-    _SatPkg('Astra', '28.2° East', 'Sky Sports UK', ['Sky Sports Football'], false, _sky, 'SKY'),
+    _SatPkg('Astra', '28.2° East', 'Sky Sports UK', ['Sky Sports Football', 'Sky Sports Main Event'], false, _sky, 'SKY'),
     _SatPkg('Eutelsat 16', '16.0° East', 'Arena Sport', ['Arena Sport 1', 'Arena Sport 2'], false, _arena, 'ARENA'),
+    _SatPkg('Hotbird', '13.0° East', 'Nova Sport', ['Nova Sport 1'], false, _nova, 'NOVA'),
   ];
 
   static const List<_SatPkg> _esp = [
     _SatPkg('Nilesat', '7.0° West', 'beIN MENA', ['beIN Sports MENA 1', 'beIN Sports MENA 2', 'beIN Premium 2'], false, _beIn, 'beIN'),
     _SatPkg('Badr', '26.0° East', 'beIN MENA', ['beIN Sports MENA 1', 'beIN Sports MENA 2', 'beIN Premium 2'], false, _beIn, 'beIN'),
-    _SatPkg('Astra', '19.2° East', 'Movistar+', ['Movistar+ LaLiga', 'Movistar+ Deportes'], false, _canal, 'M+'),
+    _SatPkg('Astra', '19.2° East', 'Movistar+', ['Movistar+ LaLiga', 'Movistar+ Deportes'], false, _movistar, 'M+'),
+    _SatPkg('Astra', '19.2° East', 'DAZN España', ['DAZN 1 España', 'DAZN 2 España'], false, _dazn, 'DAZN'),
     _SatPkg('Eutelsat 16', '16.0° East', 'Arena Sport', ['Arena Sport 1', 'Arena Sport 2'], false, _arena, 'ARENA'),
     _SatPkg('Hotbird', '13.0° East', 'Nova Sport', ['Nova Sport 1', 'Nova Sport 2'], false, _nova, 'NOVA'),
     _SatPkg('Intelsat 20', '68.5° East', 'SuperSport Africa', ['SuperSport LaLiga'], false, _super, 'SS'),
@@ -75,6 +73,7 @@ class ChannelsService {
     _SatPkg('Nilesat', '7.0° West', 'beIN MENA', ['beIN Sports MENA 3', 'beIN Premium 3'], false, _beIn, 'beIN'),
     _SatPkg('Badr', '26.0° East', 'beIN MENA', ['beIN Sports MENA 3', 'beIN Premium 3'], false, _beIn, 'beIN'),
     _SatPkg('Hotbird', '13.0° East', 'Sky Sport Italia', ['Sky Sport Serie A', 'Sky Sport Calcio'], false, _sky, 'SKY'),
+    _SatPkg('Astra', '19.2° East', 'DAZN Italia', ['DAZN 1', 'DAZN 2'], false, _dazn, 'DAZN'),
     _SatPkg('Eutelsat 16', '16.0° East', 'Arena Sport', ['Arena Sport 1', 'Arena Sport 2'], false, _arena, 'ARENA'),
     _SatPkg('BulgariaSat', '1.9° East', 'Max Sport', ['Max Sport 1', 'Max Sport 2'], false, _max, 'MAX'),
   ];
@@ -90,7 +89,7 @@ class ChannelsService {
   static const List<_SatPkg> _fra = [
     _SatPkg('Nilesat', '7.0° West', 'beIN MENA', ['beIN Sports MENA 2', 'beIN Premium 1'], false, _beIn, 'beIN'),
     _SatPkg('Badr', '26.0° East', 'beIN MENA', ['beIN Sports MENA 2', 'beIN Premium 1'], false, _beIn, 'beIN'),
-    _SatPkg('Astra', '19.2° East', 'Canal+', ['Canal+ Sport', 'Canal+ Foot'], false, _canal, 'C+'),
+    _SatPkg('Astra', '19.2° East', 'Canal+', ['Canal+ Sport', 'Canal+ Foot', 'Canal+ Live 4'], false, _canal, 'C+'),
     _SatPkg('Eutelsat 5W', '5.0° West', 'beIN Sports France', ['beIN Sports 1', 'beIN Sports 2'], false, _beIn, 'beIN'),
     _SatPkg('Eutelsat 16', '16.0° East', 'Sport Klub', ['Sport Klub 1', 'Sport Klub 2'], false, _klub, 'SK'),
   ];
@@ -98,23 +97,22 @@ class ChannelsService {
   static const List<_SatPkg> _ned = [
     _SatPkg('Nilesat', '7.0° West', 'beIN MENA', ['beIN Sports MENA 2'], false, _beIn, 'beIN'),
     _SatPkg('Badr', '26.0° East', 'beIN MENA', ['beIN Sports MENA 2'], false, _beIn, 'beIN'),
+    _SatPkg('Astra', '19.2° East', 'Viaplay', ['Viaplay Sports 1'], false, _viaplay, 'VIA'),
     _SatPkg('Eutelsat 16', '16.0° East', 'Sport Klub', ['Sport Klub 1', 'Sport Klub 2'], false, _klub, 'SK'),
-    _SatPkg('Eutelsat 16', '16.0° East', 'Arena Sport', ['Arena Sport 1'], false, _arena, 'ARENA'),
   ];
 
   static const List<_SatPkg> _por = [
     _SatPkg('Nilesat', '7.0° West', 'beIN MENA', ['beIN Sports MENA 1', 'beIN Sports MENA 2'], false, _beIn, 'beIN'),
     _SatPkg('Badr', '26.0° East', 'beIN MENA', ['beIN Sports MENA 1', 'beIN Sports MENA 2'], false, _beIn, 'beIN'),
     _SatPkg('Eutelsat 16', '16.0° East', 'Arena Sport', ['Arena Sport 1', 'Arena Sport 2'], false, _arena, 'ARENA'),
-    _SatPkg('Hotbird', '13.0° East', 'Nova Sport', ['Nova Sport 1'], false, _nova, 'NOVA'),
-    _SatPkg('Hispasat', '30.0° West', 'Sport TV', ['Sport TV 1', 'Sport TV 2'], false, _super, 'SPORT'),
+    _SatPkg('Hotbird', '13.0° East', 'Nova Sport', ['Nova Sport 1', 'Nova Sport 2'], false, _nova, 'NOVA'),
   ];
 
   static const List<_SatPkg> _tur = [
     _SatPkg('Nilesat', '7.0° West', 'beIN MENA', ['beIN Sports MENA 5'], false, _beIn, 'beIN'),
     _SatPkg('Badr', '26.0° East', 'beIN MENA', ['beIN Sports MENA 5'], false, _beIn, 'beIN'),
     _SatPkg('Turksat', '42.0° East', 'beIN Sports Turkey', ['beIN Sports 1', 'beIN Sports 2'], false, _beIn, 'beIN'),
-    _SatPkg('Turksat', '42.0° East', 'TRT', ['TRT 1', 'TRT Spor'], true, _onTime, 'TRT'),
+    _SatPkg('Turksat', '42.0° East', 'TRT', ['TRT 1', 'TRT Spor'], true, _trt, 'TRT'),
   ];
 
   static const List<_SatPkg> _bel = [
@@ -197,7 +195,6 @@ class ChannelsService {
     _SatPkg('Nilesat', '7.0° West', 'beIN MENA', ['beIN Sports MENA 1', 'beIN Sports MENA 2', 'beIN Premium 1'], false, _beIn, 'beIN'),
     _SatPkg('Badr', '26.0° East', 'beIN MENA', ['beIN Sports MENA 1', 'beIN Sports MENA 2', 'beIN Premium 1'], false, _beIn, 'beIN'),
     _SatPkg('Eutelsat 16', '16.0° East', 'Arena Sport', ['Arena Sport 1', 'Arena Sport 2'], false, _arena, 'ARENA'),
-    _SatPkg('Eutelsat 16', '16.0° East', 'SuperSport (DigitAlb)', ['SuperSport 1', 'SuperSport 2'], false, _super, 'SS'),
     _SatPkg('Nilesat', '7.0° West', 'Dubai Sports', ['Dubai Sports 1', 'Dubai Sports 2'], true, _nova, 'DUBAI'),
     _SatPkg('Badr', '26.0° East', 'SSC', ['SSC 1', 'SSC Extra 1'], false, _ssc, 'SSC'),
   ];
@@ -214,8 +211,8 @@ class ChannelsService {
     'uefa.europa.conf': _uel, 'uefa.super_cup': _ucl,
     'egy.1': _egypt, 'mar.1': _maroc, 'tun.1': _tunis, 'alg.1': _alger,
     'ksa.1': _saudi,
-    'caf.champions': _caf, 'caf.confed': _caf, 'afc.champions': _afc,
-    'caf.nations': _caf,
+    'caf.champions': _caf, 'caf.confed': _caf, 'caf.nations': _caf,
+    'afc.champions': _afc,
     'bra.1': _southAm, 'arg.1': _southAm,
     'conmebol.libertadores': _southAm, 'conmebol.sudamericana': _southAm,
     'fifa.world': _intl, 'uefa.euro': _intl,
