@@ -3,7 +3,6 @@ import 'package:http/http.dart' as http;
 import '../models/match_models.dart';
 
 class EspnService {
-  // كود 【entity-ESPN¦canonical_name=ESPN】 : اسم الدوري بالعربي
   static const Map<String, String> _leagues = {
     'eng.1': 'الدوري الإنجليزي',
     'eng.2': 'تشامبيونشيب إنجلترا',
@@ -66,9 +65,13 @@ class EspnService {
         if (seen.add(key)) all.add(m);
       }
     }
-    // لو ESPN رجع فاضي خالص، جرب TheSportsDB
-    if (all.isEmpty) {
-      all.addAll(await _fetchSportsDb(date));
+    final extra = await _fetchSportsDb(date);
+    for (final m in extra) {
+      final key =
+          '${m.homeTeam.toLowerCase()}|${m.awayTeam.toLowerCase()}';
+      final exists = all.any((x) =>
+          '${x.homeTeam.toLowerCase()}|${x.awayTeam.toLowerCase()}' == key);
+      if (!exists) all.add(m);
     }
     all.sort((a, b) => a.kickoff.compareTo(b.kickoff));
     return all;
@@ -86,7 +89,8 @@ class EspnService {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       final events = (data['events'] as List?) ?? [];
       return events
-          .map((e) => _parseEvent(e as Map<String, dynamic>, leagueAr))
+          .map((e) =>
+              _parseEvent(e as Map<String, dynamic>, code, leagueAr))
           .whereType<LiveMatch>()
           .toList();
     } catch (_) {
@@ -94,9 +98,11 @@ class EspnService {
     }
   }
 
-  static LiveMatch? _parseEvent(Map<String, dynamic> e, String leagueAr) {
+  static LiveMatch? _parseEvent(
+      Map<String, dynamic> e, String code, String leagueAr) {
     try {
-      final comp = ((e['competitions'] as List).first) as Map<String, dynamic>;
+      final comp =
+          ((e['competitions'] as List).first) as Map<String, dynamic>;
       final competitors = comp['competitors'] as List;
       Map<String, dynamic>? home;
       Map<String, dynamic>? away;
@@ -110,9 +116,10 @@ class EspnService {
       }
       if (home == null || away == null) return null;
 
-      final homeTeam = (home['team'] as Map)['displayName']?.toString() ?? '';
-      final awayTeam = (away['team'] as Map)['displayName']?.toString() ?? '';
-      // استبعاد سيدات وفوتسال وشاطئية لو ظهرت
+      final homeTeam =
+          (home['team'] as Map)['displayName']?.toString() ?? '';
+      final awayTeam =
+          (away['team'] as Map)['displayName']?.toString() ?? '';
       final all = '$homeTeam $awayTeam'.toLowerCase();
       if (all.contains('women') ||
           all.contains('futsal') ||
@@ -137,29 +144,11 @@ class EspnService {
         status = MatchStatus.scheduled;
       }
 
-      // ESPN بيرجع UTC، والتحويل المحلي على موبايلك = توقيت مصر
-      final kickoff =
-          DateTime.parse(e['date'].toString()).toLocal();
-
-      final goals = <MatchGoal>[];
-      final details = (comp['details'] as List?) ?? [];
-      for (final d in details) {
-        final dm = d as Map<String, dynamic>;
-        if (dm['scoringPlay'] == true) {
-          final athletes = (dm['athletesInvolved'] as List?) ?? [];
-          final scorer = athletes.isNotEmpty
-              ? ((athletes.first as Map)['displayName']?.toString() ?? '')
-              : '';
-          final minute =
-              ((dm['clock'] as Map?)?['displayValue']?.toString()) ?? '';
-          if (scorer.isNotEmpty) {
-            goals.add(MatchGoal(scorer: scorer, minute: minute));
-          }
-        }
-      }
+      final kickoff = DateTime.parse(e['date'].toString()).toLocal();
 
       return LiveMatch(
         id: e['id'].toString(),
+        leagueId: code,
         homeTeam: homeTeam,
         awayTeam: awayTeam,
         homeLogo: (home['team'] as Map)['logo']?.toString(),
@@ -171,7 +160,7 @@ class EspnService {
         kickoff: kickoff,
         leagueName: leagueAr,
         venue: ((comp['venue'] as Map?)?['fullName']?.toString()),
-        goals: goals,
+        goals: const [],
         channels: const [],
       );
     } catch (_) {
@@ -179,7 +168,6 @@ class EspnService {
     }
   }
 
-  // ===== TheSportsDB احتياطي =====
   static Future<List<LiveMatch>> _fetchSportsDb(DateTime date) async {
     try {
       final d =
@@ -197,9 +185,8 @@ class EspnService {
         final em = e as Map<String, dynamic>;
         final league = em['strLeague']?.toString() ?? '';
         final leagueAr = _sportsDbLeagueAr(league);
-        if (leagueAr == null) continue; // بره الـ38 المتفق عليهم
+        if (leagueAr == null) continue;
 
-        // strTimestamp بتوقيت UTC من غير Z، فبنضيفها قبل التحويل لمصر
         var ts = em['strTimestamp']?.toString() ?? '';
         if (ts.isEmpty) continue;
         if (!ts.endsWith('Z')) ts = '${ts}Z';
@@ -214,6 +201,7 @@ class EspnService {
 
         out.add(LiveMatch(
           id: em['idEvent']?.toString() ?? '',
+          leagueId: em['idLeague']?.toString() ?? league,
           homeTeam: em['strHomeTeam']?.toString() ?? '',
           awayTeam: em['strAwayTeam']?.toString() ?? '',
           homeLogo: em['strHomeTeamBadge']?.toString(),
