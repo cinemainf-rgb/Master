@@ -8,7 +8,6 @@ class MatchChannel {
   final String position;
   final bool isFree;
   final List<String> channels;
-  final String? frequency;
   final Color? logoColor;
   final String? logoText;
 
@@ -18,7 +17,6 @@ class MatchChannel {
     required this.position,
     required this.isFree,
     this.channels = const [],
-    this.frequency,
     this.logoColor,
     this.logoText,
   });
@@ -47,8 +45,6 @@ class LiveMatch {
   final DateTime kickoff;
   final String? venue;
   final String? round;
-  final String? commentator;
-  final String? tvChannel;
   final List<GoalEvent> goals;
   final List<MatchChannel> channels;
 
@@ -68,8 +64,6 @@ class LiveMatch {
     required this.kickoff,
     this.venue,
     this.round,
-    this.commentator,
-    this.tvChannel,
     this.goals = const [],
     this.channels = const [],
   });
@@ -79,8 +73,6 @@ class LiveMatch {
     int? awayScore,
     MatchStatus? status,
     String? minute,
-    String? commentator,
-    String? tvChannel,
     List<GoalEvent>? goals,
     List<MatchChannel>? channels,
   }) =>
@@ -100,8 +92,6 @@ class LiveMatch {
         kickoff: kickoff,
         venue: venue,
         round: round,
-        commentator: commentator ?? this.commentator,
-        tvChannel: tvChannel ?? this.tvChannel,
         goals: goals ?? this.goals,
         channels: channels ?? this.channels,
       );
