@@ -26,7 +26,7 @@ class _MainNavScreenState extends State<MainNavScreen> {
   }
 
   Future<void> _autoSync() async {
-    await Future.delayed(const Duration(milliseconds: 800));
+    await Future.delayed(const Duration(milliseconds: 900));
     try {
       await SmsInboxReader.syncSilently();
       _dashboardKey.currentState?.loadData();
@@ -50,24 +50,24 @@ class _MainNavScreenState extends State<MainNavScreen> {
             ];
 
             final items = [
-              BottomNavigationBarItem(
-                icon: const Icon(Icons.home_filled),
+              _NavItem(
+                icon: Icons.home_rounded,
                 label: LanguageService.tr('الرئيسية', 'Home'),
               ),
-              BottomNavigationBarItem(
-                icon: const Icon(Icons.sports_soccer),
+              _NavItem(
+                icon: Icons.sports_soccer_rounded,
                 label: LanguageService.tr('المباريات', 'Matches'),
               ),
-              BottomNavigationBarItem(
-                icon: const Icon(Icons.grid_view_rounded),
+              _NavItem(
+                icon: Icons.grid_view_rounded,
                 label: LanguageService.tr('خدمات', 'Services'),
               ),
-              BottomNavigationBarItem(
-                icon: const Icon(Icons.bar_chart_rounded),
+              _NavItem(
+                icon: Icons.bar_chart_rounded,
                 label: LanguageService.tr('تقارير', 'Reports'),
               ),
-              BottomNavigationBarItem(
-                icon: const Icon(Icons.person),
+              _NavItem(
+                icon: Icons.person_rounded,
                 label: LanguageService.tr('الحساب', 'Account'),
               ),
             ];
@@ -87,37 +87,7 @@ class _MainNavScreenState extends State<MainNavScreen> {
                   index: _currentIndex,
                   children: pages,
                 ),
-                bottomNavigationBar: Container(
-                  decoration: BoxDecoration(
-                    color: ThemeService.card(context),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.05),
-                        blurRadius: 10,
-                        offset: const Offset(0, -5),
-                      ),
-                    ],
-                  ),
-                  child: SafeArea(
-                    child: BottomNavigationBar(
-                      currentIndex: _currentIndex,
-                      backgroundColor: ThemeService.card(context),
-                      selectedItemColor:
-                          isDark ? AppColors.gold : AppColors.primary,
-                      unselectedItemColor:
-                          isDark ? const Color(0xFF6B8A86) : Colors.grey,
-                      type: BottomNavigationBarType.fixed,
-                      elevation: 0,
-                      selectedFontSize: 11,
-                      unselectedFontSize: 10,
-                      onTap: (index) {
-                        setState(() => _currentIndex = index);
-                        _dashboardKey.currentState?.loadData();
-                      },
-                      items: items,
-                    ),
-                  ),
-                ),
+                bottomNavigationBar: _buildBottomBar(items, isDark),
               ),
             );
           },
@@ -125,4 +95,88 @@ class _MainNavScreenState extends State<MainNavScreen> {
       },
     );
   }
+
+  Widget _buildBottomBar(List<_NavItem> items, bool isDark) {
+    return Container(
+      decoration: BoxDecoration(
+        color: ThemeService.surface(context),
+        border: Border(
+          top: BorderSide(
+            color: ThemeService.border(context),
+            width: 1,
+          ),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.4 : 0.08),
+            blurRadius: 20,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          child: Row(
+            children: List.generate(items.length, (i) {
+              final selected = _currentIndex == i;
+              final item = items[i];
+              return Expanded(
+                child: InkWell(
+                  onTap: () {
+                    setState(() => _currentIndex = i);
+                    _dashboardKey.currentState?.loadData();
+                  },
+                  borderRadius: BorderRadius.circular(14),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? AppColors.primary.withOpacity(isDark ? 0.18 : 0.12)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          item.icon,
+                          size: 22,
+                          color: selected
+                              ? AppColors.primary
+                              : ThemeService.textMuted(context),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          item.label,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight:
+                                selected ? FontWeight.w800 : FontWeight.w500,
+                            color: selected
+                                ? AppColors.primary
+                                : ThemeService.textMuted(context),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavItem {
+  final IconData icon;
+  final String label;
+  _NavItem({required this.icon, required this.label});
 }
