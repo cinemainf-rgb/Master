@@ -16,39 +16,77 @@ class PinGuard {
       builder: (c) => StatefulBuilder(
         builder: (context, setSt) {
           return AlertDialog(
-            backgroundColor: ThemeService.card(context),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            backgroundColor: ThemeService.surface(context),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20)),
             title: Row(
               children: [
-                const Icon(Icons.lock, color: AppColors.primary),
-                const SizedBox(width: 8),
-                Text(LanguageService.tr('تأكيد الرقم السري', 'Verify PIN'), style: const TextStyle(color: AppColors.primary, fontSize: 18)),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withOpacity(0.14),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.lock_rounded,
+                      color: AppColors.primary, size: 20),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    LanguageService.tr('تأكيد الرقم السري', 'Verify PIN'),
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
               ],
             ),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(LanguageService.tr('ادخل الرقم السري لتأكيد العملية', 'Enter PIN to confirm'), style: TextStyle(color: ThemeService.textLight(context), fontSize: 13)),
-                const SizedBox(height: 12),
+                Text(
+                  LanguageService.tr(
+                    'ادخل الرقم السري لتأكيد العملية',
+                    'Enter PIN to confirm',
+                  ),
+                  style: TextStyle(
+                    color: ThemeService.textMuted(context),
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 14),
                 TextField(
                   controller: pinCtrl,
                   keyboardType: TextInputType.number,
                   maxLength: 4,
                   obscureText: true,
                   autofocus: true,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 24,
+                    letterSpacing: 12,
+                    fontWeight: FontWeight.w900,
+                  ),
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: InputDecoration(
                     labelText: LanguageService.tr('الرقم السري', 'PIN'),
-                    errorText: error ? LanguageService.tr('الرقم غلط', 'Wrong PIN') : null,
+                    errorText:
+                        error ? LanguageService.tr('الرقم غلط', 'Wrong PIN') : null,
                     counterText: '',
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
                   ),
                 ),
               ],
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(c, false), child: Text(LanguageService.tr('إلغاء', 'Cancel'), style: const TextStyle(color: Colors.grey))),
+              TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: Text(LanguageService.tr('إلغاء', 'Cancel')),
+              ),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
                 onPressed: () async {
                   final ok = await DbService.verifyPin(pinCtrl.text.trim());
                   if (ok) {
@@ -58,7 +96,7 @@ class PinGuard {
                     HapticFeedback.vibrate();
                   }
                 },
-                child: Text(LanguageService.tr('تأكيد', 'Confirm'), style: const TextStyle(color: Colors.white)),
+                child: Text(LanguageService.tr('تأكيد', 'Confirm')),
               ),
             ],
           );
