@@ -1,37 +1,58 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  static const Color primary = Color(0xFF00B8A9);
-  static const Color primaryDark = Color(0xFF00948A);
-  static const Color primaryLight = Color(0xFF7EDDD2);
+  // ═══════════ Brand ═══════════
+  static const Color primary = Color(0xFF14C8B8);
+  static const Color primaryDark = Color(0xFF0A8E82);
+  static const Color primaryLight = Color(0xFF7CE8DD);
 
-  static const Color gold = Color(0xFFD4AF37);
-  static const Color goldLight = Color(0xFFFFF2B0);
+  static const Color gold = Color(0xFFE5B945);
+  static const Color goldLight = Color(0xFFFFF1B8);
+  static const Color goldDark = Color(0xFF9E7B1F);
 
-  static const Color success = Color(0xFF2E7D32);
-  static const Color error = Color(0xFFD32F2F);
-  static const Color warning = Color(0xFFED6C02);
+  // ═══════════ Semantic ═══════════
+  static const Color success = Color(0xFF2ECC71);
+  static const Color error = Color(0xFFFF4757);
+  static const Color warning = Color(0xFFFFA502);
+  static const Color info = Color(0xFF3B82F6);
 
-  static const Color background = Color(0xFFF0FDF9);
-  static const Color card = Colors.white;
+  // ═══════════ Dark Theme (افتراضي) ═══════════
+  static const Color bg = Color(0xFF041316);
+  static const Color bgDeep = Color(0xFF020B0D);
+  static const Color surface = Color(0xFF0B262D);
+  static const Color surfaceHigh = Color(0xFF123038);
+  static const Color surfaceMint = Color(0xFF0F3A3D);
+  static const Color border = Color(0xFF1A4A50);
 
-  static const Color textDark = Color(0xFF0B3D3A);
-  static const Color textLight = Color(0xFF757575);
+  static const Color text = Color(0xFFF0FDFA);
+  static const Color textMuted = Color(0xFF7A9BA3);
+  static const Color textDim = Color(0xFF4A6B72);
 
-  static const Color petrol = Color(0xFF0B3D3A);
-  static const Color petrolSoft = Color(0xFF14524D);
-  static const Color cardMint = Color(0xFFCFF7EC);
-  static const Color cardMint2 = Color(0xFFE3FFF6);
+  // ═══════════ Light Theme ═══════════
+  static const Color lightBg = Color(0xFFF0FDF9);
+  static const Color lightSurface = Colors.white;
+  static const Color lightSurfaceMint = Color(0xFFE3FFF6);
+  static const Color lightBorder = Color(0xFFC7E8DF);
+  static const Color lightText = Color(0xFF0B3D3A);
+  static const Color lightTextMuted = Color(0xFF6B8A87);
 
-  static const Color border = Colors.black12;
-  static const Color divider = Colors.black12;
+  // ═══════════ Legacy Aliases (للتوافق مع الكود القديم) ═══════════
+  static const Color background = lightBg;
+  static const Color card = lightSurface;
+  static const Color textDark = lightText;
+  static const Color textLight = lightTextMuted;
+  static const Color petrol = primaryDark;
+  static const Color petrolSoft = primaryDark;
+  static const Color cardMint = lightSurfaceMint;
+  static const Color cardMint2 = lightSurfaceMint;
+  static const Color divider = lightBorder;
 
-  // ألوان الوضع الليلي (للرجوع ليها بعدين)
-  static const Color darkBg = Color(0xFF062E2A);
-  static const Color darkCard = Color(0xFF0B3D3A);
-  static const Color darkCardMint = Color(0xFF114B47);
-  static const Color darkCardMint2 = Color(0xFF0E3F3B);
-  static const Color darkText = Color(0xFFE3FFF6);
-  static const Color darkTextLight = Color(0xFF9DB8B4);
-  static const Color darkBorder = Color(0xFF1F5F5A);
+  // Dark aliases
+  static const Color darkBg = bg;
+  static const Color darkCard = surface;
+  static const Color darkCardMint = surfaceHigh;
+  static const Color darkCardMint2 = surfaceHigh;
+  static const Color darkText = text;
+  static const Color darkTextLight = textMuted;
+  static const Color darkBorder = border;
 }
