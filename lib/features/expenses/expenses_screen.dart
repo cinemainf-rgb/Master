@@ -34,21 +34,42 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: ThemeService.card(context),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(LanguageService.tr('إضافة مصروف جديد', 'Add New Expense'), style: const TextStyle(color: AppColors.primary)),
+        backgroundColor: ThemeService.surface(context),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          LanguageService.tr('إضافة مصروف جديد', 'Add New Expense'),
+          style: const TextStyle(
+            color: AppColors.primary,
+            fontWeight: FontWeight.w800,
+            fontSize: 17,
+          ),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: titleCtrl, decoration: InputDecoration(labelText: LanguageService.tr('بند المصروف', 'Expense Title'))),
+            TextField(
+              controller: titleCtrl,
+              decoration: InputDecoration(
+                labelText:
+                    LanguageService.tr('بند المصروف', 'Expense Title'),
+              ),
+            ),
             const SizedBox(height: 12),
-            TextField(controller: amountCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: LanguageService.tr('المبلغ', 'Amount'))),
+            TextField(
+              controller: amountCtrl,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: LanguageService.tr('المبلغ', 'Amount'),
+              ),
+            ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text(LanguageService.tr('إلغاء', 'Cancel'), style: const TextStyle(color: Colors.grey))),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(LanguageService.tr('إلغاء', 'Cancel')),
+          ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
             onPressed: () async {
               if (titleCtrl.text.isEmpty || amountCtrl.text.isEmpty) return;
               double amount = double.tryParse(amountCtrl.text) ?? 0;
@@ -60,14 +81,19 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               );
               final err = await DbService.addExpense(newExpense);
               if (err != null) {
-                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.error));
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(err),
+                    backgroundColor: AppColors.error,
+                  ));
+                }
                 return;
               }
               _loadData();
               if (context.mounted) Navigator.pop(context);
             },
-            child: Text(LanguageService.tr('حفظ', 'Save'), style: const TextStyle(color: Colors.white)),
-          )
+            child: Text(LanguageService.tr('حفظ', 'Save')),
+          ),
         ],
       ),
     );
@@ -79,21 +105,42 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: ThemeService.card(context),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(LanguageService.tr('تعديل مصروف', 'Edit Expense'), style: const TextStyle(color: AppColors.primary)),
+        backgroundColor: ThemeService.surface(context),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          LanguageService.tr('تعديل مصروف', 'Edit Expense'),
+          style: const TextStyle(
+            color: AppColors.primary,
+            fontWeight: FontWeight.w800,
+            fontSize: 17,
+          ),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: titleCtrl, decoration: InputDecoration(labelText: LanguageService.tr('بند المصروف', 'Expense Title'))),
+            TextField(
+              controller: titleCtrl,
+              decoration: InputDecoration(
+                labelText:
+                    LanguageService.tr('بند المصروف', 'Expense Title'),
+              ),
+            ),
             const SizedBox(height: 12),
-            TextField(controller: amountCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: LanguageService.tr('المبلغ', 'Amount'))),
+            TextField(
+              controller: amountCtrl,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: LanguageService.tr('المبلغ', 'Amount'),
+              ),
+            ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text(LanguageService.tr('إلغاء', 'Cancel'), style: const TextStyle(color: Colors.grey))),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(LanguageService.tr('إلغاء', 'Cancel')),
+          ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
             onPressed: () async {
               if (titleCtrl.text.isEmpty || amountCtrl.text.isEmpty) return;
               double amount = double.tryParse(amountCtrl.text) ?? 0;
@@ -105,14 +152,19 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               );
               final err = await DbService.updateExpense(updated);
               if (err != null) {
-                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), backgroundColor: AppColors.error));
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(err),
+                    backgroundColor: AppColors.error,
+                  ));
+                }
                 return;
               }
               _loadData();
               if (context.mounted) Navigator.pop(context);
             },
-            child: Text(LanguageService.tr('حفظ', 'Save'), style: const TextStyle(color: Colors.white)),
-          )
+            child: Text(LanguageService.tr('حفظ', 'Save')),
+          ),
         ],
       ),
     );
@@ -122,12 +174,23 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: ThemeService.card(context),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(LanguageService.tr('حذف المصروف؟', 'Delete Expense?'), style: const TextStyle(color: AppColors.error)),
-        content: Text('${LanguageService.tr('هيتم حذف', 'Will delete')} "${e.title}" ${LanguageService.tr('وإرجاع المبلغ للخزنة.', 'and refund to cash.')}'),
+        backgroundColor: ThemeService.surface(context),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          LanguageService.tr('حذف المصروف؟', 'Delete Expense?'),
+          style: const TextStyle(
+            color: AppColors.error,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        content: Text(
+          '${LanguageService.tr('هيتم حذف', 'Will delete')} "${e.title}" ${LanguageService.tr('وإرجاع المبلغ للخزنة.', 'and refund to cash.')}',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text(LanguageService.tr('إلغاء', 'Cancel'), style: const TextStyle(color: Colors.grey))),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(LanguageService.tr('إلغاء', 'Cancel')),
+          ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () async {
@@ -135,8 +198,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               _loadData();
               if (context.mounted) Navigator.pop(context);
             },
-            child: Text(LanguageService.tr('حذف', 'Delete'), style: const TextStyle(color: Colors.white)),
-          )
+            child: Text(LanguageService.tr('حذف', 'Delete')),
+          ),
         ],
       ),
     );
@@ -147,78 +210,194 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     return ValueListenableBuilder<bool>(
       valueListenable: PrivacyService.hide,
       builder: (context, hide, _) {
-        final formatter = NumberFormat.currency(symbol: LanguageService.tr('ج', 'EGP'), decimalDigits: 0, locale: 'en_US');
-        final total = _expenses.fold(0.0, (sum, e) => sum + e.amount);
+        final formatter = NumberFormat.currency(
+          symbol: LanguageService.tr('ج', 'EGP'),
+          decimalDigits: 0,
+          locale: 'en_US',
+        );
+        final total = _expenses.fold<double>(0.0, (sum, e) => sum + e.amount);
 
         return Scaffold(
           backgroundColor: ThemeService.bg(context),
           appBar: AppBar(
-            title: Text(LanguageService.tr('المصروفات', 'Expenses'), style: TextStyle(color: ThemeService.text(context))),
+            title: Text(
+              LanguageService.tr('المصروفات', 'Expenses'),
+              style: TextStyle(
+                color: ThemeService.text(context),
+                fontWeight: FontWeight.w800,
+                fontSize: 18,
+              ),
+            ),
             actions: [
               IconButton(
-                icon: Icon(hide ? Icons.visibility_off : Icons.visibility, color: ThemeService.text(context)),
+                icon: Icon(
+                  hide
+                      ? Icons.visibility_off_rounded
+                      : Icons.visibility_rounded,
+                  color: ThemeService.text(context),
+                ),
                 onPressed: () => PrivacyService.toggle(),
               ),
             ],
           ),
-          floatingActionButton: FloatingActionButton(backgroundColor: AppColors.primary, onPressed: _showAddExpenseDialog, child: const Icon(Icons.add, color: Colors.white)),
+          floatingActionButton: FloatingActionButton(
+            onPressed: _showAddExpenseDialog,
+            child: const Icon(Icons.add_rounded),
+          ),
           body: Column(
             children: [
               Container(
                 margin: const EdgeInsets.all(16),
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(18),
                 width: double.infinity,
-                decoration: BoxDecoration(color: AppColors.error, borderRadius: BorderRadius.circular(20)),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFEF4444), Color(0xFF991B1B)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.error.withOpacity(0.4),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(LanguageService.tr('إجمالي المصروفات', 'Total Expenses'), style: const TextStyle(color: Colors.white70, fontSize: 16)),
-                    const SizedBox(height: 8),
-                    Text(hide ? '****' : formatter.format(total), style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold)),
+                    Text(
+                      LanguageService.tr(
+                          'إجمالي المصروفات', 'Total Expenses'),
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      hide ? '****' : formatter.format(total),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
                   ],
                 ),
               ),
               Expanded(
                 child: _expenses.isEmpty
-                    ? Center(child: Text(LanguageService.tr('لا يوجد مصروفات', 'No expenses'), style: TextStyle(color: ThemeService.textLight(context))))
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.money_off_rounded,
+                              size: 64,
+                              color: ThemeService.textMuted(context)
+                                  .withOpacity(0.5),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              LanguageService.tr(
+                                  'لا يوجد مصروفات', 'No expenses'),
+                              style: TextStyle(
+                                color: ThemeService.textMuted(context),
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
                     : ListView.builder(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         itemCount: _expenses.length,
                         itemBuilder: (context, index) {
                           final e = _expenses[index];
                           return Container(
-                            margin: const EdgeInsets.only(bottom: 12),
+                            margin: const EdgeInsets.only(bottom: 10),
                             padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(16), border: Border.all(color: ThemeService.border(context))),
+                            decoration: BoxDecoration(
+                              color: ThemeService.surface(context),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                  color: ThemeService.border(context)),
+                            ),
                             child: Row(
                               children: [
-                                CircleAvatar(backgroundColor: AppColors.error.withOpacity(0.1), child: const Icon(Icons.money_off, color: AppColors.error)),
+                                Container(
+                                  width: 42,
+                                  height: 42,
+                                  decoration: BoxDecoration(
+                                    color:
+                                        AppColors.error.withOpacity(0.14),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.money_off_rounded,
+                                    color: AppColors.error,
+                                    size: 20,
+                                  ),
+                                ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Text(e.title, style: TextStyle(color: ThemeService.text(context), fontWeight: FontWeight.bold, fontSize: 16)),
-                                      Text(e.date, style: TextStyle(color: ThemeService.textLight(context), fontSize: 12)),
+                                      Text(
+                                        e.title,
+                                        style: TextStyle(
+                                          color: ThemeService.text(context),
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                      Text(
+                                        e.date,
+                                        style: TextStyle(
+                                          color: ThemeService.textMuted(
+                                              context),
+                                          fontSize: 11,
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
                                 Column(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.end,
                                   children: [
-                                    Text(hide ? '****' : formatter.format(e.amount), style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.bold, fontSize: 16)),
+                                    Text(
+                                      hide ? '****' : formatter.format(e.amount),
+                                      style: const TextStyle(
+                                        color: AppColors.error,
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 14,
+                                      ),
+                                    ),
                                     Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         IconButton(
-                                          icon: const Icon(Icons.edit, color: Colors.blue, size: 20),
-                                          onPressed: () => _showEditExpenseDialog(e),
-                                          tooltip: LanguageService.tr('تعديل', 'Edit'),
+                                          icon: const Icon(Icons.edit_rounded,
+                                              color: AppColors.info,
+                                              size: 18),
+                                          onPressed: () =>
+                                              _showEditExpenseDialog(e),
                                         ),
                                         IconButton(
-                                          icon: const Icon(Icons.delete, color: AppColors.error, size: 20),
-                                          onPressed: () => _showDeleteExpenseDialog(e),
-                                          tooltip: LanguageService.tr('حذف', 'Delete'),
+                                          icon: const Icon(
+                                              Icons.delete_rounded,
+                                              color: AppColors.error,
+                                              size: 18),
+                                          onPressed: () =>
+                                              _showDeleteExpenseDialog(e),
                                         ),
                                       ],
                                     ),
