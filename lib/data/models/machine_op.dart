@@ -17,27 +17,23 @@ class MachineOp {
     required this.date,
   });
 
-  Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'machineId': machineId,
-      'service': service,
-      'number': number,
-      'amount': amount,
-      'commission': commission,
-      'date': date,
-    };
-  }
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'machineId': machineId,
+        'service': service,
+        'number': number,
+        'amount': amount,
+        'commission': commission,
+        'date': date,
+      };
 
-  factory MachineOp.fromMap(Map<dynamic, dynamic> map) {
-    return MachineOp(
-      id: map['id'] ?? '',
-      machineId: map['machineId'] ?? '',
-      service: map['service'] ?? '',
-      number: map['number'] ?? '',
-      amount: (map['amount'] as num?)?.toDouble() ?? 0.0,
-      commission: (map['commission'] as num?)?.toDouble() ?? 0.0,
-      date: map['date'] ?? '',
-    );
-  }
+  factory MachineOp.fromMap(Map<dynamic, dynamic> map) => MachineOp(
+        id: map['id']?.toString() ?? '',
+        machineId: map['machineId']?.toString() ?? '',
+        service: map['service']?.toString() ?? '',
+        number: map['number']?.toString() ?? '',
+        amount: (map['amount'] as num?)?.toDouble() ?? 0.0,
+        commission: (map['commission'] as num?)?.toDouble() ?? 0.0,
+        date: map['date']?.toString() ?? '',
+      );
 }
