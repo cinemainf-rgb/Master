@@ -17,5 +17,6 @@ class LanguageService {
 
   static String tr(String ar, String en) => isEnglish.value ? en : ar;
 
-  static TextDirection get dir => isEnglish.value ? TextDirection.ltr : TextDirection.rtl;
+  static TextDirection get dir =>
+      isEnglish.value ? TextDirection.ltr : TextDirection.rtl;
 }
