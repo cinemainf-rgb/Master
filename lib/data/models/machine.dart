@@ -11,21 +11,17 @@ class Machine {
     required this.totalCommission,
   });
 
-  Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'name': name,
-      'balance': balance,
-      'totalCommission': totalCommission,
-    };
-  }
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'name': name,
+        'balance': balance,
+        'totalCommission': totalCommission,
+      };
 
-  factory Machine.fromMap(Map<dynamic, dynamic> map) {
-    return Machine(
-      id: map['id'] ?? '',
-      name: map['name'] ?? '',
-      balance: (map['balance'] as num?)?.toDouble() ?? 0.0,
-      totalCommission: (map['totalCommission'] as num?)?.toDouble() ?? 0.0,
-    );
-  }
+  factory Machine.fromMap(Map<dynamic, dynamic> map) => Machine(
+        id: map['id']?.toString() ?? '',
+        name: map['name']?.toString() ?? '',
+        balance: (map['balance'] as num?)?.toDouble() ?? 0.0,
+        totalCommission: (map['totalCommission'] as num?)?.toDouble() ?? 0.0,
+      );
 }
