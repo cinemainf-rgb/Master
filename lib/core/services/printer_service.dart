@@ -13,6 +13,7 @@ class PrinterService {
   static String get printerName => _printerName;
   static bool get isConnected => _bt != null && _bt!.isConnected;
 
+  // ═══════ Constants ═══════
   static const double _paperWidth = 384;
   static const double _logoWidth = 180;
   static const double _bodySize = 22;
@@ -25,6 +26,7 @@ class PrinterService {
   static const double _padding = 10;
   static const double _logoGap = 2;
 
+  // ═══════ Auto Connect ═══════
   static Future<void> autoConnect() async {
     try {
       await Permission.bluetoothConnect.request();
@@ -36,14 +38,20 @@ class PrinterService {
       BluetoothDevice? target;
       for (final d in bonded) {
         final n = (d.name ?? '').toLowerCase();
-        if (n.contains('razytech') || n.contains('5890') || n.contains('printer') || n.contains('pos') || n.contains('thermal')) {
+        if (n.contains('razytech') ||
+            n.contains('5890') ||
+            n.contains('printer') ||
+            n.contains('pos') ||
+            n.contains('thermal')) {
           target = d;
           break;
         }
       }
       if (target == null) return;
       if (_bt != null && _bt!.isConnected) return;
-      try { _bt?.close(); } catch (_) {}
+      try {
+        _bt?.close();
+      } catch (_) {}
       _bt = await BluetoothConnection.toAddress(target.address);
       if (_bt?.isConnected ?? false) {
         _printerName = target.name ?? 'Printer';
@@ -58,12 +66,16 @@ class PrinterService {
       BluetoothDevice chosen = bonded.first;
       for (final d in bonded) {
         final n = (d.name ?? '').toLowerCase();
-        if (n.contains('razytech') || n.contains('5890') || n.contains('printer')) {
+        if (n.contains('razytech') ||
+            n.contains('5890') ||
+            n.contains('printer')) {
           chosen = d;
           break;
         }
       }
-      try { _bt?.close(); } catch (_) {}
+      try {
+        _bt?.close();
+      } catch (_) {}
       _bt = await BluetoothConnection.toAddress(chosen.address);
       if (_bt?.isConnected ?? false) {
         _printerName = chosen.name ?? 'Printer';
@@ -73,9 +85,12 @@ class PrinterService {
     return false;
   }
 
-  static Future<void> _sendBitmap(ui.Image image, {bool invert = false}) async {
+  // ═══════ Bitmap ═══════
+  static Future<void> _sendBitmap(ui.Image image,
+      {bool invert = false}) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final byteData =
+        await image.toByteData(format: ui.ImageByteFormat.rawRgba);
     final rgba = byteData!.buffer.asUint8List();
     final int w = image.width;
     final int h = image.height;
@@ -106,13 +121,15 @@ class PrinterService {
     final bytes = <int>[];
     bytes.addAll([0x1B, 0x40]);
     bytes.addAll([0x1B, 0x61, 0x01]);
-    bytes.addAll([0x1D, 0x76, 0x30, 0x00, bytesPerRow & 0xFF, 0, h & 0xFF, h >> 8]);
+    bytes.addAll([0x1D, 0x76, 0x30, 0x00, bytesPerRow & 0xFF, 0,
+      h & 0xFF, h >> 8]);
     bytes.addAll(mono);
 
     _bt!.output.add(Uint8List.fromList(bytes));
     await _bt!.output.allSent;
   }
 
+  // ═══════ Print with logo ═══════
   static Future<void> _printWithLogo(List<String> lines) async {
     if (_bt == null || !(_bt?.isConnected ?? false)) return;
     if (_isPrinting) return;
@@ -127,11 +144,15 @@ class PrinterService {
       double drawHeight = 0;
 
       try {
-        final ByteData data = await rootBundle.load('assets/images/logo.png');
-        final ui.Codec codec = await ui.instantiateImageCodec(data.buffer.asUint8List(), targetWidth: _logoWidth.toInt());
+        final ByteData data =
+            await rootBundle.load('assets/images/logo.png');
+        final ui.Codec codec = await ui.instantiateImageCodec(
+            data.buffer.asUint8List(),
+            targetWidth: _logoWidth.toInt());
         final ui.FrameInfo fi = await codec.getNextFrame();
         logoImg = fi.image;
-        final byteData = await logoImg.toByteData(format: ui.ImageByteFormat.rawRgba);
+        final byteData =
+            await logoImg.toByteData(format: ui.ImageByteFormat.rawRgba);
         final rgba = byteData!.buffer.asUint8List();
         final w = logoImg.width;
         final h = logoImg.height;
@@ -203,7 +224,10 @@ class PrinterService {
         }
 
         final painter = TextPainter(
-          text: TextSpan(text: line, style: TextStyle(color: Colors.black, fontSize: fontSize, fontWeight: weight)),
+          text: TextSpan(
+              text: line,
+              style: TextStyle(
+                  color: Colors.black, fontSize: fontSize, fontWeight: weight)),
           textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
           textAlign: TextAlign.center,
         );
@@ -213,14 +237,26 @@ class PrinterService {
       }
 
       final recorder = ui.PictureRecorder();
-      final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, _paperWidth, totalHeight));
-      canvas.drawRect(Rect.fromLTWH(0, 0, _paperWidth, totalHeight), Paint()..color = Colors.white);
+      final canvas = Canvas(
+          recorder, Rect.fromLTWH(0, 0, _paperWidth, totalHeight));
+      canvas.drawRect(Rect.fromLTWH(0, 0, _paperWidth, totalHeight),
+          Paint()..color = Colors.white);
 
       double y = _padding;
       if (logoImg != null && drawHeight > 0 && logoWidth > 0) {
-        final paint = Paint()..colorFilter = ColorFilter.matrix([-1, 0, 0, 0, 255, 0, -1, 0, 0, 255, 0, 0, -1, 0, 255, 0, 0, 0, 1, 0]);
+        final paint = Paint()
+          ..colorFilter = const ColorFilter.matrix([
+            -1, 0, 0, 0, 255,
+            0, -1, 0, 0, 255,
+            0, 0, -1, 0, 255,
+            0, 0, 0, 1, 0
+          ]);
         final double x = (_paperWidth - drawWidth) / 2;
-        canvas.drawImageRect(logoImg, Rect.fromLTWH(logoLeft, logoTop, logoWidth, logoHeight), Rect.fromLTWH(x, y, drawWidth, drawHeight), paint);
+        canvas.drawImageRect(
+            logoImg,
+            Rect.fromLTWH(logoLeft, logoTop, logoWidth, logoHeight),
+            Rect.fromLTWH(x, y, drawWidth, drawHeight),
+            paint);
         y += drawHeight + _logoGap;
       }
 
@@ -231,7 +267,8 @@ class PrinterService {
       }
 
       final picture = recorder.endRecording();
-      final img = await picture.toImage(_paperWidth.toInt(), totalHeight.ceil());
+      final img =
+          await picture.toImage(_paperWidth.toInt(), totalHeight.ceil());
       await _sendBitmap(img);
     } finally {
       _isPrinting = false;
@@ -249,6 +286,7 @@ class PrinterService {
     } catch (_) {}
   }
 
+  // ═══════ Public: Print Receipt ═══════
   static Future<void> printReceipt({
     required String storeName,
     required List<Map<String, dynamic>> items,
@@ -262,7 +300,8 @@ class PrinterService {
       lines.add(date);
       lines.add('------------------------------');
       for (var item in items) {
-        lines.add('${item['name']} x${item['qty']} = ${item['price'] * item['qty']}');
+        lines.add(
+            '${item['name']} x${item['qty']} = ${item['price'] * item['qty']}');
       }
       lines.add('------------------------------');
       lines.add('Total: $total');
@@ -272,6 +311,7 @@ class PrinterService {
     } catch (_) {}
   }
 
+  // ═══════ Public: Print Machine Receipt ═══════
   static Future<void> printMachineReceipt({
     required String service,
     required String number,
@@ -285,8 +325,10 @@ class PrinterService {
     try {
       final total = amount + tax + commission;
       final now = DateTime.now();
-      final dateStr = '${now.day}/${now.month}/${now.year} - ${now.hour > 12 ? now.hour - 12 : now.hour == 0 ? 12 : now.hour}:${now.minute.toString().padLeft(2, '0')} ${now.hour >= 12 ? 'م' : 'ص'}';
-      final txId = (now.millisecondsSinceEpoch % 1000000).toString().padLeft(6, '0');
+      final dateStr =
+          '${now.day}/${now.month}/${now.year} - ${now.hour > 12 ? now.hour - 12 : now.hour == 0 ? 12 : now.hour}:${now.minute.toString().padLeft(2, '0')} ${now.hour >= 12 ? 'م' : 'ص'}';
+      final txId =
+          (now.millisecondsSinceEpoch % 1000000).toString().padLeft(6, '0');
 
       final lines = <String>[];
       lines.add('FAZLAKA');
@@ -312,6 +354,7 @@ class PrinterService {
     return v.toStringAsFixed(2);
   }
 
+  // ═══════ Public: Print Net Card ═══════
   static Future<void> printNetCard(
     String number,
     String price,
@@ -340,7 +383,8 @@ class PrinterService {
 
       final now = DateTime.now();
       final dateStr = '${now.day}/${now.month}/${now.year}';
-      final timeStr = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+      final timeStr =
+          '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
 
       await _printWithLogo([
         '01016620065 - 01141418040',
