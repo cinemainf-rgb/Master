@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'core/constants/app_colors.dart';
-import 'core/services/auto_backup_service.dart';
 import 'core/services/db_service.dart';
 import 'core/services/language_service.dart';
 import 'core/services/notification_service.dart';
@@ -10,13 +10,19 @@ import 'features/auth/lock_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      systemNavigationBarColor: AppColors.bg,
+      systemNavigationBarIconBrightness: Brightness.light,
+    ),
+  );
   await DbService.init();
   await LanguageService.init();
   await ThemeService.init();
   await PrivacyService.init();
   await NotificationService.init();
-  AutoBackupService.checkAndRun();
-  NotificationService.checkAndNotify();
   runApp(const FazlakaApp());
 }
 
@@ -27,48 +33,102 @@ class FazlakaApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: LanguageService.isEnglish,
-      builder: (context, isEnglish, _) {
+      builder: (context, isEn, _) {
         return ValueListenableBuilder<bool>(
           valueListenable: ThemeService.isDark,
           builder: (context, isDark, __) {
             return MaterialApp(
               title: 'Fazlaka Master',
               debugShowCheckedModeBanner: false,
+              themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
+              darkTheme: _buildTheme(true),
+              theme: _buildTheme(false),
               builder: (context, widget) {
                 return Directionality(
-                  textDirection: isEnglish ? TextDirection.ltr : TextDirection.rtl,
-                  child: widget!,
+                  textDirection: isEn ? TextDirection.ltr : TextDirection.rtl,
+                  child: widget ?? const SizedBox(),
                 );
               },
-              theme: ThemeData(
-                brightness: isDark ? Brightness.dark : Brightness.light,
-                scaffoldBackgroundColor: isDark
-                    ? const Color(0xFF062E2A)
-                    : const Color(0xFFF0FDF9),
-                primaryColor: AppColors.primary,
-                colorScheme: ColorScheme.fromSeed(
-                  seedColor: AppColors.primary,
-                  brightness: isDark ? Brightness.dark : Brightness.light,
-                ),
-                appBarTheme: AppBarTheme(
-                  backgroundColor: Colors.transparent,
-                  elevation: 0,
-                  iconTheme: IconThemeData(
-                    color: isDark ? const Color(0xFFE3FFF6) : AppColors.primary,
-                  ),
-                ),
-                pageTransitionsTheme: const PageTransitionsTheme(
-                  builders: {
-                    TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-                    TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-                  },
-                ),
-              ),
               home: const LockScreen(),
             );
           },
         );
       },
+    );
+  }
+
+  ThemeData _buildTheme(bool isDark) {
+    final bg = isDark ? AppColors.bg : AppColors.lightBg;
+    final surface = isDark ? AppColors.surface : AppColors.lightSurface;
+    final text = isDark ? AppColors.text : AppColors.lightText;
+    final border = isDark ? AppColors.border : AppColors.lightBorder;
+    final muted = isDark ? AppColors.textMuted : AppColors.lightTextMuted;
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: isDark ? Brightness.dark : Brightness.light,
+      scaffoldBackgroundColor: bg,
+      primaryColor: AppColors.primary,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: AppColors.primary,
+        brightness: isDark ? Brightness.dark : Brightness.light,
+        surface: surface,
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: false,
+        iconTheme: IconThemeData(color: text),
+        titleTextStyle: TextStyle(color: text, fontSize: 19, fontWeight: FontWeight.w700),
+      ),
+      cardTheme: CardTheme(
+        color: surface,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: surface,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+        ),
+        labelStyle: TextStyle(color: muted),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.primary,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: AppColors.primary),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        elevation: 4,
+      ),
+      dividerTheme: DividerThemeData(color: border, thickness: 1),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        },
+      ),
     );
   }
 }
