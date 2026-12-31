@@ -19,29 +19,25 @@ class Product {
     List<String>? serials,
   }) : serials = serials ?? [];
 
-  Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'name': name,
-      'barcode': barcode,
-      'buyPrice': buyPrice,
-      'sellPrice': sellPrice,
-      'qty': qty,
-      'trackSerial': trackSerial,
-      'serials': serials,
-    };
-  }
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'name': name,
+        'barcode': barcode,
+        'buyPrice': buyPrice,
+        'sellPrice': sellPrice,
+        'qty': qty,
+        'trackSerial': trackSerial,
+        'serials': serials,
+      };
 
-  factory Product.fromMap(Map<dynamic, dynamic> map) {
-    return Product(
-      id: map['id'] ?? '',
-      name: map['name'] ?? '',
-      barcode: map['barcode'] ?? '',
-      buyPrice: (map['buyPrice'] as num?)?.toDouble() ?? 0.0,
-      sellPrice: (map['sellPrice'] as num?)?.toDouble() ?? 0.0,
-      qty: map['qty'] ?? 0,
-      trackSerial: map['trackSerial'] ?? false,
-      serials: (map['serials'] as List?)?.map((e) => e.toString()).toList() ?? [],
-    );
-  }
+  factory Product.fromMap(Map<dynamic, dynamic> map) => Product(
+        id: map['id']?.toString() ?? '',
+        name: map['name']?.toString() ?? '',
+        barcode: map['barcode']?.toString() ?? '',
+        buyPrice: (map['buyPrice'] as num?)?.toDouble() ?? 0.0,
+        sellPrice: (map['sellPrice'] as num?)?.toDouble() ?? 0.0,
+        qty: (map['qty'] as num?)?.toInt() ?? 0,
+        trackSerial: map['trackSerial'] == true,
+        serials: (map['serials'] as List?)?.map((e) => e.toString()).toList() ?? [],
+      );
 }
