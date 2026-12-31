@@ -33,7 +33,7 @@ class SmsWalletService {
     final b = body.trim();
     final s = sender.toLowerCase();
 
-    // ===== إنستاباي =====
+    // ═══════ InstaPay ═══════
     if (b.contains('تحويل لحظي') && b.contains('بطاقتكم مسبقة الدفع')) {
       bool isIn = b.contains('إضافة تحويل لحظي');
       final amountMatch = RegExp(r'(\d+(?:\.\d+)?)\s*جم').firstMatch(b);
@@ -67,15 +67,19 @@ class SmsWalletService {
       );
     }
 
-    // ===== فودافون كاش =====
-    final isVF = s.contains('vodafone') || s.contains('فودافون') || b.contains('فودافون') || b.contains('كاش');
+    // ═══════ Vodafone Cash ═══════
+    final isVF = s.contains('vodafone') ||
+        s.contains('فودافون') ||
+        b.contains('فودافون') ||
+        b.contains('كاش');
     if (isVF) {
       bool? isIn;
       if (b.contains('تم استلام مبلغ')) isIn = true;
       if (b.contains('تم تحويل') && b.contains('لرقم')) isIn = false;
       if (isIn == null) return null;
 
-      final amountMatch = RegExp(r'(?:مبلغ|تحويل)\s+(\d+(?:\.\d+)?)\s*جنيه').firstMatch(b);
+      final amountMatch =
+          RegExp(r'(?:مبلغ|تحويل)\s+(\d+(?:\.\d+)?)\s*جنيه').firstMatch(b);
       final amount = double.tryParse(amountMatch?.group(1) ?? '') ?? 0;
       if (amount <= 0) return null;
 
@@ -85,7 +89,8 @@ class SmsWalletService {
       if (isIn) {
         final fromMatch = RegExp(r'من رقم\s+(01\d{9})').firstMatch(b);
         customerPhone = fromMatch?.group(1) ?? '';
-        final walletMatch = RegExp(r'على رقم محفظتك\s+(01\d{9})').firstMatch(b);
+        final walletMatch =
+            RegExp(r'على رقم محفظتك\s+(01\d{9})').firstMatch(b);
         walletPhone = walletMatch?.group(1) ?? '';
       } else {
         final toMatch = RegExp(r'لرقم\s+(01\d{9})').firstMatch(b);
@@ -93,12 +98,19 @@ class SmsWalletService {
       }
 
       double fee = 0;
-      final feeMatch = RegExp(r'مصاريف الخدمة\s+(\d+(?:\.\d+)?)').firstMatch(b);
-      if (feeMatch != null) fee = double.tryParse(feeMatch.group(1) ?? '0') ?? 0;
+      final feeMatch =
+          RegExp(r'مصاريف الخدمة\s+(\d+(?:\.\d+)?)').firstMatch(b);
+      if (feeMatch != null) {
+        fee = double.tryParse(feeMatch.group(1) ?? '0') ?? 0;
+      }
 
       double? walletBalance;
-      final balMatch = RegExp(r'رصيد حسابك في فودافون كاش الحالي\s+(\d+(?:\.\d+)?)').firstMatch(b);
-      if (balMatch != null) walletBalance = double.tryParse(balMatch.group(1) ?? '');
+      final balMatch = RegExp(
+              r'رصيد حسابك في فودافون كاش الحالي\s+(\d+(?:\.\d+)?)')
+          .firstMatch(b);
+      if (balMatch != null) {
+        walletBalance = double.tryParse(balMatch.group(1) ?? '');
+      }
 
       final txIdMatch = RegExp(r'رقم العملية:\s*(\d+)').firstMatch(b);
       final txId = txIdMatch?.group(1) ?? b.hashCode.toString();
