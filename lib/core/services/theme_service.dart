@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../constants/app_colors.dart';
 
 class ThemeService {
-  static final ValueNotifier<bool> isDark = ValueNotifier(false);
+  static final ValueNotifier<bool> isDark = ValueNotifier(true);
 
   static Future<void> init() async {
     final sp = await SharedPreferences.getInstance();
-    isDark.value = sp.getBool('is_dark') ?? false;
+    isDark.value = sp.getBool('is_dark') ?? true;
   }
 
   static Future<void> toggle() async {
@@ -15,24 +16,17 @@ class ThemeService {
     await sp.setBool('is_dark', isDark.value);
   }
 
-  static Color bg(BuildContext context) =>
-      isDark.value ? const Color(0xFF062E2A) : const Color(0xFFF0FDF9);
+  // ═══════ Modern API ═══════
+  static Color bg(BuildContext context) => isDark.value ? AppColors.bg : AppColors.lightBg;
+  static Color surface(BuildContext context) => isDark.value ? AppColors.surface : AppColors.lightSurface;
+  static Color surfaceHigh(BuildContext context) => isDark.value ? AppColors.surfaceHigh : AppColors.lightSurfaceMint;
+  static Color text(BuildContext context) => isDark.value ? AppColors.text : AppColors.lightText;
+  static Color textMuted(BuildContext context) => isDark.value ? AppColors.textMuted : AppColors.lightTextMuted;
+  static Color border(BuildContext context) => isDark.value ? AppColors.border : AppColors.lightBorder;
 
-  static Color card(BuildContext context) =>
-      isDark.value ? const Color(0xFF0B3D3A) : Colors.white;
-
-  static Color text(BuildContext context) =>
-      isDark.value ? const Color(0xFFE3FFF6) : const Color(0xFF0B3D3A);
-
-  static Color textLight(BuildContext context) =>
-      isDark.value ? const Color(0xFF9DB8B4) : const Color(0xFF757575);
-
-  static Color border(BuildContext context) =>
-      isDark.value ? const Color(0xFF1F5F5A) : Colors.black12;
-
-  static Color cardMint(BuildContext context) =>
-      isDark.value ? const Color(0xFF114B47) : const Color(0xFFCFF7EC);
-
-  static Color cardMint2(BuildContext context) =>
-      isDark.value ? const Color(0xFF0E3F3B) : const Color(0xFFE3FFF6);
+  // ═══════ Legacy API (للتوافق) ═══════
+  static Color card(BuildContext context) => surface(context);
+  static Color cardMint(BuildContext context) => surfaceHigh(context);
+  static Color cardMint2(BuildContext context) => surfaceHigh(context);
+  static Color textLight(BuildContext context) => textMuted(context);
 }
