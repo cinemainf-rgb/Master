@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 
+// ═══════ Helpers ═══════
 int parseTime(String s) {
   if (s.isEmpty) return 0;
   if (s.contains(':')) {
@@ -15,8 +16,14 @@ int parseTime(String s) {
     }
     final p = rest.split(':');
     int h = 0, m = 0, sec = 0;
-    if (p.length == 3) { h = int.tryParse(p[0]) ?? 0; m = int.tryParse(p[1]) ?? 0; sec = int.tryParse(p[2]) ?? 0; }
-    else if (p.length == 2) { m = int.tryParse(p[0]) ?? 0; sec = int.tryParse(p[1]) ?? 0; }
+    if (p.length == 3) {
+      h = int.tryParse(p[0]) ?? 0;
+      m = int.tryParse(p[1]) ?? 0;
+      sec = int.tryParse(p[2]) ?? 0;
+    } else if (p.length == 2) {
+      m = int.tryParse(p[0]) ?? 0;
+      sec = int.tryParse(p[1]) ?? 0;
+    }
     return days * 86400 + h * 3600 + m * 60 + sec;
   }
   int total = 0;
@@ -41,15 +48,31 @@ int daysForProfile(String p) {
   return 30;
 }
 
-String quotaFor(String p) => p == '20' ? '2' : p == '50' ? '8' : p == '100' ? '20' : p == '200' ? '45' : '2';
-String bytesFor(String p) => p == '20' ? '2147483648' : p == '50' ? '8589934592' : p == '100' ? '21474836480' : p == '200' ? '48318382080' : '2147483648';
+String quotaFor(String p) => p == '20'
+    ? '2'
+    : p == '50'
+        ? '8'
+        : p == '100'
+            ? '20'
+            : p == '200'
+                ? '45'
+                : '2';
+
+String bytesFor(String p) => p == '20'
+    ? '2147483648'
+    : p == '50'
+        ? '8589934592'
+        : p == '100'
+            ? '21474836480'
+            : p == '200'
+                ? '48318382080'
+                : '2147483648';
 
 class MikrotikService {
   Socket? _socket;
   List<int> _buf = [];
   Timer? _timeout;
 
-  // وقت انتظار افتراضي لكل عملية (ثانية)
   static const Duration _connectTimeout = Duration(seconds: 5);
   static const Duration _readTimeout = Duration(seconds: 10);
   static const Duration _writeTimeout = Duration(seconds: 5);
@@ -69,7 +92,9 @@ class MikrotikService {
       });
 
       final chalHex = await _loginStep(user);
-      final respHash = md5.convert([0, ...utf8.encode(pass), ..._hexToBytes(chalHex)]).toString();
+      final respHash = md5
+          .convert([0, ...utf8.encode(pass), ..._hexToBytes(chalHex)])
+          .toString();
       await _send(['/login', '=name=$user', '=response=00$respHash']);
 
       final loginRes = await _readSentence();
@@ -78,8 +103,7 @@ class MikrotikService {
       }
 
       await _send([cmd, ...args]);
-      final result = await _readAll();
-      return result;
+      return await _readAll();
     } on TimeoutException {
       throw Exception('الراوتر مش بيرد، اتأكد من الاتصال');
     } on SocketException {
@@ -191,7 +215,8 @@ class MikrotikService {
         }
       }
       if (pos + len > _buf.length) return null;
-      final word = utf8.decode(_buf.sublist(pos, pos + len), allowMalformed: true);
+      final word =
+          utf8.decode(_buf.sublist(pos, pos + len), allowMalformed: true);
       pos += len;
       if (word.startsWith('!')) {
         if (cur.isNotEmpty) {
@@ -210,21 +235,25 @@ class MikrotikService {
     return null;
   }
 
-  Future<List<Map<String, dynamic>>> getActiveUsers(String host, String user, String pass) async {
+  Future<List<Map<String, dynamic>>> getActiveUsers(
+      String host, String user, String pass) async {
     final result = await run(host, user, pass, '/ip/hotspot/active/print');
     return result;
   }
 
-  Future<List<Map<String, dynamic>>> getAllUsers(String host, String user, String pass) async {
+  Future<List<Map<String, dynamic>>> getAllUsers(
+      String host, String user, String pass) async {
     final result = await run(host, user, pass, '/ip/hotspot/user/print');
     return result;
   }
 
-  Future<void> kickUser(String host, String user, String pass, String id) async {
+  Future<void> kickUser(
+      String host, String user, String pass, String id) async {
     await run(host, user, pass, '/ip/hotspot/active/remove', ['=numbers=$id']);
   }
 
-  Future<void> removeUser(String host, String user, String pass, String id) async {
+  Future<void> removeUser(
+      String host, String user, String pass, String id) async {
     await run(host, user, pass, '/ip/hotspot/user/remove', ['=numbers=$id']);
   }
 }
