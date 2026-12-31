@@ -27,23 +27,21 @@ class NotificationService {
         await sp.setInt('last_alert_count', alerts.length);
       }
 
-      if (alerts.isNotEmpty) {
-        const details = NotificationDetails(
-          android: AndroidNotificationDetails(
-            'fazlaka_alerts',
-            'Fazlaka Alerts',
-            channelDescription: 'Fazlaka Master Alerts',
-            importance: Importance.high,
-            priority: Priority.high,
-          ),
-        );
-        await _plugin.show(
-          0,
-          'تنبيهات فزلكة',
-          '${alerts.length} تنبيه جديد في البرنامج',
-          details,
-        );
-      }
+      const details = NotificationDetails(
+        android: AndroidNotificationDetails(
+          'fazlaka_alerts',
+          'Fazlaka Alerts',
+          channelDescription: 'Fazlaka Master Alerts',
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+      );
+      await _plugin.show(
+        0,
+        'تنبيهات فزلكة',
+        '${alerts.length} تنبيه في البرنامج',
+        details,
+      );
     } catch (_) {}
   }
 }
