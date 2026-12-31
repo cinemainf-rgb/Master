@@ -10,6 +10,7 @@ import '../../widgets/barcode_scanner.dart';
 class AddProductScreen extends StatefulWidget {
   final Product? existingProduct;
   const AddProductScreen({super.key, this.existingProduct});
+
   @override
   State<AddProductScreen> createState() => _AddProductScreenState();
 }
@@ -57,7 +58,11 @@ class _AddProductScreenState extends State<AddProductScreen> {
     final s = _serialCtrl.text.trim();
     if (s.isEmpty) return;
     if (_serials.contains(s)) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('السيريال موجود بالفعل!', 'Serial already added!')), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(LanguageService.tr(
+            'السيريال موجود بالفعل!', 'Serial already added!')),
+        backgroundColor: AppColors.error,
+      ));
       return;
     }
     setState(() {
@@ -68,7 +73,10 @@ class _AddProductScreenState extends State<AddProductScreen> {
   }
 
   Future<void> _scanSerial() async {
-    final code = await Navigator.push(context, MaterialPageRoute(builder: (_) => const BarcodeScannerScreen()));
+    final code = await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const BarcodeScannerScreen()),
+    );
     if (code != null && code is String) {
       _serialCtrl.text = code;
       _addSerial();
@@ -79,12 +87,18 @@ class _AddProductScreenState extends State<AddProductScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     if (_trackSerial && _serials.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('أضف سيريال واحد على الأقل', 'Add at least one serial')), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(LanguageService.tr(
+            'أضف سيريال واحد على الأقل', 'Add at least one serial')),
+        backgroundColor: AppColors.error,
+      ));
       return;
     }
 
     final product = Product(
-      id: _isEdit ? widget.existingProduct!.id : DateTime.now().millisecondsSinceEpoch.toString(),
+      id: _isEdit
+          ? widget.existingProduct!.id
+          : DateTime.now().millisecondsSinceEpoch.toString(),
       name: _nameCtrl.text.trim(),
       barcode: _barcodeCtrl.text.trim(),
       buyPrice: double.tryParse(_buyCtrl.text) ?? 0,
@@ -108,8 +122,14 @@ class _AddProductScreenState extends State<AddProductScreen> {
       backgroundColor: ThemeService.bg(context),
       appBar: AppBar(
         title: Text(
-          _isEdit ? LanguageService.tr('تعديل منتج', 'Edit Product') : LanguageService.tr('إضافة منتج جديد', 'Add New Product'),
-          style: TextStyle(color: ThemeService.text(context)),
+          _isEdit
+              ? LanguageService.tr('تعديل منتج', 'Edit Product')
+              : LanguageService.tr('إضافة منتج جديد', 'Add New Product'),
+          style: TextStyle(
+            color: ThemeService.text(context),
+            fontWeight: FontWeight.w800,
+            fontSize: 18,
+          ),
         ),
       ),
       body: SingleChildScrollView(
@@ -118,110 +138,184 @@ class _AddProductScreenState extends State<AddProductScreen> {
           key: _formKey,
           child: Column(
             children: [
-              TextFormField(
+              _sectionLabel(context, LanguageService.tr('بيانات المنتج', 'Product Info')),
+              _textField(
                 controller: _nameCtrl,
-                style: TextStyle(color: ThemeService.text(context)),
-                decoration: InputDecoration(labelText: LanguageService.tr('اسم المنتج', 'Product Name')),
-                validator: (v) => v!.isEmpty ? LanguageService.tr('مطلوب', 'Required') : null,
+                label: LanguageService.tr('اسم المنتج', 'Product Name'),
+                validator: (v) =>
+                    v!.isEmpty ? LanguageService.tr('مطلوب', 'Required') : null,
               ),
               const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
-                    child: TextFormField(
+                    child: _textField(
                       controller: _barcodeCtrl,
-                      style: TextStyle(color: ThemeService.text(context)),
-                      decoration: InputDecoration(labelText: LanguageService.tr('الباركود (اختياري)', 'Barcode (optional)')),
+                      label: LanguageService.tr(
+                          'الباركود (اختياري)', 'Barcode (optional)'),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  IconButton(
-                    icon: const Icon(Icons.qr_code_scanner, color: AppColors.primary, size: 30),
-                    onPressed: () async {
-                      final String? scannedCode = await Navigator.push(
+                  _scanButton(
+                    onTap: () async {
+                      final code = await Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (_) => const BarcodeScannerScreen())
+                        MaterialPageRoute(
+                            builder: (_) => const BarcodeScannerScreen()),
                       );
-                      if (scannedCode != null) _barcodeCtrl.text = scannedCode;
+                      if (code != null) _barcodeCtrl.text = code;
                     },
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 20),
+              _sectionLabel(context, LanguageService.tr('الأسعار', 'Pricing')),
               Row(
                 children: [
                   Expanded(
-                    child: TextFormField(
+                    child: _textField(
                       controller: _buyCtrl,
+                      label: LanguageService.tr('سعر الشراء', 'Buy Price'),
                       keyboardType: TextInputType.number,
-                      style: TextStyle(color: ThemeService.text(context)),
-                      decoration: InputDecoration(labelText: LanguageService.tr('سعر الشراء', 'Buy Price')),
-                      validator: (v) => v!.isEmpty ? LanguageService.tr('مطلوب', 'Required') : null,
+                      validator: (v) => v!.isEmpty
+                          ? LanguageService.tr('مطلوب', 'Required')
+                          : null,
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: TextFormField(
+                    child: _textField(
                       controller: _sellCtrl,
+                      label: LanguageService.tr('سعر البيع', 'Sell Price'),
                       keyboardType: TextInputType.number,
-                      style: TextStyle(color: ThemeService.text(context)),
-                      decoration: InputDecoration(labelText: LanguageService.tr('سعر البيع', 'Sell Price')),
-                      validator: (v) => v!.isEmpty ? LanguageService.tr('مطلوب', 'Required') : null,
+                      validator: (v) => v!.isEmpty
+                          ? LanguageService.tr('مطلوب', 'Required')
+                          : null,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              SwitchListTile(
-                title: Text(LanguageService.tr('يتتبع بالسيريال / الباركود؟', 'Track by serial / barcode?'), style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
-                value: _trackSerial,
-                activeColor: AppColors.primary,
-                onChanged: (v) => setState(() {
-                  _trackSerial = v;
-                }),
-              ),
-              if (!_trackSerial) ...[
-                TextFormField(
-                  controller: _qtyCtrl,
-                  keyboardType: TextInputType.number,
-                  style: TextStyle(color: ThemeService.text(context)),
-                  decoration: InputDecoration(
-                    labelText: _isEdit ? LanguageService.tr('الكمية الجديدة', 'New Quantity') : LanguageService.tr('الكمية الافتتاحية', 'Opening Quantity'),
-                  ),
-                  validator: (v) => v!.isEmpty ? LanguageService.tr('مطلوب', 'Required') : null,
+              const SizedBox(height: 20),
+              _sectionLabel(context, LanguageService.tr('الكمية', 'Quantity')),
+              Container(
+                decoration: BoxDecoration(
+                  color: ThemeService.surface(context),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: ThemeService.border(context)),
                 ),
-              ] else ...[
+                child: SwitchListTile(
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                  title: Text(
+                    LanguageService.tr(
+                      'يتتبع بالسيريال / الباركود',
+                      'Track by serial / barcode',
+                    ),
+                    style: TextStyle(
+                      color: ThemeService.text(context),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                  value: _trackSerial,
+                  activeColor: AppColors.primary,
+                  onChanged: (v) => setState(() => _trackSerial = v),
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (!_trackSerial)
+                _textField(
+                  controller: _qtyCtrl,
+                  label: _isEdit
+                      ? LanguageService.tr('الكمية الجديدة', 'New Quantity')
+                      : LanguageService.tr(
+                          'الكمية الافتتاحية', 'Opening Quantity'),
+                  keyboardType: TextInputType.number,
+                  validator: (v) =>
+                      v!.isEmpty ? LanguageService.tr('مطلوب', 'Required') : null,
+                )
+              else ...[
                 Row(
                   children: [
                     Expanded(
-                      child: TextField(
+                      child: _textField(
                         controller: _serialCtrl,
-                        style: TextStyle(color: ThemeService.text(context)),
-                        decoration: InputDecoration(labelText: LanguageService.tr('أضف سيريال جديد', 'Add new serial')),
+                        label: LanguageService.tr(
+                            'أضف سيريال جديد', 'Add new serial'),
                         onSubmitted: (_) => _addSerial(),
                       ),
                     ),
-                    IconButton(icon: const Icon(Icons.add_circle, color: AppColors.primary), onPressed: _addSerial),
-                    IconButton(icon: const Icon(Icons.qr_code_scanner, color: AppColors.primary), onPressed: _scanSerial),
+                    const SizedBox(width: 8),
+                    _scanButton(onTap: _addSerial),
+                    const SizedBox(width: 6),
+                    _scanButton(onTap: _scanSerial, isQr: true),
                   ],
                 ),
                 if (_serials.isNotEmpty)
                   Container(
-                    margin: const EdgeInsets.only(top: 12),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemeService.border(context))),
+                    margin: const EdgeInsets.only(top: 14),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: ThemeService.surface(context),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: ThemeService.border(context)),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('${LanguageService.tr('السيريالات', 'Serials')} (${_serials.length})', style: TextStyle(color: ThemeService.textLight(context), fontSize: 12, fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 6),
+                        Text(
+                          '${LanguageService.tr('السيريالات', 'Serials')} (${_serials.length})',
+                          style: TextStyle(
+                            color: ThemeService.textMuted(context),
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
-                          children: _serials.map((s) => Chip(
-                            label: Text(s, style: const TextStyle(fontSize: 12)),
-                            onDeleted: () => setState(() { _serials.remove(s); _qtyCtrl.text = _serials.length.toString(); }),
-                          )).toList(),
+                          children: _serials
+                              .map((s) => Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary
+                                          .withOpacity(0.14),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: AppColors.primary
+                                            .withOpacity(0.4),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          s,
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.primary,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        GestureDetector(
+                                          onTap: () => setState(() {
+                                            _serials.remove(s);
+                                            _qtyCtrl.text =
+                                                _serials.length.toString();
+                                          }),
+                                          child: const Icon(
+                                            Icons.close_rounded,
+                                            size: 14,
+                                            color: AppColors.primary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ))
+                              .toList(),
                         ),
                       ],
                     ),
@@ -230,21 +324,78 @@ class _AddProductScreenState extends State<AddProductScreen> {
               const SizedBox(height: 32),
               SizedBox(
                 width: double.infinity,
-                height: 50,
+                height: 52,
                 child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
                   onPressed: _saveProduct,
                   child: Text(
-                    _isEdit ? LanguageService.tr('حفظ التعديل', 'Save Changes') : LanguageService.tr('حفظ المنتج', 'Save Product'),
-                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                    _isEdit
+                        ? LanguageService.tr('حفظ التعديل', 'Save Changes')
+                        : LanguageService.tr('حفظ المنتج', 'Save Product'),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
-              )
+              ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionLabel(BuildContext context, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10, left: 4),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w800,
+            color: AppColors.primary,
+            letterSpacing: 0.5,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _textField({
+    required TextEditingController controller,
+    required String label,
+    TextInputType? keyboardType,
+    String? Function(String?)? validator,
+    void Function(String)? onSubmitted,
+  }) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      validator: validator,
+      onFieldSubmitted: onSubmitted,
+      style: TextStyle(color: ThemeService.text(context), fontSize: 14),
+      decoration: InputDecoration(labelText: label),
+    );
+  }
+
+  Widget _scanButton({required VoidCallback onTap, bool isQr = false}) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: AppColors.primary.withOpacity(0.14),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.primary.withOpacity(0.4)),
+        ),
+        child: Icon(
+          isQr ? Icons.qr_code_scanner_rounded : Icons.add_circle_rounded,
+          color: AppColors.primary,
+          size: 24,
         ),
       ),
     );
