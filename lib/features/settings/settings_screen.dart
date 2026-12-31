@@ -37,41 +37,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final oldPinCtrl = TextEditingController();
     final newPinCtrl = TextEditingController();
     final confirmPinCtrl = TextEditingController();
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: ThemeService.card(context),
-        title: Text(LanguageService.tr('تغيير الرقم السري', 'Change PIN'), style: TextStyle(color: ThemeService.text(context))),
+        backgroundColor: ThemeService.surface(context),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(
+          LanguageService.tr('تغيير الرقم السري', 'Change PIN'),
+          style: TextStyle(
+            color: ThemeService.text(context),
+            fontWeight: FontWeight.w800,
+          ),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
-              controller: oldPinCtrl,
-              keyboardType: TextInputType.number,
-              maxLength: 4,
-              obscureText: true,
-              decoration: InputDecoration(labelText: LanguageService.tr('الرقم القديم', 'Old PIN'), counterText: ''),
-            ),
+            _pinField(oldPinCtrl,
+                LanguageService.tr('الرقم القديم', 'Old PIN')),
             const SizedBox(height: 8),
-            TextField(
-              controller: newPinCtrl,
-              keyboardType: TextInputType.number,
-              maxLength: 4,
-              obscureText: true,
-              decoration: InputDecoration(labelText: LanguageService.tr('الرقم الجديد', 'New PIN'), counterText: ''),
-            ),
+            _pinField(newPinCtrl,
+                LanguageService.tr('الرقم الجديد', 'New PIN')),
             const SizedBox(height: 8),
-            TextField(
-              controller: confirmPinCtrl,
-              keyboardType: TextInputType.number,
-              maxLength: 4,
-              obscureText: true,
-              decoration: InputDecoration(labelText: LanguageService.tr('تأكيد الرقم الجديد', 'Confirm New PIN'), counterText: ''),
-            ),
+            _pinField(confirmPinCtrl,
+                LanguageService.tr('تأكيد الرقم الجديد', 'Confirm New PIN')),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text(LanguageService.tr('إلغاء', 'Cancel'))),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(LanguageService.tr('إلغاء', 'Cancel')),
+          ),
           ElevatedButton(
             onPressed: () async {
               final oldPin = oldPinCtrl.text.trim();
@@ -79,60 +75,81 @@ class _SettingsScreenState extends State<SettingsScreen> {
               final confirmPin = confirmPinCtrl.text.trim();
 
               if (oldPin.length != 4) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('الرقم القديم لازم 4 أرقام', 'Old PIN must be 4 digits')), backgroundColor: AppColors.error));
-                }
+                _snack(
+                    LanguageService.tr(
+                        'الرقم القديم لازم 4 أرقام', 'Old PIN must be 4 digits'),
+                    isError: true);
                 return;
               }
               if (newPin.length != 4) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('الرقم الجديد لازم 4 أرقام', 'New PIN must be 4 digits')), backgroundColor: AppColors.error));
-                }
+                _snack(
+                    LanguageService.tr(
+                        'الرقم الجديد لازم 4 أرقام', 'New PIN must be 4 digits'),
+                    isError: true);
                 return;
               }
               if (newPin != confirmPin) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('الرقم الجديد والتأكيد مش متطابقين', 'New PIN and confirmation do not match')), backgroundColor: AppColors.error));
-                }
+                _snack(
+                    LanguageService.tr(
+                        'الرقم الجديد والتأكيد مش متطابقين',
+                        'New PIN and confirmation do not match'),
+                    isError: true);
                 return;
               }
               if (newPin == oldPin) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('الرقم الجديد نفس القديم', 'New PIN is same as old')), backgroundColor: AppColors.error));
-                }
+                _snack(
+                    LanguageService.tr(
+                        'الرقم الجديد نفس القديم', 'New PIN is same as old'),
+                    isError: true);
                 return;
               }
 
               final ok = await DbService.verifyPin(oldPin);
               if (!ok) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('الرقم القديم غلط', 'Old PIN is wrong')), backgroundColor: AppColors.error));
-                }
+                _snack(LanguageService.tr('الرقم القديم غلط', 'Old PIN is wrong'),
+                    isError: true);
                 return;
               }
 
               await DbService.setAppPin(newPin);
-              if (context.mounted) {
+              if (mounted) {
                 Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('تم تغيير الرقم السري ✅', 'PIN changed ✅')), backgroundColor: AppColors.success));
+                _snack(
+                    LanguageService.tr(
+                        'تم تغيير الرقم السري', 'PIN changed'),
+                    isError: false);
               }
             },
             child: Text(LanguageService.tr('حفظ', 'Save')),
-          )
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _pinField(TextEditingController ctrl, String label) {
+    return TextField(
+      controller: ctrl,
+      keyboardType: TextInputType.number,
+      maxLength: 4,
+      obscureText: true,
+      decoration: InputDecoration(
+        labelText: label,
+        counterText: '',
       ),
     );
   }
 
   Future<void> _backup() async {
     setState(() => _busy = true);
-    String? error = await GoogleDriveService.backupData();
+    final error = await GoogleDriveService.backupData();
     if (!mounted) return;
     setState(() => _busy = false);
     if (error == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(LanguageService.tr('تم النسخ الاحتياطي ✅', 'Backup done ✅')), backgroundColor: AppColors.success));
+      _snack(LanguageService.tr('تم النسخ الاحتياطي', 'Backup done'),
+          isError: false);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${LanguageService.tr('فشل', 'Failed')}: $error'), backgroundColor: AppColors.error));
+      _snack('${LanguageService.tr('فشل', 'Failed')}: $error', isError: true);
     }
   }
 
@@ -140,18 +157,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        backgroundColor: ThemeService.card(c),
-        title: Text(LanguageService.tr('استعادة النسخة؟', 'Restore Backup?'), style: const TextStyle(color: AppColors.error)),
-        content: Text(LanguageService.tr(
-          'هيتم مسح كل البيانات الحالية واستبدالها بالنسخة المحفوظة على Google Drive.\nهل أنت متأكد؟',
-          'All current data will be deleted and replaced with the backup on Google Drive.\nAre you sure?',
-        )),
+        backgroundColor: ThemeService.surface(c),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(
+          LanguageService.tr('استعادة النسخة؟', 'Restore Backup?'),
+          style: const TextStyle(
+            color: AppColors.error,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        content: Text(
+          LanguageService.tr(
+            'هيتم مسح كل البيانات الحالية واستبدالها بالنسخة المحفوظة على Google Drive.\nهل أنت متأكد؟',
+            'All current data will be deleted and replaced with the backup on Google Drive.\nAre you sure?',
+          ),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(LanguageService.tr('إلغاء', 'Cancel'))),
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: Text(LanguageService.tr('إلغاء', 'Cancel')),
+          ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () => Navigator.pop(c, true),
-            child: Text(LanguageService.tr('نعم، استعادة', 'Yes, Restore'), style: const TextStyle(color: Colors.white)),
+            child: Text(
+              LanguageService.tr('نعم، استعادة', 'Yes, Restore'),
+              style: const TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -159,17 +191,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (confirm != true) return;
 
     setState(() => _busy = true);
-    String? error = await GoogleDriveService.restoreData();
+    final error = await GoogleDriveService.restoreData();
     if (!mounted) return;
     setState(() => _busy = false);
     if (error == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(LanguageService.tr('تم الاستعادة بنجاح ✅ (أعد تشغيل التطبيق)', 'Restored successfully ✅ (Restart the app)')),
-        backgroundColor: AppColors.success,
-      ));
+      _snack(
+        LanguageService.tr(
+          'تم الاستعادة بنجاح (أعد تشغيل التطبيق)',
+          'Restored successfully (Restart the app)',
+        ),
+        isError: false,
+      );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${LanguageService.tr('فشل', 'Failed')}: $error'), backgroundColor: AppColors.error));
+      _snack('${LanguageService.tr('فشل', 'Failed')}: $error', isError: true);
     }
+  }
+
+  void _snack(String msg, {required bool isError}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg, style: const TextStyle(fontWeight: FontWeight.w600)),
+        backgroundColor: isError ? AppColors.error : AppColors.success,
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
   }
 
   @override
@@ -180,66 +228,188 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return Scaffold(
           backgroundColor: ThemeService.bg(context),
           appBar: AppBar(
-            title: Text(LanguageService.tr('الإعدادات والمزامنة', 'Settings & Sync'), style: TextStyle(color: ThemeService.text(context))),
+            title: Text(
+              LanguageService.tr('الإعدادات والمزامنة', 'Settings & Sync'),
+              style: TextStyle(
+                color: ThemeService.text(context),
+                fontWeight: FontWeight.w800,
+                fontSize: 18,
+              ),
+            ),
           ),
-          body: _busy ? const Center(child: CircularProgressIndicator()) : ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              _buildTile(Icons.lock, LanguageService.tr('تغيير الرقم السري', 'Change PIN'), _changePin),
-              const SizedBox(height: 12),
-              SwitchListTile(
-                secondary: const Icon(Icons.sms, color: AppColors.primary),
-                title: Text(LanguageService.tr('مزامنة الرسايل تلقائياً', 'Auto SMS Sync'), style: TextStyle(color: ThemeService.text(context))),
-                value: _smsAuto,
-                activeColor: AppColors.primary,
-                onChanged: _busy ? null : _toggleSmsAuto,
-              ),
-              SwitchListTile(
-                secondary: const Icon(Icons.dark_mode, color: AppColors.primary),
-                title: Text(LanguageService.tr('الوضع الليلي', 'Dark Mode'), style: TextStyle(color: ThemeService.text(context))),
-                value: isDark,
-                activeColor: AppColors.primary,
-                onChanged: (_) => ThemeService.toggle(),
-              ),
-              SwitchListTile(
-                secondary: const Icon(Icons.visibility_off, color: AppColors.primary),
-                title: Text(LanguageService.tr('إخفاء الأرقام', 'Hide Numbers'), style: TextStyle(color: ThemeService.text(context))),
-                value: PrivacyService.hide.value,
-                activeColor: AppColors.primary,
-                onChanged: (_) {
-                  PrivacyService.toggle();
-                  setState(() {});
-                },
-              ),
-              SwitchListTile(
-                secondary: const Icon(Icons.language, color: AppColors.primary),
-                title: Text(LanguageService.tr('English', 'العربية'), style: TextStyle(color: ThemeService.text(context))),
-                value: LanguageService.isEnglish.value,
-                activeColor: AppColors.primary,
-                onChanged: (_) {
-                  LanguageService.toggleLanguage();
-                  setState(() {});
-                },
-              ),
-              const SizedBox(height: 12),
-              _buildTile(Icons.cloud_upload, LanguageService.tr('نسخة احتياطية (Google Drive)', 'Backup (Google Drive)'), _backup),
-              const SizedBox(height: 12),
-              _buildTile(Icons.cloud_download, LanguageService.tr('استعادة نسخة احتياطية', 'Restore Backup'), _restore),
-            ],
-          ),
+          body: _busy
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    _sectionTitle(context,
+                        LanguageService.tr('الأمان', 'Security')),
+                    _buildTile(
+                      context,
+                      icon: Icons.lock_rounded,
+                      title:
+                          LanguageService.tr('تغيير الرقم السري', 'Change PIN'),
+                      onTap: _changePin,
+                    ),
+                    const SizedBox(height: 20),
+                    _sectionTitle(context,
+                        LanguageService.tr('المزامنة', 'Sync')),
+                    _switchTile(
+                      context,
+                      icon: Icons.sms_rounded,
+                      title: LanguageService.tr(
+                          'مزامنة الرسايل تلقائياً', 'Auto SMS Sync'),
+                      value: _smsAuto,
+                      onChanged: _busy ? null : _toggleSmsAuto,
+                    ),
+                    const SizedBox(height: 20),
+                    _sectionTitle(
+                        context, LanguageService.tr('المظهر', 'Appearance')),
+                    _switchTile(
+                      context,
+                      icon: Icons.dark_mode_rounded,
+                      title:
+                          LanguageService.tr('الوضع الليلي', 'Dark Mode'),
+                      value: isDark,
+                      onChanged: (_) => ThemeService.toggle(),
+                    ),
+                    _switchTile(
+                      context,
+                      icon: Icons.visibility_off_rounded,
+                      title:
+                          LanguageService.tr('إخفاء الأرقام', 'Hide Numbers'),
+                      value: PrivacyService.hide.value,
+                      onChanged: (_) {
+                        PrivacyService.toggle();
+                        setState(() {});
+                      },
+                    ),
+                    _switchTile(
+                      context,
+                      icon: Icons.language_rounded,
+                      title: LanguageService.tr('English', 'العربية'),
+                      value: LanguageService.isEnglish.value,
+                      onChanged: (_) {
+                        LanguageService.toggleLanguage();
+                        setState(() {});
+                      },
+                    ),
+                    const SizedBox(height: 20),
+                    _sectionTitle(
+                        context, LanguageService.tr('النسخ الاحتياطي', 'Backup')),
+                    _buildTile(
+                      context,
+                      icon: Icons.cloud_upload_rounded,
+                      title: LanguageService.tr('نسخة احتياطية (Google Drive)',
+                          'Backup (Google Drive)'),
+                      onTap: _backup,
+                    ),
+                    const SizedBox(height: 10),
+                    _buildTile(
+                      context,
+                      icon: Icons.cloud_download_rounded,
+                      title: LanguageService.tr(
+                          'استعادة نسخة احتياطية', 'Restore Backup'),
+                      onTap: _restore,
+                    ),
+                  ],
+                ),
         );
       },
     );
   }
 
-  Widget _buildTile(IconData icon, String title, VoidCallback onTap) {
+  Widget _sectionTitle(BuildContext context, String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10, left: 4),
+      child: Text(
+        title,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w800,
+          color: AppColors.primary,
+          letterSpacing: 0.5,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTile(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+  }) {
     return Container(
-      decoration: BoxDecoration(color: ThemeService.card(context), borderRadius: BorderRadius.circular(12), border: Border.all(color: ThemeService.border(context))),
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: ThemeService.surface(context),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: ThemeService.border(context)),
+      ),
       child: ListTile(
-        leading: Icon(icon, color: AppColors.primary),
-        title: Text(title, style: TextStyle(color: ThemeService.text(context), fontWeight: FontWeight.bold)),
-        trailing: Icon(Icons.arrow_forward_ios, size: 16, color: ThemeService.text(context)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        leading: Container(
+          padding: const EdgeInsets.all(9),
+          decoration: BoxDecoration(
+            color: AppColors.primary.withOpacity(0.12),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, color: AppColors.primary, size: 20),
+        ),
+        title: Text(
+          title,
+          style: TextStyle(
+            color: ThemeService.text(context),
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
+        ),
+        trailing: Icon(
+          Icons.arrow_forward_ios_rounded,
+          size: 14,
+          color: ThemeService.textMuted(context),
+        ),
         onTap: onTap,
+      ),
+    );
+  }
+
+  Widget _switchTile(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required bool value,
+    required ValueChanged<bool>? onChanged,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: ThemeService.surface(context),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: ThemeService.border(context)),
+      ),
+      child: SwitchListTile(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        secondary: Container(
+          padding: const EdgeInsets.all(9),
+          decoration: BoxDecoration(
+            color: AppColors.primary.withOpacity(0.12),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, color: AppColors.primary, size: 20),
+        ),
+        title: Text(
+          title,
+          style: TextStyle(
+            color: ThemeService.text(context),
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
+        ),
+        value: value,
+        activeColor: AppColors.primary,
+        onChanged: onChanged,
       ),
     );
   }
