@@ -15,8 +15,8 @@ class SmsBackgroundSyncService {
 
   static Future<bool> setEnabled(bool enabled) async {
     try {
-      final result =
-          await _channel.invokeMethod<bool>('setEnabled', {'enabled': enabled});
+      final result = await _channel
+          .invokeMethod<bool>('setEnabled', {'enabled': enabled});
       return result ?? false;
     } catch (_) {
       return false;
