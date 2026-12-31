@@ -30,7 +30,6 @@ class SmsInboxReader {
     } catch (_) {}
   }
 
-  /// مزامنة صامتة (بدون طلب صلاحيات أو رسائل). تُستخدم عند فتح التطبيق.
   static Future<void> syncSilently() async {
     final status = await Permission.sms.status;
     if (!status.isGranted) return;
@@ -43,13 +42,13 @@ class SmsInboxReader {
     final status = await Permission.sms.status;
 
     if (status.isPermanentlyDenied) {
-      return 'صلاحية الرسايل مقفولة من إعدادات الموبايل. افتح الإعدادات وفعّلها.';
+      return 'صلاحية الرسايل مقفولة من إعدادات الموبايل';
     }
 
     if (!status.isGranted) {
       final requested = await Permission.sms.request();
       if (!requested.isGranted) {
-        return 'لازم تسمح بقراءة الرسايل عشان نقدر نزامن المحافظ.';
+        return 'لازم تسمح بقراءة الرسايل';
       }
     }
 
@@ -59,7 +58,8 @@ class SmsInboxReader {
       final pending = await _getPendingSms();
       if (pending.isNotEmpty) {
         for (final p in pending) {
-          final parsed = SmsWalletService.parse(p['body'] ?? '', p['sender'] ?? '');
+          final parsed =
+              SmsWalletService.parse(p['body'] ?? '', p['sender'] ?? '');
           if (parsed == null) continue;
           final res = await SmsAutoSync.apply(parsed);
           if (res.startsWith('تم:')) done++;
@@ -70,7 +70,8 @@ class SmsInboxReader {
       final plugin = SmsQuery();
       final messages = await plugin.getAllSms;
       for (final m in messages.take(30)) {
-        final parsed = SmsWalletService.parse(m.body ?? '', m.sender ?? '');
+        final parsed =
+            SmsWalletService.parse(m.body ?? '', m.sender ?? '');
         if (parsed == null) continue;
         final res = await SmsAutoSync.apply(parsed);
         if (res.startsWith('تم:')) done++;
