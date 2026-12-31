@@ -4,6 +4,9 @@ import 'google_drive_service.dart';
 class AutoBackupService {
   static const _lastKey = 'last_auto_backup';
 
+  /// بيشتغل صامت — مش بيفتح شاشة جوجل.
+  /// لو المستخدم مسجّل دخول → بياخد نسخة تلقائية.
+  /// لو مش مسجّل → بيتجاهل.
   static Future<void> checkAndRun() async {
     try {
       final sp = await SharedPreferences.getInstance();
@@ -15,8 +18,8 @@ class AutoBackupService {
         if (last != null && now.difference(last).inHours < 24) return;
       }
 
-      final err = await GoogleDriveService.backupData();
-      if (err == null) {
+      final ok = await GoogleDriveService.silentBackup();
+      if (ok) {
         await sp.setString(_lastKey, now.toIso8601String());
       }
     } catch (_) {}
