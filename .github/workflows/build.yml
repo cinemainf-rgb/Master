@@ -42,301 +42,50 @@ jobs:
       - name: Create app and Copy code
         run: |
           flutter create --org com.fazlaka.master --project-name fazlaka_master fazlaka_master
-          cp -r lib/* fazlaka_master/lib/
+          rm -rf fazlaka_master/lib
+          cp -r lib fazlaka_master/lib
           cp pubspec.yaml fazlaka_master/pubspec.yaml
           if [ -d "assets" ]; then
             cp -r assets fazlaka_master/assets
             echo "✅ Assets copied"
-          else
-            echo "⚠️ No assets folder"
           fi
           if [ -f "google-services.json" ]; then
             cp google-services.json fazlaka_master/android/app/google-services.json
             echo "✅ google-services.json copied"
-          else
-            echo "⚠️ google-services.json NOT FOUND"
           fi
 
-      - name: Apply Google Services Plugin
+      - name: Copy Android native files
         run: |
-          SETTINGS_KTS="fazlaka_master/android/settings.gradle.kts"
-          SETTINGS="fazlaka_master/android/settings.gradle"
-          APP_KTS="fazlaka_master/android/app/build.gradle.kts"
-          APP_BUILD="fazlaka_master/android/app/build.gradle"
-          if [ -f "$SETTINGS_KTS" ]; then
-            if ! grep -q "google-services" "$SETTINGS_KTS"; then
-              sed -i 's/plugins {/plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false/' "$SETTINGS_KTS"
-            fi
-          elif [ -f "$SETTINGS" ]; then
-            if ! grep -q "google-services" "$SETTINGS"; then
-              sed -i 's/plugins {/plugins {\n    id "com.google.gms.google-services" version "4.4.2" apply false/' "$SETTINGS"
-            fi
-          fi
-          if [ -f "$APP_KTS" ]; then
-            if ! grep -q "google-services" "$APP_KTS"; then
-              sed -i 's/plugins {/plugins {\n    id("com.google.gms.google-services")/' "$APP_KTS"
-            fi
-          elif [ -f "$APP_BUILD" ]; then
-            if ! grep -q "google-services" "$APP_BUILD"; then
-              sed -i 's/plugins {/plugins {\n    id "com.google.gms.google-services"/' "$APP_BUILD"
-            fi
-          fi
+          # نسخ الملفات الـ Android الأصلية (MainActivity + SmsReceiver + Manifest + Gradle)
+          PKG_PATH="com/fazlaka/master/fazlaka_master"
+          mkdir -p "fazlaka_master/android/app/src/main/kotlin/$PKG_PATH"
+          cp "android/app/src/main/kotlin/$PKG_PATH/MainActivity.kt" \
+             "fazlaka_master/android/app/src/main/kotlin/$PKG_PATH/MainActivity.kt"
+          cp "android/app/src/main/kotlin/$PKG_PATH/SmsReceiver.kt" \
+             "fazlaka_master/android/app/src/main/kotlin/$PKG_PATH/SmsReceiver.kt"
+          cp "android/app/src/main/AndroidManifest.xml" \
+             "fazlaka_master/android/app/src/main/AndroidManifest.xml"
+          cp "android/app/build.gradle.kts" \
+             "fazlaka_master/android/app/build.gradle.kts"
+          cp "android/build.gradle.kts" \
+             "fazlaka_master/android/build.gradle.kts"
+          cp "android/settings.gradle.kts" \
+             "fazlaka_master/android/settings.gradle.kts"
+          echo "✅ Android files copied"
 
-      - name: Fix Release Signing
+      - name: Decode Keystore
         run: |
-          python3 << 'PY'
-          import pathlib
-          p = pathlib.Path("fazlaka_master/android/app/build.gradle.kts")
-          text = p.read_text()
-          if "import java.util.Properties" not in text:
-              text = "import java.util.Properties\nimport java.io.FileInputStream\n" + text
-          if "keystoreProperties" not in text:
-              text = text.replace(
-                  "android {",
-                  """val keystoreProperties = Properties()
-          val keystorePropertiesFile = rootProject.file("key.properties")
-          if (keystorePropertiesFile.exists()) {
-              keystoreProperties.load(FileInputStream(keystorePropertiesFile))
-          }
-
-          android {""",
-                  1
-              )
-          if 'create("release")' not in text:
-              text = text.replace(
-                  "    buildTypes {",
-                  """    signingConfigs {
-              create("release") {
-                  keyAlias = keystoreProperties["keyAlias"] as String
-                  keyPassword = keystoreProperties["keyPassword"] as String
-                  storeFile = file(keystoreProperties["storeFile"] as String)
-                  storePassword = keystoreProperties["storePassword"] as String
-              }
-          }
-
-          buildTypes {""",
-                  1
-              )
-          text = text.replace(
-              'signingConfig = signingConfigs.getByName("debug")',
-              'signingConfig = signingConfigs.getByName("release")'
-          )
-          p.write_text(text)
-          print("✅ Release signing fixed")
-          PY
-
-      - name: Enable Core Library Desugaring
-        run: |
-          python3 << 'PY'
-          import pathlib, re
-
-          p = pathlib.Path("fazlaka_master/android/app/build.gradle.kts")
-          text = p.read_text()
-
-          if "isCoreLibraryDesugaringEnabled" not in text:
-              text = text.replace(
-                  "compileOptions {",
-                  "compileOptions {\n        isCoreLibraryDesugaringEnabled = true",
-                  1
-              )
-
-          if "desugar_jdk_libs" not in text:
-              if "dependencies {" in text:
-                  text = text.replace(
-                      "dependencies {",
-                      'dependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")',
-                      1
-                  )
-              else:
-                  text = text.rstrip() + '\n\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
-
-          p.write_text(text)
-          check = p.read_text()
-          assert "isCoreLibraryDesugaringEnabled = true" in check, "flag missing"
-          assert "desugar_jdk_libs" in check, "dependency missing"
-          print("✅ Core library desugaring fully enabled")
-          PY
-
-      - name: Create Release Keystore
-        run: |
-          if [ -f "release.keystore" ]; then
-            cp release.keystore fazlaka_master/android/app/release.keystore
-          else
-            keytool -genkey -v -keystore fazlaka_master/android/app/release.keystore -alias fazlaka -keyalg RSA -keysize 2048 -validity 10000 -storepass ${{ secrets.KEYSTORE_PASSWORD }} -keypass ${{ secrets.KEYSTORE_PASSWORD }} -dname "CN=Fazlaka, OU=Fazlaka, O=Fazlaka, L=Cairo, ST=Cairo, C=EG"
-          fi
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > fazlaka_master/android/app/release.keystore
           echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}" > fazlaka_master/android/key.properties
-          echo "keyPassword=${{ secrets.KEYSTORE_PASSWORD }}" >> fazlaka_master/android/key.properties
-          echo "keyAlias=fazlaka" >> fazlaka_master/android/key.properties
+          echo "keyPassword=${{ secrets.KEY_PASSWORD }}" >> fazlaka_master/android/key.properties
+          echo "keyAlias=${{ secrets.KEY_ALIAS }}" >> fazlaka_master/android/key.properties
           echo "storeFile=release.keystore" >> fazlaka_master/android/key.properties
 
-      - name: Fix Android Manifest
+      - name: Reduce Gradle Memory
         run: |
-          MANIFEST="fazlaka_master/android/app/src/main/AndroidManifest.xml"
-          sed -i 's/android:label="[^"]*"/android:label="FAZLAKA"/' "$MANIFEST"
-          sed -i '/<application/i \    <uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    <uses-permission android:name="android.permission.CAMERA"/>\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>\n    <uses-permission android:name="android.permission.USE_FINGERPRINT"/>\n    <uses-permission android:name="android.permission.BLUETOOTH"/>\n    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"/>\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>\n    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"/>\n    <uses-permission android:name="android.permission.READ_SMS"/>\n    <uses-permission android:name="android.permission.RECEIVE_SMS"/>\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>\n    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>' "$MANIFEST"
-
-      - name: Add Match Notifications
-        run: |
-          python3 << 'PY'
-          import pathlib
-          p = pathlib.Path("fazlaka_master/android/app/src/main/AndroidManifest.xml")
-          text = p.read_text()
-
-          if "SCHEDULE_EXACT_ALARM" not in text:
-              text = text.replace(
-                  "<application",
-                  '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>\n    <application',
-                  1
-              )
-
-          receivers = """        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
-                  <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
-                      <intent-filter>
-                          <action android:name="android.intent.action.BOOT_COMPLETED"/>
-                          <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
-                          <action android:name="android.intent.action.QUICKBOOT_POWERON" />
-                          <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
-                      </intent-filter>
-                  </receiver>
-              </application>"""
-
-          if "ScheduledNotificationReceiver" not in text:
-              text = text.replace("</application>", receivers, 1)
-
-          p.write_text(text)
-          check = p.read_text()
-          assert "SCHEDULE_EXACT_ALARM" in check, "exact alarm permission missing"
-          assert "ScheduledNotificationReceiver" in check, "notification receiver missing"
-          assert "ScheduledNotificationBootReceiver" in check, "boot receiver missing"
-          print("✅ Match notifications injected")
-          PY
-
-      - name: Fix MainActivity
-        run: |
-          MAIN_FILE=$(find fazlaka_master/android/app/src/main/kotlin -name "MainActivity.kt")
-          if [ -n "$MAIN_FILE" ]; then
-            PACKAGE_NAME=$(grep -oP 'package \K.*' "$MAIN_FILE")
-            cat > "$MAIN_FILE" << EOF
-          package $PACKAGE_NAME
-
-          import android.content.Context
-          import android.content.Intent
-          import android.net.Uri
-          import android.os.Build
-          import android.os.PowerManager
-          import android.provider.Settings
-          import io.flutter.embedding.android.FlutterFragmentActivity
-          import io.flutter.embedding.engine.FlutterEngine
-          import io.flutter.plugin.common.MethodChannel
-
-          class MainActivity : FlutterFragmentActivity() {
-              private val BATTERY_CHANNEL = "com.fazlaka.master/battery"
-              private val SMS_CHANNEL = "com.fazlaka.master/sms_background"
-
-              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-                  super.configureFlutterEngine(flutterEngine)
-
-                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, BATTERY_CHANNEL).setMethodCallHandler { call, result ->
-                      when (call.method) {
-                          "isIgnoringBatteryOptimizations" -> {
-                              val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-                              result.success(pm.isIgnoringBatteryOptimizations(packageName))
-                          }
-                          "requestIgnore" -> {
-                              try {
-                                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                                      val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-                                      if (!pm.isIgnoringBatteryOptimizations(packageName)) {
-                                          val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                                          intent.data = Uri.parse("package:\$packageName")
-                                          startActivity(intent)
-                                      }
-                                  }
-                                  result.success(true)
-                              } catch (e: Exception) {
-                                  result.success(false)
-                              }
-                          }
-                          else -> result.notImplemented()
-                      }
-                  }
-
-                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SMS_CHANNEL).setMethodCallHandler { call, result ->
-                      val prefs = getSharedPreferences("fazlaka", Context.MODE_PRIVATE)
-                      when (call.method) {
-                          "isEnabled" -> result.success(prefs.getBoolean("sms_auto_sync", false))
-                          "setEnabled" -> {
-                              val enabled = call.argument<Boolean>("enabled") ?: false
-                              prefs.edit().putBoolean("sms_auto_sync", enabled).apply()
-                              result.success(true)
-                          }
-                          "getPendingSms" -> {
-                              val pending = prefs.getStringSet("pending_sms", mutableSetOf()) ?: mutableSetOf()
-                              val list = pending.map { entry ->
-                                  val parts = entry.split("|", limit = 3)
-                                  mapOf(
-                                      "sender" to (parts.getOrNull(0) ?: ""),
-                                      "body" to (parts.getOrNull(1) ?: "")
-                                  )
-                              }
-                              result.success(list)
-                          }
-                          "clearPendingSms" -> {
-                              prefs.edit().remove("pending_sms").apply()
-                              result.success(true)
-                          }
-                          else -> result.notImplemented()
-                      }
-                  }
-              }
-          }
-          EOF
-          else
-            echo "❌ MainActivity not found!"
-            exit 1
-          fi
-
-      - name: Add SMS Receiver
-        run: |
-          PKG_PATH="$(grep -oP 'package \K.*' $(find fazlaka_master/android/app/src/main/kotlin -name 'MainActivity.kt') | tr '.' '/')"
-          PKG_NAME="$(grep -oP 'package \K.*' $(find fazlaka_master/android/app/src/main/kotlin -name 'MainActivity.kt'))"
-          RECEIVER_FILE="fazlaka_master/android/app/src/main/kotlin/$PKG_PATH/SmsReceiver.kt"
-          cat > "$RECEIVER_FILE" << EOF
-          package $PKG_NAME
-
-          import android.content.BroadcastReceiver
-          import android.content.Context
-          import android.content.Intent
-          import android.content.SharedPreferences
-          import android.provider.Telephony
-          import android.util.Log
-
-          class SmsReceiver : BroadcastReceiver() {
-              override fun onReceive(context: Context, intent: Intent) {
-                  if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
-                  val prefs: SharedPreferences = context.getSharedPreferences("fazlaka", Context.MODE_PRIVATE)
-                  val enabled = prefs.getBoolean("sms_auto_sync", false)
-                  if (!enabled) return
-
-                  val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
-                  if (messages == null || messages.isEmpty()) return
-
-                  for (msg in messages) {
-                      val body = msg.messageBody ?: continue
-                      val sender = msg.originatingAddress ?: ""
-                      Log.d("FazlakaSms", "Received from \$sender: \$body")
-                      val pending = prefs.getStringSet("pending_sms", mutableSetOf())?.toMutableSet() ?: mutableSetOf()
-                      pending.add("\$sender|\$body|\${System.currentTimeMillis()}")
-                      prefs.edit().putStringSet("pending_sms", pending).apply()
-                  }
-              }
-          }
-          EOF
-
-          MANIFEST="fazlaka_master/android/app/src/main/AndroidManifest.xml"
-          if ! grep -q "SmsReceiver" "$MANIFEST"; then
-            sed -i "s|</application>|        <receiver android:name=\"$PKG_NAME.SmsReceiver\" android:exported=\"true\">\n            <intent-filter android:priority=\"999\">\n                <action android:name=\"android.provider.Telephony.SMS_RECEIVED\" />\n            </intent-filter>\n        </receiver>\n    </application>|" "$MANIFEST"
-          fi
+          echo "org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=512m" >> fazlaka_master/android/gradle.properties
+          echo "android.useAndroidX=true" >> fazlaka_master/android/gradle.properties
+          echo "android.enableJetifier=true" >> fazlaka_master/android/gradle.properties
 
       - name: Setup App Icon
         run: |
@@ -346,22 +95,23 @@ jobs:
             dart run flutter_launcher_icons
           fi
 
-      - name: Reduce Gradle Memory
-        run: |
-          echo "org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=512m" >> fazlaka_master/android/gradle.properties
-          echo "org.gradle.daemon=false" >> fazlaka_master/android/gradle.properties
-          echo "org.gradle.parallel=false" >> fazlaka_master/android/gradle.properties
-          echo "org.gradle.caching=false" >> fazlaka_master/android/gradle.properties
-
       - name: Build APK
         run: |
           cd fazlaka_master
           flutter pub get
           flutter build apk --release
 
-      - name: Get SHA1
+      - name: Get SHA1 Fingerprint
         run: |
-          keytool -list -v -keystore fazlaka_master/android/app/release.keystore -alias fazlaka -storepass ${{ secrets.KEYSTORE_PASSWORD }} -keypass ${{ secrets.KEYSTORE_PASSWORD }} | grep SHA1
+          echo "════════════════════════════════════════"
+          echo "🔑 SHA1 Fingerprint (for Firebase Console):"
+          echo "════════════════════════════════════════"
+          keytool -list -v \
+            -keystore fazlaka_master/android/app/release.keystore \
+            -alias ${{ secrets.KEY_ALIAS }} \
+            -storepass ${{ secrets.KEYSTORE_PASSWORD }} \
+            | grep -E "SHA1:|SHA256:" | head -2
+          echo "════════════════════════════════════════"
 
       - name: Create Release with APK
         uses: softprops/action-gh-release@v2
