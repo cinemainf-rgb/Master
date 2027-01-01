@@ -28,73 +28,184 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     });
   }
 
-  void _showAddExpenseDialog() {
+  Future<void> _showAddExpenseDialog() async {
     final titleCtrl = TextEditingController();
     final amountCtrl = TextEditingController();
-    showDialog(
+    String paymentMethod = 'CASH';
+    String? walletId;
+    final wallets = DbService.getWallets();
+    final cash = DbService.getCash();
+    final fmt = NumberFormat.currency(
+      symbol: LanguageService.tr('ج', 'EGP'),
+      decimalDigits: 0,
+      locale: 'en_US',
+    );
+
+    await showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: ThemeService.surface(context),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(
-          LanguageService.tr('إضافة مصروف جديد', 'Add New Expense'),
-          style: const TextStyle(
-            color: AppColors.primary,
-            fontWeight: FontWeight.w800,
-            fontSize: 17,
-          ),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: titleCtrl,
-              decoration: InputDecoration(
-                labelText:
-                    LanguageService.tr('بند المصروف', 'Expense Title'),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSt) {
+          return AlertDialog(
+            backgroundColor: ThemeService.surface(context),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: Text(
+              LanguageService.tr('إضافة مصروف جديد', 'Add New Expense'),
+              style: const TextStyle(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w800,
+                fontSize: 17,
               ),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: amountCtrl,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: LanguageService.tr('المبلغ', 'Amount'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: titleCtrl,
+                    style: TextStyle(
+                        color: ThemeService.text(context), fontSize: 14),
+                    decoration: InputDecoration(
+                      labelText:
+                          LanguageService.tr('بند المصروف', 'Expense Title'),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: amountCtrl,
+                    keyboardType: TextInputType.number,
+                    style: TextStyle(
+                        color: ThemeService.text(context), fontSize: 14),
+                    decoration: InputDecoration(
+                      labelText: LanguageService.tr('المبلغ', 'Amount'),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: paymentMethod,
+                    decoration: InputDecoration(
+                      labelText: LanguageService.tr(
+                          'مصدر الدفع', 'Payment Source'),
+                      prefixIcon: const Icon(Icons.payment_rounded,
+                          color: AppColors.primary, size: 20),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'CASH',
+                        child: Text(
+                          '💵 ${LanguageService.tr('كاش (الخزنة)', 'Cash (drawer)')} — ${fmt.format(cash)}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: 'WALLET',
+                        child: Text(
+                          '📱 ${LanguageService.tr('محفظة إلكترونية', 'E-Wallet')}',
+                        ),
+                      ),
+                    ],
+                    onChanged: (v) => setSt(() => paymentMethod = v!),
+                  ),
+                  if (paymentMethod == 'WALLET') ...[
+                    const SizedBox(height: 12),
+                    if (wallets.isEmpty)
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.error.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                              color: AppColors.error.withOpacity(0.4)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.info_outline_rounded,
+                                color: AppColors.error, size: 14),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                LanguageService.tr(
+                                    'مفيش محافظ مضافة', 'No wallets added'),
+                                style: const TextStyle(
+                                  color: AppColors.error,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      DropdownButtonFormField<String>(
+                        value: walletId,
+                        decoration: InputDecoration(
+                          labelText:
+                              LanguageService.tr('اختر المحفظة', 'Select Wallet'),
+                          prefixIcon: const Icon(
+                              Icons.account_balance_wallet_rounded,
+                              color: AppColors.info,
+                              size: 20),
+                        ),
+                        items: wallets
+                            .map((w) => DropdownMenuItem(
+                                  value: w.id,
+                                  child: Text(
+                                      '${w.name} (${fmt.format(w.balance)})',
+                                      overflow: TextOverflow.ellipsis),
+                                ))
+                            .toList(),
+                        onChanged: (v) => setSt(() => walletId = v),
+                      ),
+                  ],
+                ],
               ),
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(LanguageService.tr('إلغاء', 'Cancel')),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              if (titleCtrl.text.isEmpty || amountCtrl.text.isEmpty) return;
-              double amount = double.tryParse(amountCtrl.text) ?? 0;
-              final newExpense = Expense(
-                id: DateTime.now().millisecondsSinceEpoch.toString(),
-                title: titleCtrl.text,
-                amount: amount,
-                date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
-              );
-              final err = await DbService.addExpense(newExpense);
-              if (err != null) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: Text(err),
-                    backgroundColor: AppColors.error,
-                  ));
-                }
-                return;
-              }
-              _loadData();
-              if (context.mounted) Navigator.pop(context);
-            },
-            child: Text(LanguageService.tr('حفظ', 'Save')),
-          ),
-        ],
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(LanguageService.tr('إلغاء', 'Cancel')),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  if (titleCtrl.text.isEmpty || amountCtrl.text.isEmpty) return;
+                  if (paymentMethod == 'WALLET' && walletId == null) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text(LanguageService.tr(
+                            'اختر المحفظة!', 'Select wallet!')),
+                        backgroundColor: AppColors.error,
+                      ));
+                    }
+                    return;
+                  }
+                  double amount = double.tryParse(amountCtrl.text) ?? 0;
+                  final newExpense = Expense(
+                    id: DateTime.now().millisecondsSinceEpoch.toString(),
+                    title: titleCtrl.text,
+                    amount: amount,
+                    date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
+                    paymentMethod: paymentMethod,
+                    walletId: walletId,
+                  );
+                  final err = await DbService.addExpense(newExpense);
+                  if (err != null) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text(err),
+                        backgroundColor: AppColors.error,
+                      ));
+                    }
+                    return;
+                  }
+                  _loadData();
+                  if (context.mounted) Navigator.pop(context);
+                },
+                child: Text(LanguageService.tr('حفظ', 'Save')),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -102,70 +213,152 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   void _showEditExpenseDialog(Expense e) {
     final titleCtrl = TextEditingController(text: e.title);
     final amountCtrl = TextEditingController(text: e.amount.toString());
+    String paymentMethod = e.paymentMethod;
+    String? walletId = e.walletId;
+    final wallets = DbService.getWallets();
+    final cash = DbService.getCash();
+    final fmt = NumberFormat.currency(
+      symbol: LanguageService.tr('ج', 'EGP'),
+      decimalDigits: 0,
+      locale: 'en_US',
+    );
+
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: ThemeService.surface(context),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(
-          LanguageService.tr('تعديل مصروف', 'Edit Expense'),
-          style: const TextStyle(
-            color: AppColors.primary,
-            fontWeight: FontWeight.w800,
-            fontSize: 17,
-          ),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: titleCtrl,
-              decoration: InputDecoration(
-                labelText:
-                    LanguageService.tr('بند المصروف', 'Expense Title'),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSt) {
+          return AlertDialog(
+            backgroundColor: ThemeService.surface(context),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: Text(
+              LanguageService.tr('تعديل مصروف', 'Edit Expense'),
+              style: const TextStyle(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w800,
+                fontSize: 17,
               ),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: amountCtrl,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: LanguageService.tr('المبلغ', 'Amount'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: titleCtrl,
+                    style: TextStyle(
+                        color: ThemeService.text(context), fontSize: 14),
+                    decoration: InputDecoration(
+                      labelText:
+                          LanguageService.tr('بند المصروف', 'Expense Title'),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: amountCtrl,
+                    keyboardType: TextInputType.number,
+                    style: TextStyle(
+                        color: ThemeService.text(context), fontSize: 14),
+                    decoration: InputDecoration(
+                      labelText: LanguageService.tr('المبلغ', 'Amount'),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: paymentMethod,
+                    decoration: InputDecoration(
+                      labelText: LanguageService.tr(
+                          'مصدر الدفع', 'Payment Source'),
+                      prefixIcon: const Icon(Icons.payment_rounded,
+                          color: AppColors.primary, size: 20),
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'CASH',
+                        child: Text(
+                          '💵 ${LanguageService.tr('كاش (الخزنة)', 'Cash (drawer)')} — ${fmt.format(cash)}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: 'WALLET',
+                        child: Text(
+                          '📱 ${LanguageService.tr('محفظة إلكترونية', 'E-Wallet')}',
+                        ),
+                      ),
+                    ],
+                    onChanged: (v) => setSt(() => paymentMethod = v!),
+                  ),
+                  if (paymentMethod == 'WALLET') ...[
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: walletId,
+                      decoration: InputDecoration(
+                        labelText:
+                            LanguageService.tr('اختر المحفظة', 'Select Wallet'),
+                        prefixIcon: const Icon(
+                            Icons.account_balance_wallet_rounded,
+                            color: AppColors.info,
+                            size: 20),
+                      ),
+                      items: wallets
+                          .map((w) => DropdownMenuItem(
+                                value: w.id,
+                                child: Text(
+                                    '${w.name} (${fmt.format(w.balance)})',
+                                    overflow: TextOverflow.ellipsis),
+                              ))
+                          .toList(),
+                      onChanged: (v) => setSt(() => walletId = v),
+                    ),
+                  ],
+                ],
               ),
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(LanguageService.tr('إلغاء', 'Cancel')),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              if (titleCtrl.text.isEmpty || amountCtrl.text.isEmpty) return;
-              double amount = double.tryParse(amountCtrl.text) ?? 0;
-              final updated = Expense(
-                id: e.id,
-                title: titleCtrl.text,
-                amount: amount,
-                date: e.date,
-              );
-              final err = await DbService.updateExpense(updated);
-              if (err != null) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: Text(err),
-                    backgroundColor: AppColors.error,
-                  ));
-                }
-                return;
-              }
-              _loadData();
-              if (context.mounted) Navigator.pop(context);
-            },
-            child: Text(LanguageService.tr('حفظ', 'Save')),
-          ),
-        ],
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(LanguageService.tr('إلغاء', 'Cancel')),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  if (titleCtrl.text.isEmpty || amountCtrl.text.isEmpty) return;
+                  if (paymentMethod == 'WALLET' && walletId == null) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text(LanguageService.tr(
+                            'اختر المحفظة!', 'Select wallet!')),
+                        backgroundColor: AppColors.error,
+                      ));
+                    }
+                    return;
+                  }
+                  double amount = double.tryParse(amountCtrl.text) ?? 0;
+                  final updated = Expense(
+                    id: e.id,
+                    title: titleCtrl.text,
+                    amount: amount,
+                    date: e.date,
+                    paymentMethod: paymentMethod,
+                    walletId: walletId,
+                  );
+                  final err = await DbService.updateExpense(updated);
+                  if (err != null) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text(err),
+                        backgroundColor: AppColors.error,
+                      ));
+                    }
+                    return;
+                  }
+                  _loadData();
+                  if (context.mounted) Navigator.pop(context);
+                },
+                child: Text(LanguageService.tr('حفظ', 'Save')),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -179,12 +372,10 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         title: Text(
           LanguageService.tr('حذف المصروف؟', 'Delete Expense?'),
           style: const TextStyle(
-            color: AppColors.error,
-            fontWeight: FontWeight.w800,
-          ),
+              color: AppColors.error, fontWeight: FontWeight.w800),
         ),
         content: Text(
-          '${LanguageService.tr('هيتم حذف', 'Will delete')} "${e.title}" ${LanguageService.tr('وإرجاع المبلغ للخزنة.', 'and refund to cash.')}',
+          '${LanguageService.tr('هيتم حذف', 'Will delete')} "${e.title}" ${LanguageService.tr('وإرجاع المبلغ للمصدر الأصلي.', 'and refund to original source.')}',
         ),
         actions: [
           TextButton(
@@ -319,6 +510,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                         itemCount: _expenses.length,
                         itemBuilder: (context, index) {
                           final e = _expenses[index];
+                          final isWallet = e.paymentMethod == 'WALLET';
                           return Container(
                             margin: const EdgeInsets.only(bottom: 10),
                             padding: const EdgeInsets.all(12),
@@ -334,12 +526,13 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                                   width: 42,
                                   height: 42,
                                   decoration: BoxDecoration(
-                                    color:
-                                        AppColors.error.withOpacity(0.14),
+                                    color: AppColors.error.withOpacity(0.14),
                                     shape: BoxShape.circle,
                                   ),
-                                  child: const Icon(
-                                    Icons.money_off_rounded,
+                                  child: Icon(
+                                    isWallet
+                                        ? Icons.account_balance_wallet_rounded
+                                        : Icons.money_off_rounded,
                                     color: AppColors.error,
                                     size: 20,
                                   ),
@@ -358,23 +551,54 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                                           fontSize: 14,
                                         ),
                                       ),
-                                      Text(
-                                        e.date,
-                                        style: TextStyle(
-                                          color: ThemeService.textMuted(
-                                              context),
-                                          fontSize: 11,
-                                        ),
+                                      const SizedBox(height: 2),
+                                      Row(
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 5, vertical: 1),
+                                            decoration: BoxDecoration(
+                                              color: (isWallet
+                                                      ? AppColors.info
+                                                      : AppColors.success)
+                                                  .withOpacity(0.14),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                            child: Text(
+                                              isWallet
+                                                  ? '📱 ${LanguageService.tr('محفظة', 'Wallet')}'
+                                                  : '💵 ${LanguageService.tr('كاش', 'Cash')}',
+                                              style: TextStyle(
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.w800,
+                                                color: isWallet
+                                                    ? AppColors.info
+                                                    : AppColors.success,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            e.date,
+                                            style: TextStyle(
+                                              color: ThemeService.textMuted(
+                                                  context),
+                                              fontSize: 10.5,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),
                                 ),
                                 Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.end,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
                                     Text(
-                                      hide ? '****' : formatter.format(e.amount),
+                                      hide
+                                          ? '****'
+                                          : formatter.format(e.amount),
                                       style: const TextStyle(
                                         color: AppColors.error,
                                         fontWeight: FontWeight.w900,
