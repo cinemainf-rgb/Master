@@ -28,6 +28,8 @@ class _MatchesScreenState extends State<MatchesScreen> {
   final Map<int, bool> _loading = {};
   final Map<int, String?> _error = {};
 
+  String _t(String ar, String en) => LanguageService.tr(ar, en);
+
   @override
   void initState() {
     super.initState();
@@ -55,48 +57,66 @@ class _MatchesScreenState extends State<MatchesScreen> {
       const wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
       return wd[d.weekday - 1];
     }
-    const wd = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+    const wd = [
+      'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'
+    ];
     return wd[d.weekday - 1];
   }
 
   String _stripTitle(int idx) {
     final d = _dateFor(idx);
     final now = DateTime.now();
-    if (_sameDay(d, now)) return LanguageService.tr('اليوم', 'Today');
+    if (_sameDay(d, now)) return _t('اليوم', 'Today');
     if (_sameDay(d, now.subtract(const Duration(days: 1)))) {
-      return LanguageService.tr('أمس', 'Yest.');
+      return _t('أمس', 'Yest.');
     }
     return _weekdayName(d);
   }
 
   String _fullDateLabel(DateTime d) {
     if (LanguageService.isEnglish.value) {
-      const wd = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-      const mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const wd = [
+        'Monday', 'Tuesday', 'Wednesday', 'Thursday',
+        'Friday', 'Saturday', 'Sunday'
+      ];
+      const mo = [
+        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      ];
       return '${wd[d.weekday - 1]} • ${d.day} ${mo[d.month - 1]} ${d.year}';
     }
-    const wd = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
-    const mo = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+    const wd = [
+      'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس',
+      'الجمعة', 'السبت', 'الأحد'
+    ];
+    const mo = [
+      'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+      'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+    ];
     return '${wd[d.weekday - 1]} • ${d.day} ${mo[d.month - 1]} ${d.year}';
   }
 
   String _errorMessage(Object e) {
     final s = e.toString();
-    if (s.contains('حد الطلبات') || s.toLowerCase().contains('limit') || s.contains('مفتاح')) {
-      return LanguageService.tr(
-        'تم استهلاك حد الطلبات اليومي أو المفتاح غير صالح. حاول لاحقاً.',
-        'Daily request limit reached or invalid key. Try again later.',
+    if (s.contains('حد الطلبات') ||
+        s.toLowerCase().contains('limit') ||
+        s.contains('مفتاح')) {
+      return _t(
+        'تم استهلاك حد الطلبات اليومي. حاول لاحقاً.',
+        'Daily request limit reached. Try again later.',
       );
     }
-    if (s.contains('فشل الاتصال') || s.contains('TimeoutException') || s.contains('SocketException')) {
-      return LanguageService.tr(
-        'تعذر الاتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى.',
-        'Connection failed. Check your internet and try again.',
+    if (s.contains('فشل الاتصال') ||
+        s.contains('TimeoutException') ||
+        s.contains('SocketException')) {
+      return _t(
+        'تعذر الاتصال بالإنترنت. تحقق من الشبكة.',
+        'Connection failed. Check your internet.',
       );
     }
-    return LanguageService.tr(
+    return _t(
       'حدث خطأ أثناء جلب المباريات. اضغط لإعادة المحاولة.',
-      'Something went wrong while fetching matches. Tap to retry.',
+      'Something went wrong. Tap to retry.',
     );
   }
 
@@ -174,43 +194,27 @@ class _MatchesScreenState extends State<MatchesScreen> {
 
   int _leaguePriority(String id) {
     switch (id) {
-      case 'eng.1':
-        return 0;
-      case 'esp.1':
-        return 1;
-      case 'ita.1':
-        return 2;
-      case 'ger.1':
-        return 3;
-      case 'fra.1':
-        return 4;
-      case 'uefa.champions':
-        return 5;
+      case 'eng.1': return 0;
+      case 'esp.1': return 1;
+      case 'ita.1': return 2;
+      case 'ger.1': return 3;
+      case 'fra.1': return 4;
+      case 'uefa.champions': return 5;
       case 'uefa.europa':
       case 'uefa.europa.conf':
       case 'uefa.super_cup':
         return 6;
-      case 'egy.1':
-        return 7;
-      case 'egy.cup':
-        return 8;
-      case 'egy.super_cup':
-        return 9;
-      case 'ksa.1':
-        return 10;
+      case 'egy.1': return 7;
+      case 'ksa.1': return 10;
       case 'caf.champions':
       case 'caf.confed':
       case 'afc.champions':
       case 'caf.nations':
         return 11;
-      case 'mar.1':
-        return 12;
-      case 'tun.1':
-        return 13;
-      case 'alg.1':
-        return 14;
-      default:
-        return 50;
+      case 'mar.1': return 12;
+      case 'tun.1': return 13;
+      case 'alg.1': return 14;
+      default: return 50;
     }
   }
 
@@ -230,7 +234,8 @@ class _MatchesScreenState extends State<MatchesScreen> {
               body: SafeArea(
                 child: Column(
                   children: [
-                    _buildHeader(context, isDark, selectedDate, loadingSelected),
+                    _buildHeader(
+                        context, isDark, selectedDate, loadingSelected),
                     if (_searchOpen) _buildSearchField(context),
                     _buildDaysStrip(context, isDark),
                     _buildFilterRow(context, isDark),
@@ -242,7 +247,8 @@ class _MatchesScreenState extends State<MatchesScreen> {
                           child: LinearProgressIndicator(
                             minHeight: 2.5,
                             color: AppColors.primary,
-                            backgroundColor: AppColors.primary.withOpacity(0.12),
+                            backgroundColor:
+                                AppColors.primary.withOpacity(0.12),
                           ),
                         ),
                       ),
@@ -258,12 +264,8 @@ class _MatchesScreenState extends State<MatchesScreen> {
     );
   }
 
-  Widget _buildHeader(
-    BuildContext context,
-    bool isDark,
-    DateTime selectedDate,
-    bool loadingSelected,
-  ) {
+  Widget _buildHeader(BuildContext context, bool isDark,
+      DateTime selectedDate, bool loadingSelected) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
       child: Row(
@@ -289,14 +291,18 @@ class _MatchesScreenState extends State<MatchesScreen> {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                const Icon(Icons.sports_soccer_rounded, color: Colors.white, size: 25),
+                const Icon(Icons.sports_soccer_rounded,
+                    color: Colors.white, size: 24),
                 Positioned(
                   top: 7,
                   right: 7,
                   child: Container(
                     width: 6,
                     height: 6,
-                    decoration: const BoxDecoration(color: AppColors.gold, shape: BoxShape.circle),
+                    decoration: const BoxDecoration(
+                      color: AppColors.gold,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                 ),
               ],
@@ -308,9 +314,9 @@ class _MatchesScreenState extends State<MatchesScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  LanguageService.tr('جدول المباريات', 'Matches Center'),
+                  _t('جدول المباريات', 'Matches Center'),
                   style: TextStyle(
-                    fontSize: 21,
+                    fontSize: 20,
                     fontWeight: FontWeight.w900,
                     color: ThemeService.text(context),
                     height: 1.1,
@@ -324,7 +330,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
-                    color: ThemeService.textLight(context),
+                    color: ThemeService.textMuted(context),
                   ),
                 ),
               ],
@@ -332,7 +338,9 @@ class _MatchesScreenState extends State<MatchesScreen> {
           ),
           _circleBtn(
             context,
-            icon: _searchOpen ? Icons.close_rounded : Icons.search_rounded,
+            icon: _searchOpen
+                ? Icons.close_rounded
+                : Icons.search_rounded,
             active: _searchOpen,
             onTap: () {
               setState(() {
@@ -372,7 +380,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
         decoration: BoxDecoration(
           color: active
               ? AppColors.primary.withOpacity(0.14)
-              : ThemeService.card(context),
+              : ThemeService.surface(context),
           shape: BoxShape.circle,
           border: Border.all(
             color: active ? AppColors.primary : ThemeService.border(context),
@@ -389,7 +397,8 @@ class _MatchesScreenState extends State<MatchesScreen> {
             : Icon(
                 icon,
                 size: 20,
-                color: active ? AppColors.primary : ThemeService.text(context),
+                color:
+                    active ? AppColors.primary : ThemeService.text(context),
               ),
       ),
     );
@@ -400,16 +409,9 @@ class _MatchesScreenState extends State<MatchesScreen> {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Container(
         decoration: BoxDecoration(
-          color: ThemeService.card(context),
+          color: ThemeService.surface(context),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: ThemeService.border(context)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
         ),
         child: TextField(
           controller: _searchCtrl,
@@ -417,12 +419,10 @@ class _MatchesScreenState extends State<MatchesScreen> {
           onChanged: (v) => setState(() => _query = v),
           style: TextStyle(color: ThemeService.text(context), fontSize: 13.5),
           decoration: InputDecoration(
-            hintText: LanguageService.tr(
-              'ابحث عن فريق أو دوري...',
-              'Search team or league...',
-            ),
+            hintText: _t(
+                'ابحث عن فريق أو دوري...', 'Search team or league...'),
             hintStyle: TextStyle(
-              color: ThemeService.textLight(context),
+              color: ThemeService.textMuted(context),
               fontSize: 12.5,
             ),
             prefixIcon: const Icon(
@@ -435,7 +435,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                     icon: Icon(
                       Icons.cancel_rounded,
                       size: 18,
-                      color: ThemeService.textLight(context),
+                      color: ThemeService.textMuted(context),
                     ),
                     onPressed: () {
                       _searchCtrl.clear();
@@ -444,10 +444,8 @@ class _MatchesScreenState extends State<MatchesScreen> {
                   )
                 : null,
             border: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(
-              vertical: 13,
-              horizontal: 6,
-            ),
+            contentPadding:
+                const EdgeInsets.symmetric(vertical: 13, horizontal: 6),
           ),
         ),
       ),
@@ -480,7 +478,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                         end: Alignment.bottomCenter,
                       )
                     : null,
-                color: selected ? null : ThemeService.card(context),
+                color: selected ? null : ThemeService.surface(context),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: selected
@@ -490,18 +488,13 @@ class _MatchesScreenState extends State<MatchesScreen> {
                 boxShadow: selected
                     ? [
                         BoxShadow(
-                          color: AppColors.primary.withOpacity(isDark ? 0.25 : 0.35),
+                          color: AppColors.primary
+                              .withOpacity(isDark ? 0.25 : 0.35),
                           blurRadius: 12,
                           offset: const Offset(0, 5),
                         ),
                       ]
-                    : [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(isDark ? 0.15 : 0.03),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
+                    : null,
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -513,7 +506,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                       fontWeight: FontWeight.w700,
                       color: selected
                           ? Colors.white70
-                          : ThemeService.textLight(context),
+                          : ThemeService.textMuted(context),
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -557,7 +550,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
         children: [
           _filterChip(
             context,
-            label: LanguageService.tr('الكل', 'All'),
+            label: _t('الكل', 'All'),
             selected: !_onlyLive && !_onlyFree,
             onTap: () => setState(() {
               _onlyLive = false;
@@ -567,7 +560,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
           const SizedBox(width: 8),
           _filterChip(
             context,
-            label: LanguageService.tr('مباشر', 'Live'),
+            label: _t('مباشر', 'Live'),
             selected: _onlyLive,
             onTap: () => setState(() => _onlyLive = !_onlyLive),
             dotColor: const Color(0xFFE53935),
@@ -575,7 +568,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
           const SizedBox(width: 8),
           _filterChip(
             context,
-            label: LanguageService.tr('مفتوحة', 'Free'),
+            label: _t('مفتوحة', 'Free'),
             selected: _onlyFree,
             onTap: () => setState(() => _onlyFree = !_onlyFree),
             leadingIcon: Icons.lock_open_rounded,
@@ -602,10 +595,11 @@ class _MatchesScreenState extends State<MatchesScreen> {
         decoration: BoxDecoration(
           color: selected
               ? AppColors.primary.withOpacity(isDark ? 0.22 : 0.13)
-              : ThemeService.card(context),
+              : ThemeService.surface(context),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected ? AppColors.primary : ThemeService.border(context),
+            color:
+                selected ? AppColors.primary : ThemeService.border(context),
           ),
         ),
         child: Row(
@@ -631,7 +625,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                 size: 14,
                 color: selected
                     ? AppColors.primary
-                    : ThemeService.textLight(context),
+                    : ThemeService.textMuted(context),
               ),
               const SizedBox(width: 4),
             ],
@@ -642,7 +636,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
                 fontWeight: FontWeight.w800,
                 color: selected
                     ? AppColors.primary
-                    : ThemeService.textLight(context),
+                    : ThemeService.textMuted(context),
               ),
             ),
           ],
@@ -679,25 +673,17 @@ class _MatchesScreenState extends State<MatchesScreen> {
     if (filtered.isEmpty) {
       String reason;
       if (_query.trim().isNotEmpty) {
-        reason = LanguageService.tr(
-          'لا توجد نتائج مطابقة لبحثك.',
-          'No results match your search.',
-        );
+        reason = _t('لا توجد نتائج مطابقة لبحثك.',
+            'No results match your search.');
       } else if (_onlyLive) {
-        reason = LanguageService.tr(
-          'لا توجد مباريات مباشرة الآن.',
-          'No live matches right now.',
-        );
+        reason =
+            _t('لا توجد مباريات مباشرة الآن.', 'No live matches right now.');
       } else if (_onlyFree) {
-        reason = LanguageService.tr(
-          'لا توجد باقات مفتوحة لهذه المباريات.',
-          'No free-to-air packages for these matches.',
-        );
+        reason = _t('لا توجد باقات مفتوحة لهذه المباريات.',
+            'No free-to-air packages for these matches.');
       } else {
-        reason = LanguageService.tr(
-          'لا توجد نتائج مطابقة للفلاتر.',
-          'No results match the filters.',
-        );
+        reason = _t('لا توجد نتائج مطابقة للفلاتر.',
+            'No results match the filters.');
       }
       return _NoResultsView(
         reason: reason,
@@ -722,7 +708,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
 
     return RefreshIndicator(
       color: AppColors.primary,
-      backgroundColor: ThemeService.card(context),
+      backgroundColor: ThemeService.surface(context),
       onRefresh: () => _loadDay(_selectedIdx, force: true),
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -750,7 +736,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
   }
 }
 
-// ================= League Card =================
+// ═══════════════════ League Card ═══════════════════
 
 class _LeagueCard extends StatelessWidget {
   final String leagueId;
@@ -760,7 +746,9 @@ class _LeagueCard extends StatelessWidget {
   String _formatRound(String? round) {
     if (round == null || round.isEmpty) return '';
     final n = RegExp(r'(\d+)').firstMatch(round)?.group(1);
-    if (n != null) return '${LanguageService.tr('الجولة', 'Round')} $n';
+    if (n != null) {
+      return '${LanguageService.tr('الجولة', 'Round')} $n';
+    }
     if (round.length <= 20) return round;
     return '';
   }
@@ -774,7 +762,7 @@ class _LeagueCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
-        color: ThemeService.card(context),
+        color: ThemeService.surface(context),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: ThemeService.border(context)),
         boxShadow: [
@@ -799,7 +787,7 @@ class _LeagueCard extends StatelessWidget {
                           AppColors.primaryDark.withOpacity(0.04),
                         ]
                       : [
-                          AppColors.cardMint,
+                          AppColors.primary.withOpacity(0.08),
                           AppColors.primary.withOpacity(0.04),
                         ],
                   begin: AlignmentDirectional.topStart,
@@ -813,18 +801,11 @@ class _LeagueCard extends StatelessWidget {
                     height: 38,
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: isDark ? AppColors.darkCardMint : Colors.white,
+                      color: isDark ? AppColors.surfaceHigh : Colors.white,
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: AppColors.primary.withOpacity(0.25),
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primary.withOpacity(0.12),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
                     ),
                     child: first.leagueLogo.isNotEmpty
                         ? Image.network(
@@ -862,13 +843,10 @@ class _LeagueCard extends StatelessWidget {
                             if (roundText.isNotEmpty) ...[
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2,
-                                ),
+                                    horizontal: 7, vertical: 2),
                                 decoration: BoxDecoration(
                                   color: AppColors.primary.withOpacity(
-                                    isDark ? 0.25 : 0.13,
-                                  ),
+                                      isDark ? 0.25 : 0.13),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
@@ -887,7 +865,7 @@ class _LeagueCard extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
-                                color: ThemeService.textLight(context),
+                                color: ThemeService.textMuted(context),
                               ),
                             ),
                           ],
@@ -932,7 +910,7 @@ class _LeagueCard extends StatelessWidget {
   }
 }
 
-// ================= Match Row =================
+// ═══════════════════ Match Row ═══════════════════
 
 class _MatchRow extends StatelessWidget {
   final LiveMatch match;
@@ -955,7 +933,7 @@ class _MatchRow extends StatelessWidget {
         match.status == MatchStatus.halftime;
     final isFinished = match.status == MatchStatus.finished;
     final text = ThemeService.text(context);
-    final textL = ThemeService.textLight(context);
+    final textL = ThemeService.textMuted(context);
 
     final sats = match.channels.map((c) => c.satellite).toSet().toList();
     final pkgs = match.channels.map((c) => c.name).toSet().toList();
@@ -1012,7 +990,7 @@ class _MatchRow extends StatelessWidget {
       height: 34,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: ThemeService.cardMint2(context).withOpacity(0.7),
+        color: ThemeService.surfaceHigh(context).withOpacity(0.7),
         shape: BoxShape.circle,
         border: Border.all(
           color: ThemeService.border(context).withOpacity(0.5),
@@ -1024,13 +1002,13 @@ class _MatchRow extends StatelessWidget {
               errorBuilder: (_, __, ___) => Icon(
                 Icons.shield_rounded,
                 size: 18,
-                color: ThemeService.textLight(context),
+                color: ThemeService.textMuted(context),
               ),
             )
           : Icon(
               Icons.shield_rounded,
               size: 18,
-              color: ThemeService.textLight(context),
+              color: ThemeService.textMuted(context),
             ),
     );
 
@@ -1112,7 +1090,7 @@ class _MatchRow extends StatelessWidget {
         ],
       );
     } else if (isFinished) {
-      bg = ThemeService.cardMint2(context);
+      bg = ThemeService.surfaceHigh(context);
       borderC = ThemeService.border(context);
       child = Column(
         mainAxisSize: MainAxisSize.min,
@@ -1131,13 +1109,13 @@ class _MatchRow extends StatelessWidget {
             style: TextStyle(
               fontSize: 9.5,
               fontWeight: FontWeight.w700,
-              color: ThemeService.textLight(context),
+              color: ThemeService.textMuted(context),
             ),
           ),
         ],
       );
     } else {
-      bg = ThemeService.cardMint2(context);
+      bg = ThemeService.surfaceHigh(context);
       borderC = AppColors.primary.withOpacity(0.28);
       child = Column(
         mainAxisSize: MainAxisSize.min,
@@ -1156,7 +1134,7 @@ class _MatchRow extends StatelessWidget {
             style: TextStyle(
               fontSize: 8.5,
               fontWeight: FontWeight.w600,
-              color: ThemeService.textLight(context),
+              color: ThemeService.textMuted(context),
             ),
           ),
         ],
@@ -1181,7 +1159,7 @@ class _MatchRow extends StatelessWidget {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: ThemeService.cardMint2(context),
+        color: ThemeService.surfaceHigh(context),
         borderRadius: BorderRadius.circular(9),
       ),
       child: Row(
@@ -1220,18 +1198,18 @@ class _MatchRow extends StatelessWidget {
     List<String> pkgs,
   ) {
     final anyFree = match.channels.any((c) => c.isFree);
-    final satsPreview =
-        sats.take(2).join(' • ') + (sats.length > 2 ? ' +${sats.length - 2}' : '');
-    final pkgsPreview =
-        pkgs.take(2).join(' • ') + (pkgs.length > 2 ? ' +${pkgs.length - 2}' : '');
+    final satsPreview = sats.take(2).join(' • ') +
+        (sats.length > 2 ? ' +${sats.length - 2}' : '');
+    final pkgsPreview = pkgs.take(2).join(' • ') +
+        (pkgs.length > 2 ? ' +${pkgs.length - 2}' : '');
 
     return Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
         color: isDark
-            ? AppColors.darkCardMint2
-            : AppColors.cardMint2.withOpacity(0.75),
+            ? AppColors.surfaceHigh
+            : AppColors.primary.withOpacity(0.06),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: ThemeService.border(context).withOpacity(0.4),
@@ -1260,7 +1238,8 @@ class _MatchRow extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: anyFree
                       ? AppColors.success.withOpacity(0.14)
@@ -1271,7 +1250,9 @@ class _MatchRow extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      anyFree ? Icons.lock_open_rounded : Icons.lock_rounded,
+                      anyFree
+                          ? Icons.lock_open_rounded
+                          : Icons.lock_rounded,
                       size: 10.5,
                       color: anyFree ? AppColors.success : AppColors.warning,
                     ),
@@ -1320,7 +1301,7 @@ class _MatchRow extends StatelessWidget {
   }
 }
 
-// ================= Skeleton =================
+// ═══════════════════ Skeleton ═══════════════════
 
 class _SkeletonList extends StatefulWidget {
   const _SkeletonList();
@@ -1353,8 +1334,8 @@ class _SkeletonListState extends State<_SkeletonList>
       animation: _ctrl,
       builder: (context, _) {
         final t = 0.45 + _ctrl.value * 0.4;
-        final card = ThemeService.card(context);
-        final mint = ThemeService.cardMint2(context);
+        final card = ThemeService.surface(context);
+        final mint = ThemeService.surfaceHigh(context);
         final border = ThemeService.border(context);
 
         Widget box(double w, double h) => Container(
@@ -1454,14 +1435,18 @@ class _SkeletonListState extends State<_SkeletonList>
 
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-          children: [cardSkeleton(), cardSkeleton(), cardSkeleton()],
+          children: [
+            cardSkeleton(),
+            cardSkeleton(),
+            cardSkeleton(),
+          ],
         );
       },
     );
   }
 }
 
-// ================= Error / Empty / No Results =================
+// ═══════════════════ Error / Empty / No Results ═══════════════════
 
 class _ErrorView extends StatelessWidget {
   final String message;
@@ -1476,7 +1461,7 @@ class _ErrorView extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(22),
           decoration: BoxDecoration(
-            color: ThemeService.card(context),
+            color: ThemeService.surface(context),
             borderRadius: BorderRadius.circular(22),
             border: Border.all(color: ThemeService.border(context)),
             boxShadow: [
@@ -1505,7 +1490,8 @@ class _ErrorView extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               Text(
-                LanguageService.tr('تعذر تحميل المباريات', 'Could not load matches'),
+                LanguageService.tr(
+                    'تعذر تحميل المباريات', 'Could not load matches'),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w900,
@@ -1518,7 +1504,7 @@ class _ErrorView extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12,
-                  color: ThemeService.textLight(context),
+                  color: ThemeService.textMuted(context),
                   height: 1.4,
                 ),
               ),
@@ -1527,18 +1513,6 @@ class _ErrorView extends StatelessWidget {
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh_rounded, size: 18),
                 label: Text(LanguageService.tr('إعادة المحاولة', 'Retry')),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 22,
-                    vertical: 12,
-                  ),
-                ),
               ),
             ],
           ),
@@ -1557,7 +1531,7 @@ class _EmptyDayView extends StatelessWidget {
   Widget build(BuildContext context) {
     return RefreshIndicator(
       color: AppColors.primary,
-      backgroundColor: ThemeService.card(context),
+      backgroundColor: ThemeService.surface(context),
       onRefresh: onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -1596,7 +1570,7 @@ class _EmptyDayView extends StatelessWidget {
                   dayLabel,
                   style: TextStyle(
                     fontSize: 12,
-                    color: ThemeService.textLight(context),
+                    color: ThemeService.textMuted(context),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -1607,7 +1581,7 @@ class _EmptyDayView extends StatelessWidget {
                   ),
                   style: TextStyle(
                     fontSize: 11,
-                    color: ThemeService.textLight(context),
+                    color: ThemeService.textMuted(context),
                   ),
                 ),
               ],
@@ -1666,10 +1640,8 @@ class _NoResultsView extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 10,
-                ),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
               ),
             ),
           ],
