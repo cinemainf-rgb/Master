@@ -8,6 +8,8 @@ class MatchDetailScreen extends StatelessWidget {
   final LiveMatch match;
   const MatchDetailScreen({super.key, required this.match});
 
+  String _t(String ar, String en) => LanguageService.tr(ar, en);
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
@@ -54,7 +56,7 @@ class MatchDetailScreen extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: ThemeService.card(context),
+                color: ThemeService.surface(context),
                 shape: BoxShape.circle,
                 border: Border.all(color: ThemeService.border(context)),
               ),
@@ -170,9 +172,7 @@ class MatchDetailScreen extends StatelessWidget {
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 11,
-                          vertical: 6,
-                        ),
+                            horizontal: 11, vertical: 6),
                         decoration: BoxDecoration(
                           color: Colors.white.withOpacity(0.12),
                           borderRadius: BorderRadius.circular(20),
@@ -188,7 +188,8 @@ class MatchDetailScreen extends StatelessWidget {
                             ),
                             const SizedBox(width: 5),
                             ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 190),
+                              constraints:
+                                  const BoxConstraints(maxWidth: 190),
                               child: Text(
                                 m.leagueName,
                                 maxLines: 1,
@@ -267,9 +268,7 @@ class MatchDetailScreen extends StatelessWidget {
                     const SizedBox(height: 12),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
+                          horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         color: Colors.black.withOpacity(0.22),
                         borderRadius: BorderRadius.circular(10),
@@ -307,9 +306,7 @@ class MatchDetailScreen extends StatelessWidget {
                     const SizedBox(height: 10),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 7,
-                      ),
+                          horizontal: 11, vertical: 7),
                       decoration: BoxDecoration(
                         color: Colors.white.withOpacity(0.08),
                         borderRadius: BorderRadius.circular(10),
@@ -369,7 +366,7 @@ class MatchDetailScreen extends StatelessWidget {
             ),
             const SizedBox(width: 5),
             Text(
-              '${LanguageService.tr('مباشر', 'Live')} ${m.minute ?? ''}'.trim(),
+              '${_t('مباشر', 'Live')} ${m.minute ?? ''}'.trim(),
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 10.5,
@@ -388,7 +385,7 @@ class MatchDetailScreen extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
-          LanguageService.tr('انتهت', 'Full Time'),
+          _t('انتهت', 'Full Time'),
           style: const TextStyle(
             color: Colors.white,
             fontSize: 10.5,
@@ -479,13 +476,13 @@ class MatchDetailScreen extends StatelessWidget {
   Widget _channelsCard(BuildContext context, bool isDark) {
     final channels = match.channels;
     final text = ThemeService.text(context);
-    final textL = ThemeService.textLight(context);
+    final textL = ThemeService.textMuted(context);
     final border = ThemeService.border(context);
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: ThemeService.card(context),
+        color: ThemeService.surface(context),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: border),
         boxShadow: [
@@ -520,10 +517,7 @@ class MatchDetailScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      LanguageService.tr(
-                        'الماتش ده يتذاع فين؟',
-                        'Where to watch?',
-                      ),
+                      _t('الماتش ده يتذاع فين؟', 'Where to watch?'),
                       style: TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w900,
@@ -532,7 +526,7 @@ class MatchDetailScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      LanguageService.tr(
+                      _t(
                         'على كل الأقمار والباقات الرسمية',
                         'All satellites & official packages',
                       ),
@@ -547,16 +541,14 @@ class MatchDetailScreen extends StatelessWidget {
               ),
               if (channels.isNotEmpty)
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 5,
-                  ),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                   decoration: BoxDecoration(
                     color: AppColors.primary.withOpacity(isDark ? 0.22 : 0.12),
                     borderRadius: BorderRadius.circular(9),
                   ),
                   child: Text(
-                    '${channels.length} ${LanguageService.tr('قمر/باقة', 'sat/pkg')}',
+                    '${channels.length} ${_t('قمر/باقة', 'sat/pkg')}',
                     style: const TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
@@ -581,7 +573,7 @@ class MatchDetailScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      LanguageService.tr(
+                      _t(
                         'لم يتم رصد قنوات ناقلة لهذا الماتش',
                         'No broadcast packages found for this match',
                       ),
@@ -599,13 +591,11 @@ class MatchDetailScreen extends StatelessWidget {
           else ...[
             ...List.generate(channels.length, (i) {
               final ch = channels[i];
-              final logoColor = ch.logoColor ?? AppColors.petrol;
+              final logoColor = ch.logoColor ?? AppColors.primary;
               final logoText = (ch.logoText ??
                       (ch.name.isNotEmpty
                           ? ch.name.substring(
-                              0,
-                              ch.name.length > 4 ? 4 : ch.name.length,
-                            )
+                              0, ch.name.length > 4 ? 4 : ch.name.length)
                           : 'TV'))
                   .trim();
               return Column(
@@ -675,13 +665,10 @@ class MatchDetailScreen extends StatelessWidget {
                                 const SizedBox(height: 5),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
+                                      horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
                                     color: AppColors.primary.withOpacity(
-                                      isDark ? 0.22 : 0.11,
-                                    ),
+                                        isDark ? 0.22 : 0.11),
                                     borderRadius: BorderRadius.circular(7),
                                   ),
                                   child: Row(
@@ -698,7 +685,7 @@ class MatchDetailScreen extends StatelessWidget {
                                       const SizedBox(width: 5),
                                       Flexible(
                                         child: Text(
-                                          '${LanguageService.tr('باقة', 'Package')} ${ch.name}',
+                                          '${_t('باقة', 'Package')} ${ch.name}',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
@@ -740,9 +727,10 @@ class MatchDetailScreen extends StatelessWidget {
             const SizedBox(height: 10),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
               decoration: BoxDecoration(
-                color: ThemeService.cardMint2(context),
+                color: ThemeService.surfaceHigh(context),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
@@ -755,7 +743,7 @@ class MatchDetailScreen extends StatelessWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      LanguageService.tr(
+                      _t(
                         'اضغط على أي باقة لعرض قنواتها التفصيلية',
                         'Tap any package to view its detailed channels',
                       ),
@@ -793,9 +781,7 @@ class MatchDetailScreen extends StatelessWidget {
           ),
           const SizedBox(width: 3),
           Text(
-            isFree
-                ? LanguageService.tr('مفتوحة', 'Free')
-                : LanguageService.tr('مشفرة', 'Enc'),
+            isFree ? _t('مفتوحة', 'Free') : _t('مشفرة', 'Enc'),
             style: TextStyle(
               fontSize: 9.5,
               fontWeight: FontWeight.w800,
@@ -807,11 +793,13 @@ class MatchDetailScreen extends StatelessWidget {
     );
   }
 
-  void _showPackageSheet(BuildContext context, MatchChannel ch, bool isDark) {
-    final logoColor = ch.logoColor ?? AppColors.petrol;
+  void _showPackageSheet(
+      BuildContext context, MatchChannel ch, bool isDark) {
+    final logoColor = ch.logoColor ?? AppColors.primary;
     final logoText = (ch.logoText ??
             (ch.name.isNotEmpty
-                ? ch.name.substring(0, ch.name.length > 4 ? 4 : ch.name.length)
+                ? ch.name
+                    .substring(0, ch.name.length > 4 ? 4 : ch.name.length)
                 : 'TV'))
         .trim();
 
@@ -820,12 +808,12 @@ class MatchDetailScreen extends StatelessWidget {
       backgroundColor: Colors.transparent,
       builder: (sheetCtx) {
         final text = ThemeService.text(sheetCtx);
-        final textL = ThemeService.textLight(sheetCtx);
+        final textL = ThemeService.textMuted(sheetCtx);
         final border = ThemeService.border(sheetCtx);
 
         return Container(
           decoration: BoxDecoration(
-            color: ThemeService.card(sheetCtx),
+            color: ThemeService.surface(sheetCtx),
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
@@ -896,10 +884,7 @@ class MatchDetailScreen extends StatelessWidget {
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(
-                      LanguageService.tr(
-                        'القنوات داخل الباقة',
-                        'Channels in this package',
-                      ),
+                      _t('القنوات داخل الباقة', 'Channels in this package'),
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
@@ -914,11 +899,9 @@ class MatchDetailScreen extends StatelessWidget {
                     children: ch.channels.map((name) {
                       return Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 6,
-                        ),
+                            horizontal: 9, vertical: 6),
                         decoration: BoxDecoration(
-                          color: ThemeService.cardMint2(sheetCtx),
+                          color: ThemeService.surfaceHigh(sheetCtx),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color: border.withOpacity(0.6),
@@ -941,7 +924,7 @@ class MatchDetailScreen extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: ThemeService.cardMint2(sheetCtx),
+                    color: ThemeService.surfaceHigh(sheetCtx),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
@@ -954,7 +937,7 @@ class MatchDetailScreen extends StatelessWidget {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          LanguageService.tr(
+                          _t(
                             'قد تتغير القناة داخل الباقة حسب جدول البث اليومي.',
                             'The exact channel inside the package may vary by daily schedule.',
                           ),
@@ -974,19 +957,7 @@ class MatchDetailScreen extends StatelessWidget {
                   width: double.infinity,
                   child: ElevatedButton(
                     onPressed: () => Navigator.pop(sheetCtx),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: Text(
-                      LanguageService.tr('تمام', 'Got it'),
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
+                    child: Text(_t('تمام', 'Got it')),
                   ),
                 ),
               ],
