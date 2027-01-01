@@ -124,7 +124,8 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
       _lockoutUntil = DateTime.now().add(const Duration(seconds: 30));
       _failedAttempts = 0;
       _startLockoutTimer();
-      _showSnack(_t('محاولات كتير، استنى 30 ثانية', 'Too many attempts, wait 30s'), isError: true);
+      _showSnack(_t('محاولات كتير، استنى 30 ثانية', 'Too many attempts, wait 30s'),
+          isError: true);
     }
     setState(() {
       _pin = '';
@@ -159,7 +160,10 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
         _isError = false;
       });
     } else {
-      _showSnack(_t('تعذر التحقق من حساب جوجل', 'Google verification failed'), isError: true);
+      _showSnack(
+        _t('تعذر التحقق من حساب جوجل', 'Google verification failed'),
+        isError: true,
+      );
     }
   }
 
@@ -192,10 +196,16 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
               _pin = '';
               _newPin = '';
             });
-            _showSnack(_t('تم تغيير الرقم السري بنجاح', 'PIN changed successfully'), isError: false);
+            _showSnack(
+              _t('تم تغيير الرقم السري بنجاح', 'PIN changed successfully'),
+              isError: false,
+            );
           } else {
             _onWrongPin();
-            _showSnack(_t('الأرقام مش متطابقة', 'PINs do not match'), isError: true);
+            _showSnack(
+              _t('الأرقام مش متطابقة', 'PINs do not match'),
+              isError: true,
+            );
           }
         }
       }
@@ -227,7 +237,11 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
             _pin = '';
             _isError = false;
           });
-          _showSnack(_t('لازم تغيّر الرقم الافتراضي أول مرة', 'Change the default PIN first'), isError: false);
+          _showSnack(
+            _t('لازم تغيّر الرقم الافتراضي أول مرة',
+                'Change the default PIN first'),
+            isError: false,
+          );
           return;
         }
         _goHome();
@@ -298,30 +312,43 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
               children: [
                 _buildTopBar(),
                 Expanded(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        const SizedBox(height: 20),
-                        _buildLogo(),
-                        const SizedBox(height: 24),
-                        _buildBrand(),
-                        const SizedBox(height: 8),
-                        _buildTagline(),
-                        const SizedBox(height: 28),
-                        _buildMessage(message, messageColor),
-                        const SizedBox(height: 20),
-                        _buildPinDots(),
-                        const SizedBox(height: 36),
-                        _buildKeypad(),
-                        const SizedBox(height: 28),
-                        if (_canBiometric && !_isResettingPin && !_isLoadingGoogle)
-                          _buildBiometricButton(),
-                        const SizedBox(height: 16),
-                        if (!_isResettingPin && !_isLoadingGoogle) _buildForgotPin(),
-                        if (_isResettingPin) _buildCancelReset(),
-                        const SizedBox(height: 24),
-                      ],
-                    ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      return SingleChildScrollView(
+                        physics: const ClampingScrollPhysics(),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const SizedBox(height: 8),
+                              _buildLogo(),
+                              const SizedBox(height: 12),
+                              _buildBrand(),
+                              const SizedBox(height: 4),
+                              _buildTagline(),
+                              const SizedBox(height: 18),
+                              _buildMessage(message, messageColor),
+                              const SizedBox(height: 14),
+                              _buildPinDots(),
+                              const SizedBox(height: 22),
+                              _buildKeypad(),
+                              const SizedBox(height: 14),
+                              if (_canBiometric &&
+                                  !_isResettingPin &&
+                                  !_isLoadingGoogle)
+                                _buildBiometricButton(),
+                              if (!_isResettingPin && !_isLoadingGoogle)
+                                _buildForgotPin(),
+                              if (_isResettingPin) _buildCancelReset(),
+                              const SizedBox(height: 10),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
               ],
@@ -408,7 +435,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
 
   Widget _buildTopBar() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [_buildLanguagePill()],
@@ -425,7 +452,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
       },
       borderRadius: BorderRadius.circular(30),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(30),
           color: Colors.white.withOpacity(0.06),
@@ -441,13 +468,13 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.language_rounded, size: 16, color: AppColors.gold),
+            const Icon(Icons.language_rounded, size: 15, color: AppColors.gold),
             const SizedBox(width: 6),
             Text(
               isAr ? 'EN' : 'عربي',
               style: const TextStyle(
                 color: AppColors.gold,
-                fontSize: 13,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.5,
               ),
@@ -464,20 +491,20 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
       builder: (context, child) {
         final glow = 0.4 + _logoController.value * 0.6;
         return Container(
-          width: 140,
-          height: 140,
+          width: 118,
+          height: 118,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
                 color: AppColors.primary.withOpacity(0.35 * glow),
-                blurRadius: 30 + glow * 20,
-                spreadRadius: 4,
+                blurRadius: 26 + glow * 18,
+                spreadRadius: 3,
               ),
               BoxShadow(
                 color: AppColors.gold.withOpacity(0.3 * glow),
-                blurRadius: 50 + glow * 25,
-                spreadRadius: 8,
+                blurRadius: 42 + glow * 22,
+                spreadRadius: 6,
               ),
             ],
           ),
@@ -503,7 +530,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                 'assets/images/logo_gold.png',
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) =>
-                    const Icon(Icons.storefront, color: AppColors.gold, size: 70),
+                    const Icon(Icons.storefront, color: AppColors.gold, size: 58),
               ),
             ),
           ),
@@ -521,11 +548,11 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
       child: const Text(
         'Fazlaka',
         style: TextStyle(
-          fontSize: 54,
+          fontSize: 46,
           height: 1.0,
           fontWeight: FontWeight.w800,
           color: Colors.white,
-          letterSpacing: 1.5,
+          letterSpacing: 1.4,
         ),
       ),
     );
@@ -535,7 +562,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
     return Text(
       _t('كل خدماتك في مكان واحد', 'Everything you need, in one place'),
       style: TextStyle(
-        fontSize: 14,
+        fontSize: 13,
         color: AppColors.goldLight.withOpacity(0.75),
         letterSpacing: 0.8,
         fontWeight: FontWeight.w500,
@@ -546,7 +573,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   Widget _buildMessage(String message, Color color) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
       decoration: BoxDecoration(
         color: color.withOpacity(0.1),
         borderRadius: BorderRadius.circular(20),
@@ -556,9 +583,9 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
         message,
         style: TextStyle(
           color: color,
-          fontSize: 15,
+          fontSize: 13.5,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.5,
+          letterSpacing: 0.4,
         ),
       ),
     );
@@ -572,7 +599,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
         child: child,
       ),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
         decoration: BoxDecoration(
           color: Colors.white.withOpacity(0.04),
           borderRadius: BorderRadius.circular(30),
@@ -585,7 +612,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
               color: _isError
                   ? AppColors.error.withOpacity(0.3)
                   : AppColors.primary.withOpacity(0.1),
-              blurRadius: 20,
+              blurRadius: 18,
               spreadRadius: 2,
             ),
           ],
@@ -596,9 +623,9 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
             final filled = i < _pin.length;
             return AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              margin: const EdgeInsets.symmetric(horizontal: 10),
-              width: 16,
-              height: 16,
+              margin: const EdgeInsets.symmetric(horizontal: 9),
+              width: 14,
+              height: 14,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: filled
@@ -610,16 +637,15 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                     : null,
                 color: filled ? null : Colors.transparent,
                 border: Border.all(
-                  color: _isError
-                      ? AppColors.error
-                      : AppColors.gold.withOpacity(0.5),
+                  color:
+                      _isError ? AppColors.error : AppColors.gold.withOpacity(0.5),
                   width: filled ? 0 : 1.5,
                 ),
                 boxShadow: filled
                     ? [
                         BoxShadow(
                           color: AppColors.gold.withOpacity(0.6),
-                          blurRadius: 12,
+                          blurRadius: 10,
                           spreadRadius: 1,
                         ),
                       ]
@@ -643,11 +669,11 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 40),
+        padding: const EdgeInsets.symmetric(horizontal: 32),
         child: Column(
           children: rows.map((row) {
             return Padding(
-              padding: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.only(bottom: 10),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: row.map((key) => _buildKey(key)).toList(),
@@ -696,7 +722,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
         onTap: _authenticateBiometrics,
         borderRadius: BorderRadius.circular(50),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(50),
             gradient: LinearGradient(
@@ -712,7 +738,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
             boxShadow: [
               BoxShadow(
                 color: AppColors.primary.withOpacity(0.3),
-                blurRadius: 20,
+                blurRadius: 18,
                 spreadRadius: 1,
               ),
             ],
@@ -720,15 +746,16 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.fingerprint_rounded, color: AppColors.primary, size: 28),
-              const SizedBox(width: 10),
+              const Icon(Icons.fingerprint_rounded,
+                  color: AppColors.primary, size: 24),
+              const SizedBox(width: 8),
               Text(
                 _t('بصمة', 'Fingerprint'),
                 style: const TextStyle(
                   color: AppColors.primary,
-                  fontSize: 15,
+                  fontSize: 13.5,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5,
+                  letterSpacing: 0.4,
                 ),
               ),
             ],
@@ -743,12 +770,14 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
       onPressed: _forgotPin,
       style: TextButton.styleFrom(
         foregroundColor: AppColors.goldLight.withOpacity(0.7),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       child: Text(
         _t('نسيت الرقم السري؟', 'Forgot PIN?'),
         style: TextStyle(
-          fontSize: 14,
+          fontSize: 13,
           fontWeight: FontWeight.w600,
           color: AppColors.goldLight.withOpacity(0.7),
         ),
@@ -766,11 +795,13 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
       }),
       style: TextButton.styleFrom(
         foregroundColor: AppColors.textMuted,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       child: Text(
         _t('إلغاء', 'Cancel'),
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -810,8 +841,8 @@ class _KeypadButtonState extends State<_KeypadButton> {
         duration: const Duration(milliseconds: 90),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 90),
-          width: 74,
-          height: 74,
+          width: 64,
+          height: 64,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             gradient: LinearGradient(
@@ -834,7 +865,7 @@ class _KeypadButtonState extends State<_KeypadButton> {
             boxShadow: [
               BoxShadow(
                 color: AppColors.primary.withOpacity(_pressed ? 0.5 : 0.15),
-                blurRadius: _pressed ? 20 : 10,
+                blurRadius: _pressed ? 18 : 10,
                 spreadRadius: _pressed ? 2 : 0,
               ),
             ],
@@ -844,13 +875,13 @@ class _KeypadButtonState extends State<_KeypadButton> {
                 ? Icon(
                     Icons.backspace_rounded,
                     color: _pressed ? AppColors.primary : AppColors.goldLight,
-                    size: 24,
+                    size: 22,
                   )
                 : Text(
                     widget.label,
                     style: TextStyle(
                       color: _pressed ? AppColors.primary : AppColors.goldLight,
-                      fontSize: widget.isSmallText ? 14 : 30,
+                      fontSize: widget.isSmallText ? 13 : 26,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.5,
                     ),
