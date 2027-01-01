@@ -23,6 +23,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
   final _sellCtrl = TextEditingController();
   final _qtyCtrl = TextEditingController();
   final _serialCtrl = TextEditingController();
+  final _paidCtrl = TextEditingController();
 
   bool _trackSerial = false;
   final List<String> _serials = [];
@@ -41,6 +42,18 @@ class _AddProductScreenState extends State<AddProductScreen> {
       _trackSerial = p.trackSerial;
       _serials.addAll(p.serials);
     }
+    _buyCtrl.addListener(_updatePaid);
+    _qtyCtrl.addListener(_updatePaid);
+  }
+
+  void _updatePaid() {
+    if (_isEdit) return;
+    final qty = int.tryParse(_qtyCtrl.text) ?? 0;
+    final buy = double.tryParse(_buyCtrl.text) ?? 0;
+    final total = (qty * buy).toStringAsFixed(0);
+    if (_paidCtrl.text != total) {
+      _paidCtrl.text = total;
+    }
   }
 
   @override
@@ -51,6 +64,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
     _sellCtrl.dispose();
     _qtyCtrl.dispose();
     _serialCtrl.dispose();
+    _paidCtrl.dispose();
     super.dispose();
   }
 
@@ -95,20 +109,54 @@ class _AddProductScreenState extends State<AddProductScreen> {
       return;
     }
 
+    final totalQty =
+        _trackSerial ? _serials.length : (int.tryParse(_qtyCtrl.text) ?? 0);
+    final buyPrice = double.tryParse(_buyCtrl.text) ?? 0;
+
+    // ═══════ Calculate deduction ═══════
+    double deductAmount = 0;
+    if (!_isEdit) {
+      final paid = double.tryParse(_paidCtrl.text.trim());
+      deductAmount = paid ?? (buyPrice * totalQty);
+    } else {
+      final oldQty = widget.existingProduct!.qty;
+      final diff = totalQty - oldQty;
+      if (diff > 0) deductAmount = buyPrice * diff;
+    }
+
+    if (deductAmount > 0 && deductAmount > DbService.getCash()) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(LanguageService.tr(
+          'الخزنة لا تكفي (المتاح: ${DbService.getCash().toStringAsFixed(0)})',
+          'Cash insufficient (available: ${DbService.getCash().toStringAsFixed(0)})',
+        )),
+        backgroundColor: AppColors.error,
+      ));
+      return;
+    }
+
     final product = Product(
       id: _isEdit
           ? widget.existingProduct!.id
           : DateTime.now().millisecondsSinceEpoch.toString(),
       name: _nameCtrl.text.trim(),
       barcode: _barcodeCtrl.text.trim(),
-      buyPrice: double.tryParse(_buyCtrl.text) ?? 0,
+      buyPrice: buyPrice,
       sellPrice: double.tryParse(_sellCtrl.text) ?? 0,
-      qty: _trackSerial ? _serials.length : (int.tryParse(_qtyCtrl.text) ?? 0),
+      qty: _trackSerial ? _serials.length : totalQty,
       trackSerial: _trackSerial,
       serials: _trackSerial ? List.from(_serials) : [],
     );
 
     await DbService.saveProduct(product);
+
+    if (deductAmount > 0) {
+      await DbService.setCash(DbService.getCash() - deductAmount);
+      await DbService.addAuditLog(
+        'شراء بضاعة',
+        '${_isEdit ? 'زيادة كمية' : 'شراء'} ${product.name} بـ $deductAmount (الكمية: $totalQty)',
+      );
+    }
 
     if (mounted) {
       HapticFeedback.heavyImpact();
@@ -138,7 +186,8 @@ class _AddProductScreenState extends State<AddProductScreen> {
           key: _formKey,
           child: Column(
             children: [
-              _sectionLabel(context, LanguageService.tr('بيانات المنتج', 'Product Info')),
+              _sectionLabel(
+                  context, LanguageService.tr('بيانات المنتج', 'Product Info')),
               _textField(
                 controller: _nameCtrl,
                 label: LanguageService.tr('اسم المنتج', 'Product Name'),
@@ -169,7 +218,8 @@ class _AddProductScreenState extends State<AddProductScreen> {
                 ],
               ),
               const SizedBox(height: 20),
-              _sectionLabel(context, LanguageService.tr('الأسعار', 'Pricing')),
+              _sectionLabel(
+                  context, LanguageService.tr('الأسعار', 'Pricing')),
               Row(
                 children: [
                   Expanded(
@@ -196,7 +246,8 @@ class _AddProductScreenState extends State<AddProductScreen> {
                 ],
               ),
               const SizedBox(height: 20),
-              _sectionLabel(context, LanguageService.tr('الكمية', 'Quantity')),
+              _sectionLabel(
+                  context, LanguageService.tr('الكمية', 'Quantity')),
               Container(
                 decoration: BoxDecoration(
                   color: ThemeService.surface(context),
@@ -320,6 +371,41 @@ class _AddProductScreenState extends State<AddProductScreen> {
                       ],
                     ),
                   ),
+              ],
+              if (!_isEdit) ...[
+                const SizedBox(height: 20),
+                _sectionLabel(context,
+                    LanguageService.tr('الدفع', 'Payment')),
+                _textField(
+                  controller: _paidCtrl,
+                  label: LanguageService.tr(
+                      'دفعت كام؟ (إجمالي)', 'Paid Total?'),
+                  keyboardType: TextInputType.number,
+                ),
+                const SizedBox(height: 6),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.info_outline_rounded,
+                          size: 12, color: AppColors.warning),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          LanguageService.tr(
+                            'هيتم خصم المبلغ من الخزنة (بدون تسجيله كمصروف — الربح هيتحسب عند البيع)',
+                            'Amount will be deducted from cash (not recorded as expense — profit is calculated on sale)',
+                          ),
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: ThemeService.textMuted(context),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
               const SizedBox(height: 32),
               SizedBox(
