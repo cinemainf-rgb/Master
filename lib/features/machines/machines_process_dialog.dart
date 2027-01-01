@@ -14,7 +14,7 @@ class MachineProcessDialog {
     required bool isPrinterConnected,
     required VoidCallback onDone,
   }) async {
-    String selectedService = LanguageService.tr('فودافون', 'Vodafone');
+    String selectedService = LanguageService.tr('فودافون', '【entity-Vodafone¦canonical_name=Vodafone】');
     String paymentMethod = LanguageService.tr('كاش', 'Cash');
     String? selectedWalletId;
     String? selectedCustomerId;
@@ -25,7 +25,7 @@ class MachineProcessDialog {
 
     // ═══════ Services ═══════
     final telecomServices = [
-      LanguageService.tr('فودافون', 'Vodafone'),
+      LanguageService.tr('فودافون', '【entity-Vodafone¦canonical_name=Vodafone】'),
       LanguageService.tr('اتصالات', 'Etisalat'),
       LanguageService.tr('أورنج', 'Orange'),
       LanguageService.tr('وي', 'WE'),
@@ -43,6 +43,7 @@ class MachineProcessDialog {
     final otherServices = [
       LanguageService.tr('شحن كروت', 'Card Recharge'),
       LanguageService.tr('سحب كاش', 'Cash Withdrawal'),
+      LanguageService.tr('شحن كروت كهرباء', 'Electricity Card Recharge'),
     ];
 
     final allServices = [
