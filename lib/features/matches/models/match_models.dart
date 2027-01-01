@@ -26,7 +26,11 @@ class GoalEvent {
   final String scorer;
   final String minute;
   final bool isHome;
-  const GoalEvent({required this.scorer, required this.minute, required this.isHome});
+  const GoalEvent({
+    required this.scorer,
+    required this.minute,
+    required this.isHome,
+  });
 }
 
 class LiveMatch {
