@@ -75,7 +75,9 @@ class EspnService {
         ms = MatchStatus.scheduled;
       }
 
-      final kickoff = DateTime.tryParse((fixture?['date'] ?? '').toString())?.toLocal() ?? DateTime.now();
+      final kickoff = DateTime.tryParse((fixture?['date'] ?? '').toString())
+              ?.toLocal() ??
+          DateTime.now();
 
       final leagueIdNum = league?['id'];
       final leagueNameEn = (league?['name'] ?? '').toString();
@@ -239,7 +241,6 @@ class EspnService {
   static String _teamAr(String en) {
     final k = en.toLowerCase().trim();
     const map = {
-      // الدوري المصري بالكامل
       'al ahly': 'الأهلي', 'al ahly sc': 'الأهلي',
       'zamalek': 'الزمالك', 'zamalek sc': 'الزمالك',
       'pyramids': 'بيراميدز', 'pyramids fc': 'بيراميدز',
@@ -253,7 +254,8 @@ class EspnService {
       'pharco': 'فاركو', 'pharco fc': 'فاركو',
       'national bank of egypt': 'البنك الأهلي', 'national bank': 'البنك الأهلي',
       'enppi': 'إنبي',
-      'modern future': 'مودرن فيوتشر', 'future fc': 'فيوتشر', 'modern sport': 'مودرن سبورت',
+      'modern future': 'مودرن فيوتشر', 'future fc': 'فيوتشر',
+      'modern sport': 'مودرن سبورت',
       'baladiyat el mahalla': 'بلدية المحلة', 'baladiyat al mahalla': 'بلدية المحلة',
       'ittihad alexandria': 'الاتحاد السكندري', 'al ittihad alexandria': 'الاتحاد السكندري',
       'zed': 'زد', 'zed fc': 'زد',
@@ -264,8 +266,6 @@ class EspnService {
       'el daklyeh': 'الداخلية', 'haras el hodood': 'حرس الحدود',
       'aswan': 'أسوان', 'el entag el harby': 'الإنتاج الحربي',
       'misr lel makasa': 'مصر المقاصة', 'gazl el mahalla': 'غزل المحلة',
-
-      // الدوري السعودي
       'al hilal': 'الهلال', 'al nassr': 'النصر', 'al ittihad': 'الاتحاد',
       'al ahli': 'الأهلي السعودي', 'al ahli jeddah': 'الأهلي السعودي',
       'al shabab': 'الشباب', 'al ettifaq': 'الاتفاق', 'al taawoun': 'التعاون',
@@ -273,8 +273,6 @@ class EspnService {
       'al fayha': 'الفيحاء', 'al riyadh': 'الرياض', 'al wehda': 'الوحدة',
       'al okhdood': 'الأخدود', 'al qadsiah': 'القادسية', 'al kholood': 'الخلود',
       'al orobah': 'العروبة', 'al raed': 'الرائد', 'al hazem': 'الحزم',
-
-      // المغرب / تونس / الجزائر
       'wydad casablanca': 'الوداد البيضاوي', 'wydad': 'الوداد',
       'raja casablanca': 'الرجاء البيضاوي', 'raja': 'الرجاء',
       'far rabat': 'الفتح الرباطي', 'rs berkane': 'نهضة بركان',
@@ -285,8 +283,6 @@ class EspnService {
       'mouloudia algiers': 'مولودية الجزائر', 'mc alger': 'مولودية الجزائر',
       'usm algiers': 'اتحاد الجزائر', 'usm alger': 'اتحاد الجزائر',
       'cr belouizdad': 'شباب بلوزداد', 'js kabylie': 'شبيبة القبائل',
-
-      // إنجلترا
       'chelsea': 'تشيلسي', 'arsenal': 'أرسنال', 'liverpool': 'ليفربول',
       'manchester city': 'مانشستر سيتي', 'manchester united': 'مانشستر يونايتد',
       'tottenham': 'توتنهام', 'tottenham hotspur': 'توتنهام',
@@ -305,8 +301,6 @@ class EspnService {
       'cardiff': 'كارديف', 'preston': 'بريستون', 'blackburn': 'بلاكبيرن',
       'bristol city': 'بريستول سيتي', 'millwall': 'ميلوول',
       'portsmouth': 'بورتسموث', 'derby': 'ديربي كاونتي',
-
-      // إسبانيا
       'real madrid': 'ريال مدريد', 'barcelona': 'برشلونة',
       'atletico madrid': 'أتلتيكو مدريد', 'sevilla': 'إشبيلية',
       'real betis': 'ريال بيتيس', 'valencia': 'فالنسيا',
@@ -316,8 +310,6 @@ class EspnService {
       'mallorca': 'مايوركا', 'getafe': 'خيتافي', 'rayo vallecano': 'رايو فايكانو',
       'alaves': 'ألافيس', 'las palmas': 'لاس بالماس', 'espanyol': 'إسبانيول',
       'leganes': 'ليجانيس', 'valladolid': 'فايادوليد',
-
-      // إيطاليا
       'juventus': 'يوفنتوس', 'inter': 'إنتر ميلان', 'inter milan': 'إنتر ميلان',
       'ac milan': 'ميلان', 'milan': 'ميلان', 'napoli': 'نابولي',
       'roma': 'روما', 'as roma': 'روما', 'lazio': 'لاتسيو',
@@ -326,8 +318,6 @@ class EspnService {
       'monza': 'مونزا', 'lecce': 'ليتشي', 'cagliari': 'كالياري',
       'verona': 'هيلاس فيرونا', 'empoli': 'إمبولي', 'como': 'كومو',
       'parma': 'بارما', 'venezia': 'فينيسيا',
-
-      // ألمانيا
       'bayern munich': 'بايرن ميونخ', 'bayern': 'بايرن ميونخ',
       'borussia dortmund': 'بوروسيا دورتموند', 'dortmund': 'دورتموند',
       'bayer leverkusen': 'باير ليفركوزن', 'rb leipzig': 'لايبزيغ',
@@ -337,8 +327,6 @@ class EspnService {
       'mainz': 'ماينز', 'augsburg': 'أوغسبورغ', 'union berlin': 'يونيون برلين',
       'borussia monchengladbach': 'مونشنغلادباخ', 'st. pauli': 'سانت باولي',
       'heidenheim': 'هايدنهايم', 'bochum': 'بوخوم', 'holstein kiel': 'هولشتاين كيل',
-
-      // فرنسا
       'paris saint-germain': 'باريس سان جيرمان', 'psg': 'باريس سان جيرمان',
       'marseille': 'مارسيليا', 'monaco': 'موناكو', 'lyon': 'ليون',
       'lille': 'ليل', 'nice': 'نيس', 'lens': 'لانس', 'rennes': 'رين',
@@ -346,8 +334,6 @@ class EspnService {
       'nantes': 'نانت', 'reims': 'ريمس', 'brest': 'بريست',
       'auxerre': 'أوكسير', 'angers': 'أنجيه', 'le havre': 'لوهافر',
       'saint-etienne': 'سانت إتيان',
-
-      // البرتغال / هولندا / تركيا / بلجيكا / اسكتلندا
       'fc porto': 'بورتو', 'porto': 'بورتو', 'benfica': 'بنفيكا',
       'sporting cp': 'سبورتينغ لشبونة', 'braga': 'براغا', 'maritimo': 'ماريتيمو',
       'ajax': 'أياكس', 'psv': 'آيندهوفن', 'feyenoord': 'فينورد',
@@ -355,8 +341,6 @@ class EspnService {
       'trabzonspor': 'طرابزون سبور', 'basaksehir': 'باشاك شهير',
       'anderlecht': 'أندرلخت', 'club brugge': 'كلوب بروج',
       'celtic': 'سلتيك', 'rangers': 'رينجرز',
-
-      // أمريكا الجنوبية
       'flamengo': 'فلامينغو', 'palmeiras': 'بالميراس', 'santos': 'سانتوس',
       'corinthians': 'كورينثيانز', 'sao paulo': 'ساو باولو',
       'boca juniors': 'بوكا جونيورز', 'river plate': 'ريفر بليت',
@@ -418,7 +402,8 @@ class EspnService {
 
   static Future<void> _saveCache(String key, List<LiveMatch> list) async {
     try {
-      await Hive.box('matches_cache').put(key, jsonEncode(list.map(_toJson).toList()));
+      await Hive.box('matches_cache')
+          .put(key, jsonEncode(list.map(_toJson).toList()));
     } catch (_) {}
   }
 
@@ -435,26 +420,48 @@ class EspnService {
   }
 
   static Map<String, dynamic> _toJson(LiveMatch m) => {
-        'id': m.id, 'leagueId': m.leagueId, 'leagueName': m.leagueName,
+        'id': m.id,
+        'leagueId': m.leagueId,
+        'leagueName': m.leagueName,
         'leagueLogo': m.leagueLogo,
-        'home': m.homeTeam, 'away': m.awayTeam,
-        'homeLogo': m.homeLogo, 'awayLogo': m.awayLogo,
-        'hs': m.homeScore, 'as': m.awayScore,
-        'status': m.status.name, 'minute': m.minute,
+        'home': m.homeTeam,
+        'away': m.awayTeam,
+        'homeLogo': m.homeLogo,
+        'awayLogo': m.awayLogo,
+        'hs': m.homeScore,
+        'as': m.awayScore,
+        'status': m.status.name,
+        'minute': m.minute,
         'kickoff': m.kickoff.toIso8601String(),
-        'venue': m.venue, 'round': m.round,
-        'goals': m.goals.map((g) => {'s': g.scorer, 'm': g.minute, 'h': g.isHome}).toList(),
+        'venue': m.venue,
+        'round': m.round,
+        'goals': m.goals
+            .map((g) => {'s': g.scorer, 'm': g.minute, 'h': g.isHome})
+            .toList(),
       };
 
   static LiveMatch _fromJson(Map<String, dynamic> j) => LiveMatch(
-        id: j['id'], leagueId: j['leagueId'], leagueName: j['leagueName'],
+        id: j['id'],
+        leagueId: j['leagueId'],
+        leagueName: j['leagueName'],
         leagueLogo: j['leagueLogo'] ?? '',
-        homeTeam: j['home'], awayTeam: j['away'],
-        homeLogo: j['homeLogo'], awayLogo: j['awayLogo'],
-        homeScore: j['hs'] ?? 0, awayScore: j['as'] ?? 0,
-        status: MatchStatus.values.firstWhere((s) => s.name == j['status'], orElse: () => MatchStatus.scheduled),
-        minute: j['minute'], kickoff: DateTime.parse(j['kickoff']),
-        venue: j['venue'], round: j['round'],
-        goals: (j['goals'] as List? ?? []).map((g) => GoalEvent(scorer: g['s'], minute: g['m'], isHome: g['h'])).toList(),
+        homeTeam: j['home'],
+        awayTeam: j['away'],
+        homeLogo: j['homeLogo'],
+        awayLogo: j['awayLogo'],
+        homeScore: j['hs'] ?? 0,
+        awayScore: j['as'] ?? 0,
+        status: MatchStatus.values.firstWhere(
+          (s) => s.name == j['status'],
+          orElse: () => MatchStatus.scheduled,
+        ),
+        minute: j['minute'],
+        kickoff: DateTime.parse(j['kickoff']),
+        venue: j['venue'],
+        round: j['round'],
+        goals: (j['goals'] as List? ?? [])
+            .map((g) =>
+                GoalEvent(scorer: g['s'], minute: g['m'], isHome: g['h']))
+            .toList(),
       );
 }
