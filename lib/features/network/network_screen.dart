@@ -43,6 +43,10 @@ class _NetworkScreenState extends State<NetworkScreen>
   final _customPriceCtrl = TextEditingController();
   final _customQuotaCtrl = TextEditingController();
   final _customDaysCtrl = TextEditingController();
+  final _customNumberCtrl = TextEditingController();
+  final _costCtrl = TextEditingController(text: '0');
+  bool _isCustomNumber = false;
+
   String _lastPrice = '20';
   String _lastQuota = '2';
   String _lastDays = '3';
@@ -82,6 +86,8 @@ class _NetworkScreenState extends State<NetworkScreen>
     _customPriceCtrl.dispose();
     _customQuotaCtrl.dispose();
     _customDaysCtrl.dispose();
+    _customNumberCtrl.dispose();
+    _costCtrl.dispose();
     super.dispose();
   }
 
@@ -382,7 +388,6 @@ class _NetworkScreenState extends State<NetworkScreen>
     );
   }
 
-  // ═══════ Renew Card Dialog ═══════
   Future<void> _showRenewDialog(Map<String, dynamic> u) async {
     final cardName = '${u['name'] ?? ''}';
     String selectedProfile = '20';
@@ -390,6 +395,7 @@ class _NetworkScreenState extends State<NetworkScreen>
     final customPriceCtrl = TextEditingController();
     final customQuotaCtrl = TextEditingController();
     final customDaysCtrl = TextEditingController();
+    final costCtrl = TextEditingController(text: '0');
     String payMethod = _t('كاش', 'Cash');
     String? selectedWalletId;
     String? selectedCustomerId;
@@ -448,11 +454,10 @@ class _NetworkScreenState extends State<NetworkScreen>
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 3),
                           child: GestureDetector(
-                            onTap: () =>
-                                setSt(() {
-                                  selectedProfile = p;
-                                  isCustom = false;
-                                }),
+                            onTap: () => setSt(() {
+                              selectedProfile = p;
+                              isCustom = false;
+                            }),
                             child: Container(
                               padding:
                                   const EdgeInsets.symmetric(vertical: 12),
@@ -525,6 +530,9 @@ class _NetworkScreenState extends State<NetworkScreen>
                         fontWeight: FontWeight.w700,
                       ),
                     ),
+                  const SizedBox(height: 10),
+                  _customField(
+                      costCtrl, _t('تكلفة الكارت من المزود', 'Card cost from ISP')),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     value: payMethod,
@@ -618,6 +626,7 @@ class _NetworkScreenState extends State<NetworkScreen>
                                 .toInt()
                                 .toString()
                             : bytesFor(selectedProfile);
+                        final effCost = double.tryParse(costCtrl.text.trim()) ?? 0;
                         setSt(() => busy = true);
                         final ok = await _performRenewal(
                           cardName: cardName,
@@ -628,6 +637,7 @@ class _NetworkScreenState extends State<NetworkScreen>
                           paymentMethod: payMethod,
                           walletId: selectedWalletId,
                           customerId: selectedCustomerId,
+                          cost: effCost,
                         );
                         setSt(() => busy = false);
                         if (ok && c.mounted) Navigator.pop(c);
@@ -649,6 +659,7 @@ class _NetworkScreenState extends State<NetworkScreen>
     customPriceCtrl.dispose();
     customQuotaCtrl.dispose();
     customDaysCtrl.dispose();
+    costCtrl.dispose();
   }
 
   Widget _customField(TextEditingController ctrl, String label) {
@@ -669,6 +680,7 @@ class _NetworkScreenState extends State<NetworkScreen>
     required String paymentMethod,
     String? walletId,
     String? customerId,
+    double cost = 0,
   }) async {
     try {
       final allRes = await MikrotikService().run(
@@ -680,8 +692,8 @@ class _NetworkScreenState extends State<NetworkScreen>
       final found =
           allRes.where((m) => '${m['name'] ?? ''}' == cardName).toList();
       if (found.isEmpty) {
-        throw Exception(_t('الكارت مش موجود على الراوتر',
-            'Card not found on router'));
+        throw Exception(
+            _t('الكارت مش موجود على الراوتر', 'Card not found on router'));
       }
       final oldId = found.first['.id']?.toString() ?? '';
       String profileToUse = newProfile;
@@ -726,8 +738,8 @@ class _NetworkScreenState extends State<NetworkScreen>
         ],
       );
       if (addRes.any((m) => m['__type__'] == '!trap')) {
-        throw Exception(_t('فشل إنشاء الكارت الجديد',
-            'Failed to create new card'));
+        throw Exception(
+            _t('فشل إنشاء الكارت الجديد', 'Failed to create new card'));
       }
       final err = await DbService.renewNetCard(
         cardName: cardName,
@@ -735,9 +747,11 @@ class _NetworkScreenState extends State<NetworkScreen>
         paymentMethod: paymentMethod,
         walletId: walletId,
         customerId: customerId,
+        cost: cost,
       );
       if (err != null) {
-        _snack('${_t('تم التجديد لكن فشل تسجيل الدفع', 'Renewed but failed to record payment')}: $err',
+        _snack(
+            '${_t('تم التجديد لكن فشل تسجيل الدفع', 'Renewed but failed to record payment')}: $err',
             isError: true);
         _fetchData();
         return true;
@@ -962,8 +976,9 @@ class _NetworkScreenState extends State<NetworkScreen>
           }
         }
       }
-      active =
-          active.where((a) => !kickedNames.contains('${a['user'] ?? ''}')).toList();
+      active = active
+          .where((a) => !kickedNames.contains('${a['user'] ?? ''}'))
+          .toList();
 
       List<Map<String, dynamic>> hosts = [];
       try {
@@ -1087,7 +1102,6 @@ class _NetworkScreenState extends State<NetworkScreen>
     );
   }
 
-  // ═══════ Login View ═══════
   Widget _buildLoginView() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -1255,7 +1269,6 @@ class _NetworkScreenState extends State<NetworkScreen>
     );
   }
 
-  // ═══════ Main View ═══════
   Widget _buildMainView() {
     return Column(
       children: [
@@ -1467,7 +1480,6 @@ class _NetworkScreenState extends State<NetworkScreen>
     );
   }
 
-  // ═══════ Active Tab ═══════
   Widget _buildActiveTab() {
     final filtered = _searchActive.isEmpty
         ? List.of(_activeUsers)
@@ -1595,7 +1607,6 @@ class _NetworkScreenState extends State<NetworkScreen>
     );
   }
 
-  // ═══════ Cards Tab ═══════
   Widget _buildAllCardsTab() {
     final filtered = _allUsers.where((u) {
       final isDis = (u['disabled'] ?? 'false') == 'true';
@@ -1616,10 +1627,11 @@ class _NetworkScreenState extends State<NetworkScreen>
     }).toList();
     filtered.sort((a, b) {
       String createdOf(Map<String, dynamic> u) {
-        final m =
-            RegExp(r'created:(\d{4}-\d{2}-\d{2})').firstMatch('${u['comment'] ?? ''}');
+        final m = RegExp(r'created:(\d{4}-\d{2}-\d{2})')
+            .firstMatch('${u['comment'] ?? ''}');
         return m?.group(1) ?? '';
       }
+
       return createdOf(b).compareTo(createdOf(a));
     });
 
@@ -1951,7 +1963,6 @@ class _NetworkScreenState extends State<NetworkScreen>
     );
   }
 
-  // ═══════ Create Tab ═══════
   Widget _buildCreateTab() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -2071,7 +2082,143 @@ class _NetworkScreenState extends State<NetworkScreen>
                       ],
                     ),
                   ),
-                const SizedBox(height: 16),
+                // ═══════ Cost field ═══════
+                const SizedBox(height: 12),
+                _customField(_costCtrl,
+                    _t('تكلفة الكارت (من المزود)', 'Card Cost (from ISP)')),
+                const SizedBox(height: 4),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    _t(
+                      'الربح الصافي = السعر − التكلفة',
+                      'Net profit = price − cost',
+                    ),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: ThemeService.textMuted(context),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                // ═══════ Number Mode ═══════
+                const SizedBox(height: 14),
+                Container(
+                  decoration: BoxDecoration(
+                    color: ThemeService.bg(context),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  padding: const EdgeInsets.all(4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () =>
+                              setState(() => _isCustomNumber = false),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            decoration: BoxDecoration(
+                              color: !_isCustomNumber
+                                  ? AppColors.primary
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.casino_rounded,
+                                  size: 16,
+                                  color: !_isCustomNumber
+                                      ? Colors.white
+                                      : ThemeService.textMuted(context),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  _t('عشوائي', 'Random'),
+                                  style: TextStyle(
+                                    color: !_isCustomNumber
+                                        ? Colors.white
+                                        : ThemeService.text(context),
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () =>
+                              setState(() => _isCustomNumber = true),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            decoration: BoxDecoration(
+                              color: _isCustomNumber
+                                  ? AppColors.primary
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.edit_rounded,
+                                  size: 16,
+                                  color: _isCustomNumber
+                                      ? Colors.white
+                                      : ThemeService.textMuted(context),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  _t('باختياري', 'Custom'),
+                                  style: TextStyle(
+                                    color: _isCustomNumber
+                                        ? Colors.white
+                                        : ThemeService.text(context),
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_isCustomNumber) ...[
+                  const SizedBox(height: 10),
+                  _customField(
+                    _customNumberCtrl,
+                    _t('رقم الكارت (7 أرقام)', 'Card Number (7 digits)'),
+                  ),
+                  if (_count > 1 &&
+                      _customNumberCtrl.text.length == 7 &&
+                      int.tryParse(_customNumberCtrl.text) != null) ...[
+                    const SizedBox(height: 6),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Text(
+                        _t('الأرقام: ', 'Numbers: ') +
+                            List.generate(_count, (i) {
+                              final base = int.parse(_customNumberCtrl.text);
+                              return '${base + i}';
+                            }).join('، '),
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+                // ═══════ Count ═══════
+                const SizedBox(height: 14),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -2316,7 +2463,6 @@ class _NetworkScreenState extends State<NetworkScreen>
     );
   }
 
-  // ═══════ Hosts Tab ═══════
   Widget _buildHostsTab() {
     final hosts = List.of(_hosts);
     hosts.sort((a, b) {
@@ -2493,7 +2639,6 @@ class _NetworkScreenState extends State<NetworkScreen>
     );
   }
 
-  // ═══════ FTP Upload ═══════
   Future<void> _uploadHotspotPage() async {
     final res = await FilePicker.platform.pickFiles(type: FileType.any);
     final path = res?.files.single.path;
@@ -2532,7 +2677,8 @@ class _NetworkScreenState extends State<NetworkScreen>
           await ftp.cwd('..');
         }
       }
-      _snack('${_t('تم رفع', 'Uploaded')} ${files.length} ${_t('ملف', 'files')}');
+      _snack(
+          '${_t('تم رفع', 'Uploaded')} ${files.length} ${_t('ملف', 'files')}');
     } catch (e) {
       _snack('${_t('فشل الرفع', 'Upload failed')}: $e', isError: true);
     } finally {
@@ -2561,8 +2707,8 @@ class _NetworkScreenState extends State<NetworkScreen>
       if (_customPriceCtrl.text.trim().isEmpty ||
           _customQuotaCtrl.text.trim().isEmpty ||
           _customDaysCtrl.text.trim().isEmpty) {
-        setState(() =>
-            _msg = _t('اكتب السعر والجيجا والأيام', 'Enter price, quota, and days'));
+        setState(() => _msg =
+            _t('اكتب السعر والجيجا والأيام', 'Enter price, quota, and days'));
         return;
       }
       effProfile = 'custom';
@@ -2579,6 +2725,50 @@ class _NetworkScreenState extends State<NetworkScreen>
       effDays = daysForProfile(_profile);
       effBytes = bytesFor(_profile);
     }
+
+    final costPerCard = double.tryParse(_costCtrl.text.trim()) ?? 0;
+
+    // ═══════ Generate names ═══════
+    final names = <String>[];
+    final usedNames = _allUsers.map((u) => '${u['name'] ?? ''}').toSet();
+
+    if (_isCustomNumber) {
+      final base = _customNumberCtrl.text.trim();
+      if (base.isEmpty || base.length != 7 || int.tryParse(base) == null) {
+        setState(() => _msg =
+            _t('الرقم لازم يكون 7 أرقام', 'Number must be 7 digits'));
+        return;
+      }
+      final baseInt = int.parse(base);
+      if (baseInt + _count - 1 > 9999999) {
+        setState(() => _msg =
+            _t('الأرقام تجاوزت الحد (9999999)', 'Numbers exceed max (9999999)'));
+        return;
+      }
+      for (int i = 0; i < _count; i++) {
+        final num = baseInt + i;
+        final name = '$num';
+        if (usedNames.contains(name)) {
+          setState(() => _msg =
+              _t('الرقم $name موجود بالفعل', 'Number $name already exists'));
+          return;
+        }
+        names.add(name);
+      }
+    } else {
+      final rnd = Random();
+      for (int i = 0; i < _count; i++) {
+        String name;
+        int attempts = 0;
+        do {
+          name = '${1000000 + rnd.nextInt(9000000)}';
+          attempts++;
+        } while (usedNames.contains(name) && attempts < 100);
+        names.add(name);
+        usedNames.add(name);
+      }
+    }
+
     setState(() {
       _busy = true;
       _msg = '';
@@ -2602,11 +2792,7 @@ class _NetworkScreenState extends State<NetworkScreen>
           profileToUse = availableNames.first;
         }
       } catch (_) {}
-      final rnd = Random();
-      final names = <String>[];
-      for (int i = 0; i < _count; i++) {
-        names.add('${1000000 + rnd.nextInt(9000000)}');
-      }
+
       final todayStr = DateTime.now().toIso8601String().substring(0, 10);
       for (final name in names) {
         final res = await MikrotikService().run(
@@ -2635,9 +2821,15 @@ class _NetworkScreenState extends State<NetworkScreen>
         );
         await DbService.saveNetCard(card);
       }
-      final sellErr =
-          await DbService.sellNetCard(double.parse(effPrice) * _count);
+
+      final totalRevenue = double.parse(effPrice) * _count;
+      final totalCost = costPerCard * _count;
+      final sellErr = await DbService.sellNetCard(
+        totalRevenue,
+        cost: totalCost,
+      );
       if (sellErr != null) throw Exception(sellErr);
+
       setState(() {
         _created = names;
         _msg =
@@ -2649,8 +2841,8 @@ class _NetworkScreenState extends State<NetworkScreen>
       _playCardSound();
       _fetchData();
     } catch (_) {
-      setState(() =>
-          _msg = _t('تعذر إنشاء الكارت، تأكد من اتصال الراوتر', 'Failed to create card'));
+      setState(() => _msg =
+          _t('تعذر إنشاء الكارت، تأكد من اتصال الراوتر', 'Failed to create card'));
     }
     setState(() => _busy = false);
   }
@@ -2678,7 +2870,6 @@ class _NetworkScreenState extends State<NetworkScreen>
   }
 }
 
-// ═══════ FTP Client ═══════
 class _FtpClient {
   Socket? _sock;
   String _buf = '';
@@ -2732,13 +2923,11 @@ class _FtpClient {
 
   Future<void> upload(File file, String name) async {
     final pasv = await _cmd('PASV');
-    final m = RegExp(r'\((\d+),(\d+),(\d+),(\d+),(\d+),(\d+)\)')
-        .firstMatch(pasv);
+    final m =
+        RegExp(r'\((\d+),(\d+),(\d+),(\d+),(\d+),(\d+)\)').firstMatch(pasv);
     if (m == null) throw Exception('PASV failed');
-    final ip =
-        '${m.group(1)}.${m.group(2)}.${m.group(3)}.${m.group(4)}';
-    final port =
-        int.parse(m.group(5)!) * 256 + int.parse(m.group(6)!);
+    final ip = '${m.group(1)}.${m.group(2)}.${m.group(3)}.${m.group(4)}';
+    final port = int.parse(m.group(5)!) * 256 + int.parse(m.group(6)!);
     final data =
         await Socket.connect(ip, port, timeout: const Duration(seconds: 5));
     final r = await _cmd('STOR $name');
