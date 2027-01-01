@@ -140,6 +140,175 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  void _adjustCashDialog() {
+    final amountCtrl = TextEditingController(
+      text: DbService.getCash().toStringAsFixed(0),
+    );
+    final reasonCtrl = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: ThemeService.surface(context),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.warning.withOpacity(0.14),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.account_balance_wallet_rounded,
+                  color: AppColors.warning, size: 20),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                LanguageService.tr('تعديل رصيد الخزنة', 'Adjust Cash Balance'),
+                style: TextStyle(
+                  color: ThemeService.text(context),
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: ThemeService.bg(context),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: ThemeService.border(context)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      LanguageService.tr('الرصيد الحالي', 'Current'),
+                      style: TextStyle(
+                        color: ThemeService.textMuted(context),
+                        fontSize: 12,
+                      ),
+                    ),
+                    Text(
+                      '${DbService.getCash().toStringAsFixed(0)} ${LanguageService.tr('ج', 'EGP')}',
+                      style: TextStyle(
+                        color: ThemeService.text(context),
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: amountCtrl,
+                keyboardType: TextInputType.number,
+                autofocus: true,
+                style: TextStyle(
+                    color: ThemeService.text(context), fontSize: 14),
+                decoration: InputDecoration(
+                  labelText:
+                      LanguageService.tr('الرصيد الجديد', 'New Balance'),
+                  prefixIcon: const Icon(Icons.attach_money_rounded,
+                      color: AppColors.warning, size: 20),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonCtrl,
+                style: TextStyle(
+                    color: ThemeService.text(context), fontSize: 14),
+                decoration: InputDecoration(
+                  labelText: LanguageService.tr(
+                      'السبب (اختياري)', 'Reason (optional)'),
+                  hintText: LanguageService.tr(
+                      'مثلاً: تصحيح رصيد', 'e.g., balance correction'),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.warning.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                      color: AppColors.warning.withOpacity(0.4)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.warning_amber_rounded,
+                        color: AppColors.warning, size: 14),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        LanguageService.tr(
+                          'استخدم ده للتصحيح فقط — هيتم تعديل الخزنة مباشرة بدون عملية',
+                          'Use only for corrections — will update cash directly without a transaction',
+                        ),
+                        style: const TextStyle(
+                          color: AppColors.warning,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(LanguageService.tr('إلغاء', 'Cancel')),
+          ),
+          ElevatedButton(
+            style:
+                ElevatedButton.styleFrom(backgroundColor: AppColors.warning),
+            onPressed: () async {
+              final newAmount = double.tryParse(amountCtrl.text) ?? -1;
+              if (newAmount < 0) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(LanguageService.tr(
+                      'اكتب رقم صحيح', 'Enter a valid number')),
+                  backgroundColor: AppColors.error,
+                ));
+                return;
+              }
+              await DbService.adjustCash(
+                newAmount: newAmount,
+                reason: reasonCtrl.text.trim(),
+              );
+              if (context.mounted) Navigator.pop(context);
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(LanguageService.tr(
+                      'تم تعديل رصيد الخزنة', 'Cash balance adjusted')),
+                  backgroundColor: AppColors.success,
+                  behavior: SnackBarBehavior.floating,
+                  margin: const EdgeInsets.all(16),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ));
+                setState(() {});
+              }
+            },
+            child: Text(LanguageService.tr('حفظ', 'Save')),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _backup() async {
     setState(() => _busy = true);
     final error = await GoogleDriveService.backupData();
@@ -251,6 +420,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           LanguageService.tr('تغيير الرقم السري', 'Change PIN'),
                       onTap: _changePin,
                     ),
+                    const SizedBox(height: 20),
+                    _sectionTitle(context,
+                        LanguageService.tr('الخزنة', 'Cash')),
+                    _buildTile(
+                      context,
+                      icon: Icons.account_balance_wallet_rounded,
+                      title: LanguageService.tr(
+                          'تعديل رصيد الخزنة', 'Adjust Cash Balance'),
+                      onTap: _adjustCashDialog,
+                    ),
+                    const SizedBox(height: 10),
                     const SizedBox(height: 20),
                     _sectionTitle(context,
                         LanguageService.tr('المزامنة', 'Sync')),
