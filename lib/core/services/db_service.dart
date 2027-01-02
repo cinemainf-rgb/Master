@@ -14,7 +14,6 @@ import '../../data/models/machine_op.dart';
 import '../../data/models/net_card.dart';
 
 class DbService {
-  // ═══════ Boxes ═══════
   static const String settingsBox = 'settings';
   static const String walletsBox = 'wallets';
   static const String customersBox = 'customers';
@@ -49,7 +48,6 @@ class DbService {
     await Hive.openBox(matchesCacheBox);
     await Hive.openBox(channelsCacheBox);
 
-    // ترحيل PIN القديم → Hash
     final box = Hive.box(settingsBox);
     if (box.get('app_pin_hash') == null) {
       final oldPin = box.get('app_pin', defaultValue: '1234').toString();
@@ -93,7 +91,7 @@ class DbService {
   static Future<void> setDefaultPinChanged(bool changed) async =>
       await Hive.box(settingsBox).put('pin_changed', changed);
 
-  // ═══════ Owner Email (للتحقق من حساب جوجل) ═══════
+  // ═══════ Owner Email ═══════
   static String getOwnerEmail() =>
       Hive.box(settingsBox).get('owner_email', defaultValue: '') as String;
 
@@ -115,6 +113,19 @@ class DbService {
 
   static Future<void> setCash(double amount) async =>
       await Hive.box(settingsBox).put('cash', amount);
+
+  static Future<void> adjustCash({
+    required double newAmount,
+    String? reason,
+  }) async {
+    final old = getCash();
+    await setCash(newAmount);
+    await addAuditLog(
+      'تعديل رصيد الخزنة',
+      'تم تعديل الخزنة من ${old.toStringAsFixed(0)} إلى ${newAmount.toStringAsFixed(0)}'
+          '${reason != null && reason.isNotEmpty ? ' - السبب: $reason' : ''}',
+    );
+  }
 
   static bool isAppLocked() =>
       Hive.box(settingsBox).get('is_locked', defaultValue: true);
@@ -182,6 +193,7 @@ class DbService {
         .toList();
   }
 
+  // ═══════ Wallet Operation ═══════
   static Future<String?> processWalletOp(
     Wallet wallet,
     bool isIn,
@@ -190,23 +202,26 @@ class DbService {
   ) async {
     if (amount <= 0) return 'المبلغ لازم يكون أكبر من صفر';
     if (fee < 0) return 'العمولة مش ممكن تكون بالسالب';
+
     if (!isIn) {
-      final totalDeduct = amount + fee;
-      if (totalDeduct > wallet.balance) return 'رصيد المحفظة لا يكفي';
+      // WALLET_OUT (صادر): العميل يحوّل من محفظتك، يدفع (amount + fee) كاش
+      if (amount > wallet.balance) return 'رصيد المحفظة لا يكفي';
       if (amount > wallet.remainingLimit) return 'تجاوزت الليمت الشهري';
-      wallet.balance -= totalDeduct;
+      wallet.balance -= amount;
       wallet.usedLimit += amount;
-      await setCash(getCash() + amount);
+      await setCash(getCash() + amount + fee);
     } else {
+      // WALLET_IN (وارد): العميل يحوّل لمحفظتك، تعطيه (amount - fee) كاش
       wallet.balance += amount;
       await setCash(getCash() - (amount - fee));
     }
+
     await saveWallet(wallet);
     final t = Transaction(
       id: newId(),
       type: isIn ? 'WALLET_IN' : 'WALLET_OUT',
       amount: amount,
-      profit: isIn ? fee : 0,
+      profit: fee,
       date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
       method: 'WALLET',
       referenceId: wallet.id,
@@ -240,15 +255,15 @@ class DbService {
       projectedBalance -= oldAmount;
       projectedCash += (oldAmount - oldFee);
     } else {
-      projectedBalance += (oldAmount + oldFee);
+      projectedBalance += oldAmount;
       projectedUsedLimit -= oldAmount;
-      projectedCash -= oldAmount;
+      projectedCash -= (oldAmount + oldFee);
     }
 
     if (!isIn) {
       double remainingAfterRevert =
           wallet.limit > 0 ? (wallet.limit - projectedUsedLimit) : 999999999;
-      if ((newAmount + newFee) > projectedBalance) {
+      if (newAmount > projectedBalance) {
         return 'رصيد المحفظة لا يكفي للتعديل';
       }
       if (wallet.limit > 0 && newAmount > remainingAfterRevert) {
@@ -260,9 +275,9 @@ class DbService {
       projectedBalance += newAmount;
       projectedCash -= (newAmount - newFee);
     } else {
-      projectedBalance -= (newAmount + newFee);
+      projectedBalance -= newAmount;
       projectedUsedLimit += newAmount;
-      projectedCash += newAmount;
+      projectedCash += (newAmount + newFee);
     }
 
     if (projectedBalance < 0) return 'رصيد المحفظة لا يكفي للتعديل';
@@ -280,7 +295,7 @@ class DbService {
         id: oldOp.id,
         type: oldOp.type,
         amount: newAmount,
-        profit: isIn ? newFee : 0,
+        profit: newFee,
         date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
         method: oldOp.method,
         referenceId: oldOp.referenceId,
@@ -310,9 +325,9 @@ class DbService {
         wallet.balance -= amount;
         await setCash(getCash() + (amount - fee));
       } else {
-        wallet.balance += (amount + fee);
+        wallet.balance += amount;
         wallet.usedLimit -= amount;
-        await setCash(getCash() - amount);
+        await setCash(getCash() - (amount + fee));
       }
       await saveWallet(wallet);
       await tBox.delete(opId);
@@ -568,16 +583,29 @@ class DbService {
 
   static Future<String?> addExpense(Expense expense) async {
     if (expense.amount <= 0) return 'المبلغ لازم يكون أكبر من صفر';
-    if (expense.amount > getCash()) return 'الخزنة لا تكفي';
+
+    if (expense.paymentMethod == 'WALLET') {
+      if (expense.walletId == null) return 'اختر المحفظة';
+      final wMap = Hive.box(walletsBox).get(expense.walletId);
+      if (wMap == null) return 'المحفظة غير موجودة';
+      Wallet w = Wallet.fromMap(wMap);
+      if (expense.amount > w.balance) return 'رصيد المحفظة لا يكفي';
+      w.balance -= expense.amount;
+      await saveWallet(w);
+    } else {
+      if (expense.amount > getCash()) return 'الخزنة لا تكفي';
+      await setCash(getCash() - expense.amount);
+    }
+
     await Hive.box(expensesBox).put(expense.id, expense.toMap());
-    await setCash(getCash() - expense.amount);
+
     final t = Transaction(
       id: newId(),
       type: 'EXPENSE',
       amount: expense.amount,
       profit: 0,
       date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
-      method: 'CASH',
+      method: expense.paymentMethod,
       referenceId: expense.id,
     );
     await Hive.box(transactionsBox).put(t.id, t.toMap());
@@ -590,10 +618,76 @@ class DbService {
     final oldMap = box.get(expense.id);
     if (oldMap == null) return 'المصروف غير موجود';
     final old = Expense.fromMap(oldMap);
-    final availableCash = getCash() + old.amount;
-    if (expense.amount > availableCash) return 'الخزنة لا تكفي';
+
+    double cashDelta = 0;
+    final Map<String, double> walletDeltas = {};
+
+    // Revert old
+    if (old.paymentMethod == 'WALLET' && old.walletId != null) {
+      walletDeltas[old.walletId!] =
+          (walletDeltas[old.walletId!] ?? 0) + old.amount;
+    } else {
+      cashDelta += old.amount;
+    }
+
+    // Apply new
+    if (expense.paymentMethod == 'WALLET') {
+      if (expense.walletId == null) return 'اختر المحفظة';
+      final wMap = Hive.box(walletsBox).get(expense.walletId);
+      if (wMap == null) return 'المحفظة غير موجودة';
+      walletDeltas[expense.walletId!] =
+          (walletDeltas[expense.walletId!] ?? 0) - expense.amount;
+    } else {
+      cashDelta -= expense.amount;
+    }
+
+    // Validate
+    if (getCash() + cashDelta < 0) return 'الخزنة لا تكفي';
+    for (final entry in walletDeltas.entries) {
+      final wMap = Hive.box(walletsBox).get(entry.key);
+      if (wMap == null) return 'المحفظة غير موجودة';
+      Wallet w = Wallet.fromMap(wMap);
+      if (w.balance + entry.value < 0) return 'رصيد المحفظة لا يكفي';
+    }
+
+    // Apply
+    await setCash(getCash() + cashDelta);
+    for (final entry in walletDeltas.entries) {
+      final wMap = Hive.box(walletsBox).get(entry.key);
+      if (wMap != null) {
+        Wallet w = Wallet.fromMap(wMap);
+        w.balance += entry.value;
+        await saveWallet(w);
+      }
+    }
+
     await box.put(expense.id, expense.toMap());
-    await setCash(availableCash - expense.amount);
+
+    // Update transaction
+    final tBox = Hive.box(transactionsBox);
+    final keysToDelete = <dynamic>[];
+    for (final k in tBox.keys) {
+      final m = tBox.get(k);
+      if (m != null &&
+          m['type'] == 'EXPENSE' &&
+          m['referenceId'] == expense.id) {
+        keysToDelete.add(k);
+      }
+    }
+    for (final k in keysToDelete) {
+      await tBox.delete(k);
+    }
+    final t = Transaction(
+      id: newId(),
+      type: 'EXPENSE',
+      amount: expense.amount,
+      profit: 0,
+      date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
+      method: expense.paymentMethod,
+      referenceId: expense.id,
+    );
+    await tBox.put(t.id, t.toMap());
+
     await addAuditLog('تعديل مصروف',
         'تم تعديل ${expense.title}: من ${old.amount} إلى ${expense.amount}');
     return null;
@@ -604,7 +698,16 @@ class DbService {
     final map = box.get(id);
     if (map != null) {
       final old = Expense.fromMap(map);
-      await setCash(getCash() + old.amount);
+      if (old.paymentMethod == 'WALLET' && old.walletId != null) {
+        final wMap = Hive.box(walletsBox).get(old.walletId);
+        if (wMap != null) {
+          Wallet w = Wallet.fromMap(wMap);
+          w.balance += old.amount;
+          await saveWallet(w);
+        }
+      } else {
+        await setCash(getCash() + old.amount);
+      }
       await box.delete(id);
       await addAuditLog('حذف مصروف', 'تم حذف ${old.title} بمبلغ ${old.amount}');
     }
@@ -713,18 +816,39 @@ class DbService {
     return null;
   }
 
-  static Future<String?> rechargeMachine(String machineId, double amount) async {
+  static Future<String?> rechargeMachine(
+    String machineId,
+    double amount, {
+    String paymentMethod = 'كاش',
+    String? walletId,
+  }) async {
     if (amount <= 0) return 'المبلغ لازم يكون أكبر من صفر';
-    if (amount > getCash()) return 'الخزنة لا تكفي';
+
+    if (paymentMethod == 'محفظة') {
+      if (walletId == null) return 'اختر المحفظة';
+      final wBox = Hive.box(walletsBox);
+      final wMap = wBox.get(walletId);
+      if (wMap == null) return 'المحفظة غير موجودة';
+      Wallet w = Wallet.fromMap(wMap);
+      if (amount > w.balance) return 'رصيد المحفظة لا يكفي';
+      w.balance -= amount;
+      await saveWallet(w);
+    } else {
+      if (amount > getCash()) return 'الخزنة لا تكفي';
+      await setCash(getCash() - amount);
+    }
 
     final mBox = Hive.box(machinesBox);
     final mMap = mBox.get(machineId);
     if (mMap == null) return 'الماكينة غير موجودة';
-
     Machine machine = Machine.fromMap(mMap);
     machine.balance += amount;
     await saveMachine(machine);
-    await setCash(getCash() - amount);
+
+    await addAuditLog(
+      'شحن مكنة',
+      'تم شحن ${machine.name} بمبلغ $amount من ${paymentMethod == 'محفظة' ? 'المحفظة' : 'الخزنة'}',
+    );
     return null;
   }
 
@@ -741,9 +865,25 @@ class DbService {
           .where((c) => _match(c.username, q) || _match(c.profile, q))
           .toList();
 
-  static Future<String?> sellNetCard(double price) async {
+  static Future<String?> sellNetCard(double price, {double cost = 0}) async {
     if (price <= 0) return 'السعر لازم يكون أكبر من صفر';
+    if (cost < 0) return 'التكلفة مش ممكن تكون بالسالب';
+    if (cost > price) return 'التكلفة أكبر من السعر';
+
     await setCash(getCash() + price);
+
+    if (cost > 0) {
+      await setCash(getCash() - cost);
+      final expense = Expense(
+        id: newId(),
+        title: 'تكلفة كروت شبكة',
+        amount: cost,
+        date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
+        paymentMethod: 'CASH',
+      );
+      await Hive.box(expensesBox).put(expense.id, expense.toMap());
+    }
+
     final t = Transaction(
       id: newId(),
       type: 'NET_CARD',
@@ -754,6 +894,13 @@ class DbService {
       referenceId: 'NET_CARD',
     );
     await Hive.box(transactionsBox).put(t.id, t.toMap());
+
+    if (cost > 0) {
+      await addAuditLog(
+        'بيع كارت شبكة',
+        'بمبلغ $price، التكلفة $cost، الربح الصافي ${price - cost}',
+      );
+    }
     return null;
   }
 
@@ -763,8 +910,11 @@ class DbService {
     required String paymentMethod,
     String? walletId,
     String? customerId,
+    double cost = 0,
   }) async {
     if (price <= 0) return 'السعر لازم يكون أكبر من صفر';
+    if (cost < 0) return 'التكلفة مش ممكن تكون بالسالب';
+    if (cost > price) return 'التكلفة أكبر من السعر';
 
     if (paymentMethod == 'محفظة') {
       if (walletId == null) return 'اختر المحفظة';
@@ -786,6 +936,18 @@ class DbService {
       await setCash(getCash() + price);
     }
 
+    if (cost > 0) {
+      await setCash(getCash() - cost);
+      final expense = Expense(
+        id: newId(),
+        title: 'تجديد كارت شبكة',
+        amount: cost,
+        date: DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
+        paymentMethod: 'CASH',
+      );
+      await Hive.box(expensesBox).put(expense.id, expense.toMap());
+    }
+
     final t = Transaction(
       id: newId(),
       type: 'NET_CARD_RENEW',
@@ -799,7 +961,10 @@ class DbService {
     );
     await Hive.box(transactionsBox).put(t.id, t.toMap());
 
-    await addAuditLog('تجديد كارت', 'تم تجديد كارت $cardName بمبلغ $price');
+    await addAuditLog(
+      'تجديد كارت',
+      'تم تجديد كارت $cardName بمبلغ $price، تكلفة $cost',
+    );
     return null;
   }
 
@@ -826,14 +991,11 @@ class DbService {
       .fold(0.0, (sum, c) => sum + (c.remaining > 0 ? c.remaining : 0.0));
 
   static double getTotalAssets() {
-    double cash = getCash();
-    double wallets = getWallets().fold(0.0, (sum, w) => sum + w.balance);
-    double inventoryValue =
-        getProducts().fold(0.0, (sum, p) => sum + (p.buyPrice * p.qty));
-    double machinesValue =
-        getMachines().fold(0.0, (sum, m) => sum + m.balance);
-    double debtsValue = getDebtsTotal();
-    return cash + wallets + inventoryValue + machinesValue + debtsValue;
+    return getCash() +
+        getWallets().fold(0.0, (sum, w) => sum + w.balance) +
+        getProducts().fold(0.0, (sum, p) => sum + (p.buyPrice * p.qty)) +
+        getMachines().fold(0.0, (sum, m) => sum + m.balance) +
+        getDebtsTotal();
   }
 
   static Map<String, double> getAssetsBreakdown() => {
@@ -946,6 +1108,49 @@ class DbService {
     for (final k in keysToDelete) {
       await box.delete(k);
     }
+  }
+
+  // ═══════ Close Day ═══════
+  static Future<void> closeDay() async {
+    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+
+    final tBox = Hive.box(transactionsBox);
+    final tKeys = <dynamic>[];
+    for (final k in tBox.keys) {
+      final m = tBox.get(k);
+      if (m != null && (m['date'] ?? '').toString().startsWith(today)) {
+        tKeys.add(k);
+      }
+    }
+    for (final k in tKeys) {
+      await tBox.delete(k);
+    }
+
+    final eBox = Hive.box(expensesBox);
+    final eKeys = <dynamic>[];
+    for (final k in eBox.keys) {
+      final m = eBox.get(k);
+      if (m != null && (m['date'] ?? '').toString().startsWith(today)) {
+        eKeys.add(k);
+      }
+    }
+    for (final k in eKeys) {
+      await eBox.delete(k);
+    }
+
+    final mBox = Hive.box(machineOpsBox);
+    final mKeys = <dynamic>[];
+    for (final k in mBox.keys) {
+      final m = mBox.get(k);
+      if (m != null && (m['date'] ?? '').toString().startsWith(today)) {
+        mKeys.add(k);
+      }
+    }
+    for (final k in mKeys) {
+      await mBox.delete(k);
+    }
+
+    await addAuditLog('تقفيل اليوم', 'تم تقفيل يوم $today وبدء يوم جديد');
   }
 
   // ═══════ Close Month ═══════
