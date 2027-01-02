@@ -86,6 +86,9 @@ jobs:
       - name: Decode Keystore
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > fazlaka_master/android/app/release.keystore
+          ls -l fazlaka_master/android/app/release.keystore
+          file fazlaka_master/android/app/release.keystore
+          keytool -list -keystore fazlaka_master/android/app/release.keystore -storepass "${{ secrets.KEYSTORE_PASSWORD }}" | head -20
           echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}" > fazlaka_master/android/key.properties
           echo "keyPassword=${{ secrets.KEY_PASSWORD }}" >> fazlaka_master/android/key.properties
           echo "keyAlias=${{ secrets.KEY_ALIAS }}" >> fazlaka_master/android/key.properties
